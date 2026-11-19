@@ -52,7 +52,17 @@ test('every double-click on a resident opens the chat, even after it was closed 
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
   const fn=engine.slice(engine.indexOf('async function openAgentConversation'),engine.indexOf('const nearbyAgents'));
   assert.match(fn,/openChat\(\);\s*\n\s*await agentConversation\.open\(targetId, name\)/);
-  assert.match(engine,/openAgentConversation\(targetId, candidates\.find\(c=>c\.playerId===targetId\)\?\.name \?\? null\)/);
+  assert.match(engine,/if\(target\?\.name==='나현'\)/);
+  assert.match(engine,/await openAgentConversation\(targetId,target\?\.name \?\? null\)/);
   // X only folds the window: it never closes the conversation, so the resident keeps following.
   assert.match(engine,/closeChat\(\) \{ ui\.set\(\{ chatOpen: false \}\); canvas\.focus\(\{ preventScroll: true \}\); \}/);
+});
+
+test('Nahyun starts the silent scripted follow for the presenter instead of opening AI chat',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
+  assert.match(engine,/await agentConversation\.startScriptedFollow\(\)/);
+  assert.match(engine,/!state\.silent\) openChat\(\)/);
+  assert.match(client,/POST','\/agent-conversations\/scripted-follow'/);
+  assert.match(client,/silent:true/);
 });

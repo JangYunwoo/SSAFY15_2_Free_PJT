@@ -232,6 +232,54 @@ public class AgentConversation {
         }
         return result;
     }
+    /**
+     * 시연자가 나현을 더블클릭했을 때의 무대용 동행 시작.
+     * 일반 대화 세션과 같은 수명·권한·연결 검사를 쓰되, 채팅·LLM 추론은 만들지 않는다.
+     */
+    public Map<String,Object> startScriptedFollow(UUID me) {
+        if(!interactions.enabled()) throw fail(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        UUID target=db.sql("""
+                SELECT p.id FROM players p
+                  JOIN auth_identities ai ON ai.account_id=p.account_id AND ai.provider='LOCAL'
+                  JOIN agent_cards c ON c.login_id=ai.provider_subject AND c.enabled
+                 WHERE c.login_id=?
+                """).param(ScriptedCompanionPolicy.NAHYUN_LOGIN_ID).query(UUID.class).optional()
+                .orElseThrow(()->fail(404,"AGENT_NOT_FOUND","나현을 찾지 못했어요."));
+        ConversationResident[] pair=validate(me,target);
+        Session previous;
+        Session current;
+        synchronized(this) {
+            expire();
+            Session existing=sessions.get(me);
+            if(existing!=null && existing.agent.equals(target)) {
+                current(me,existing,pair);
+                current=existing;
+                previous=null;
+            } else {
+                if(existing==null && sessions.size()>=1024) throw fail(429,"CHAT_BUSY","잠시 뒤 다시 시도해 주세요.");
+                current=new Session(); current.agent=target; current.userConnection=pair[0].connection();
+                current.agentConnection=pair[1].connection(); current.place=pair[0].place();
+                current.lastX=pair[0].x(); current.lastZ=pair[0].z(); current.lastPlace=pair[0].place();
+                previous=sessions.put(me,current);
+            }
+        }
+        if(previous!=null) interactions.cancelPending(me,previous.id);
+        UUID session=current.id;
+        Map<String,Object> interaction=interactions.propose(me,target,session,
+                UUID.nameUUIDFromBytes(("scripted-follow:"+me+":"+target).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                pair[0],pair[1],null,()->{
+                    synchronized(this) {
+                        Session live=sessions.get(me);
+                        if(live==null || !live.id.equals(session)) throw fail(409,"SESSION_EXPIRED","동행을 다시 시작해 주세요.");
+                        current(me,live,validate(me,target));
+                    }
+                });
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("sessionId",session); result.put("playerId",target); result.put("publicId",pair[1].publicId());
+        result.put("name",pair[1].name()); result.put("visibility","nearby-public"); result.put("silent",true);
+        result.put("interaction",interaction);
+        return result;
+    }
     public Map<String,Object> address(UUID me,Address request) {
         if (request==null || request.text()==null || request.text().length()>300) throw fail(400,"INVALID_REQUEST","말은 300자 이내로 입력해 주세요.");
         String text=request.text().strip();

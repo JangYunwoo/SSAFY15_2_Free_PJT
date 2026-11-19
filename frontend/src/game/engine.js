@@ -1341,7 +1341,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     emit: state => {
       const previous = ui.get().agentConversation;
       ui.set({ agentConversation: state });
-      if (state && !previous) openChat();
+      // 시연용 고정 동행은 AI 대화창을 열지 않는다. 일반 에이전트 대화는 기존처럼 바로 연다.
+      if (state && !previous && !state.silent) openChat();
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
@@ -1352,6 +1353,18 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
     openChat();
     await agentConversation.open(targetId, name);
+  }
+  async function startScriptedFollow(targetId) {
+    const current=agentConversation.state;
+    if(current?.silent && current.playerId===targetId) {
+      await agentConversation.close();
+      toast('나현과 동행을 마쳤어요.');
+      return;
+    }
+    keys.clear(); stick=null; stopFollow();
+    if(seaFishing.active) seaFishing.cancelInput();
+    await agentConversation.startScriptedFollow();
+    toast('나현이 함께 갈게요.');
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
   let followClickTimer, agentSelectionEpoch = 0;
@@ -1372,7 +1385,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         }
       }
       const targetId=pickNearest(points,e.clientX,e.clientY);
-      if(targetId) await openAgentConversation(targetId, candidates.find(c=>c.playerId===targetId)?.name ?? null);
+      if(targetId) {
+        const target=candidates.find(c=>c.playerId===targetId);
+        // 나현은 발표자 계정에서만 대화 대신 고정 시나리오 동행을 시작한다. 권한 밖 사용자는 기존 대화로 자연스럽게 돌아간다.
+        if(target?.name==='나현') {
+          try { await startScriptedFollow(targetId); }
+          catch(error) { if(error?.code==='SCRIPTED_COMPANION_FORBIDDEN') await openAgentConversation(targetId,target.name); else throw error; }
+        } else await openAgentConversation(targetId,target?.name ?? null);
+      }
     } catch(error) { toast(error.message); }
   }
   canvas.addEventListener('dblclick',agentAtPointer);

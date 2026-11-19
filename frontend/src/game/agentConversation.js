@@ -77,6 +77,17 @@ export class AgentConversationClient {
       }
     } });
   }
+  /**
+   * 시연용 고정 동행은 말풍선과 대화 모델을 열지 않는다. 서버가 발표자·나현 계정을
+   * 다시 확인하고, 성공한 경우에만 기존 동행 상태를 그대로 보관한다.
+   */
+  async startScriptedFollow() {
+    const token=++this.epoch,owner=this.account();
+    const result=await this.mutate(()=>this.call('POST','/agent-conversations/scripted-follow',{}));
+    if(token!==this.epoch || owner!==this.account()) return null;
+    this.update({...result,lines:[],awaiting:[],pending:false,silent:true});
+    return result;
+  }
   async address(text) {
     const token = this.epoch, owner = this.account();
     if(this.addressing?.epoch===token && this.addressing.owner===owner)throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');

@@ -13,6 +13,11 @@ public class AgentConversationController {
     public AgentConversationController(AgentConversation conversations){this.conversations=conversations;}
     @GetMapping("/nearby") public Map<String,Object> nearby(@CurrentPlayer PlayerPrincipal me){return Map.of("items",conversations.nearby(me.playerId()));}
     @PostMapping("/session") public Map<String,Object> open(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Open r){return conversations.open(me.playerId(),r);}
+    /** 시연 계정만 나현을 말 없이 동행시킨다. 서버에서 다시 확인해 클라이언트 우회 호출은 막는다. */
+    @PostMapping("/scripted-follow") public Map<String,Object> scriptedFollow(@CurrentPlayer PlayerPrincipal me){
+        if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
+        return conversations.startScriptedFollow(me.playerId());
+    }
     @PostMapping("/address") public Map<String,Object> address(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Address r){return conversations.address(me.playerId(),r);}
     @PostMapping("/turn") public Map<String,Object> turn(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Turn r){return conversations.turn(me.playerId(),r);}
     @PostMapping("/keepalive") public Map<String,Object> keepalive(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Close r){return conversations.keepalive(me.playerId(),r);}
