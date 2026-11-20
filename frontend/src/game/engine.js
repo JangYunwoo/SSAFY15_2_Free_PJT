@@ -42,7 +42,7 @@ import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
 import { companionCard } from './companionGameView.js';
-import { companionGameReturnSpot } from './companionGameReturn.js';
+import { companionGameReturnSpot, shouldKeepCompanionSession } from './companionGameReturn.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
 import { CompanionCar } from './companionCar.js';
@@ -1513,8 +1513,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!kind && active && !active.mini) companionGames.stop();
       else if (kind) companionGames.tick(1, 0, 'play');
     }, 1000),
-    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다 (나오면 같은 주민이 따라옴)
-    setInterval(() => { if (companion.enabled && agentConversation.state?.sessionId && !['world','interior'].includes(mode) && net.online) void agentConversation.keepalive(); }, 2000),
+    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다.
+    // 시연용 나현은 게임을 끝내고 63빌딩 앞 섬으로 돌아온 직후에도 한 번 더 확인해 기존 따라가기를 이어 준다.
+    setInterval(() => { if (shouldKeepCompanionSession({ enabled: companion.enabled, session: agentConversation.state, mode, online: net.online })) void agentConversation.keepalive(); }, 2000),
   ];
   const agentConversation = new AgentConversationClient({
     notify: message => toast(message),
