@@ -790,6 +790,18 @@ class AgentInteractionsApiTest {
         // 같은 동행에서 차 · 집 요청도 시연 계정이 아니어도 된다 (권한 거절 403 이 아님)
         assertThat(post(u,"/api/v1/agent-conversations/scripted-ride",Map.of()).status()).isNotEqualTo(403);
     }
+    @Test void anyFollowedAgentJoinsTheRelayAndLeavesSeatsForHumanGuests(){
+        User u=create(false),a=create(true),guest=create(false);ready(u,a);
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id())).status()).isEqualTo(200);
+        var room=post(u,"/api/v1/stairs/rooms",Map.of("name","동행 계단", "size",2));
+        assertThat(room.status()).as(room.body().toString()).isEqualTo(200);String id=room.body().get("id").toString();
+        var joined=post(u,"/api/v1/agent-conversations/follow-stairs",Map.of());
+        assertThat(joined.status()).as(joined.body().toString()).isEqualTo(200);
+        assertThat(joined.body().get("players").toString()).contains(a.id().toString());
+        var human=post(guest,"/api/v1/stairs/rooms/"+id+"/join",Map.of("team",1));
+        assertThat(human.status()).as(human.body().toString()).isEqualTo(200);
+        assertThat(human.body().get("players").toString()).contains(a.id().toString(),guest.id().toString());
+    }
     @Test void aFollowedResidentIsNotTakenByAnotherUserAndTheIslandCapHolds(){
         User u=create(false),v=create(false),a=create(true),b=create(true);
         live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0),resident(b,3,0)));

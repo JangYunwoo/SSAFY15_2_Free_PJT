@@ -46,6 +46,10 @@ public class AgentConversationController {
         if(!presenter(me)) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
         return conversations.startScriptedStairs(me.playerId());
     }
+    /** 현재 동행 중인 AI 주민은 누구나 63빌딩 이어달리기 방에 자동 주자로 함께 들어간다. */
+    @PostMapping("/follow-stairs") public Map<String,Object> followStairs(@CurrentPlayer PlayerPrincipal me){
+        return conversations.startFollowingStairs(me.playerId());
+    }
     @PostMapping("/scripted-race") public Map<String,Object> scriptedRace(@CurrentPlayer PlayerPrincipal me){
         if(!presenter(me)) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
         return conversations.startScriptedRace(me.playerId());

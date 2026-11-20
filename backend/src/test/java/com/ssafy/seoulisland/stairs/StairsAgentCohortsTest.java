@@ -178,6 +178,16 @@ class StairsAgentCohortsTest {
         r.start(user,System.currentTimeMillis());
         assertThat(r.active()).hasSize(4);
     }
+    @Test void humanGuestCanJoinAfterTheScriptedCompanionWithoutUsingUpAllSeats(){
+        var r=service.room(room);UUID nahyun=UUID.randomUUID(),guest=UUID.randomUUID();
+        service.joinScriptedCompanion(user,nahyun,"나현");
+        service.join(principal(guest),room,1,null);r.attach(guest,"guest-socket",System.currentTimeMillis());
+        assertThat(r.active()).extracting(p->p.id).containsExactlyInAnyOrder(user,nahyun,guest);
+        assertThat(r.players.get(nahyun).agent).isTrue();
+        assertThat(r.players.get(nahyun).bot).isTrue();
+        assertThat(r.reservedSlots()).isEqualTo(3);
+        assertThat(r.summary()).containsEntry("count",3).containsEntry("reserved",3);
+    }
     @Test void humanGuestCanJoinAfterAiInvitationButCannotTakeAReservedSeat(){
         cohorts.invite(user,room,invite(agents.get(0)));var r=service.room(room);
         UUID guest=UUID.randomUUID(),lastGuest=UUID.randomUUID();

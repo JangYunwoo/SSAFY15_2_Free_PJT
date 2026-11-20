@@ -49,6 +49,16 @@ test('2대2 자동 초대는 동행 주민을 우선 같은 편으로 넣고, �
   assert.deepEqual(companionRelayInviteOrder([{ playerId: 'companion' }], 'companion'), ['companion']);
 });
 
+test('동행 중인 AI는 방 생성 직후 전용 자동 주자로 합류하고 일반 AI 초대와 겹치지 않는다', () => {
+  const relay = read('../src/game/minigames/stairsRelay.js');
+  assert.match(relay, /followingCompanion && room\?\.id/);
+  assert.match(relay, /companion\?\.kind==='agent'/);
+  assert.match(relay, /this\.ctx\.followingStairs\?\.\(\)/);
+  assert.match(relay, /this\.client\?\.accept\(\{ t: 'roster', room: updated \}\)/);
+  assert.match(relay, /if \(companion\?\.kind === 'agent'\) return false;/);
+  assert.match(relay, /c\.create\(\{ \.\.\.p, size: 2 \}\), \{ followingCompanion: true \}/);
+});
+
 test('resident invitation uses one request identity and ignores late room/account changes', async () => {
   let owner=1,resolve;const calls=[],rooms=[];
   const client=new StairsRelayClient({epoch:()=>owner,Socket:class{},onRoom:r=>rooms.push(r),request:async(method,path,body)=>{calls.push({method,path,body});return new Promise(r=>resolve=r);}});
@@ -61,7 +71,7 @@ test('resident invitation uses one request identity and ignores late room/accoun
 
 test('lobby request completion re-enables controls, including empty results and errors; stale completion preserves new lobby',async()=>{
   // Execute the actual method without importing the renderer/CSS in Node.
-  const source=read('../src/game/minigames/stairsRelay.js'),start=source.indexOf('  async enter(action) {'),end=source.indexOf('  // ---------- 대기실',start);
+  const source=read('../src/game/minigames/stairsRelay.js'),start=source.indexOf('  async enter(action,'),end=source.indexOf('  // ---------- 대기실',start);
   const enter=Function('sfx',`return ({${source.slice(start,end)}}).enter`)({click(){}});
   const paints=[],ctx={epoch:1,busy:false,ctx:{save:{look:{}}},paintLobby(){paints.push(this.busy);}};
   await enter.call(ctx,async()=>[]);assert.deepEqual(paints,[false]);assert.equal(ctx.busy,false);
