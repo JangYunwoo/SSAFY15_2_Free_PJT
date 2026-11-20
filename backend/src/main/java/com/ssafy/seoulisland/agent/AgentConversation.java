@@ -465,12 +465,20 @@ public class AgentConversation {
         if (request==null || request.text()==null || request.text().length()>300) throw fail(400,"INVALID_REQUEST","말은 300자 이내로 입력해 주세요.");
         String text=request.text().strip();
         var all=island.conversationResidents();var u=user(me,all);
+        // 2026-11-20 시연: 나현은 더블클릭으로 따라오는 중일 때만 질문에 답한다. 그냥 근처에 있을 때는 이름을 불러도 · 전체에게 물어도 답하지 않는다.
+        UUID demoAgent=interview!=null && interview.active()?interview.agent():null;
+        Session mine;synchronized(this){mine=sessions.get(me);}
+        boolean followingDemo=demoAgent!=null && mine!=null && mine.scripted && demoAgent.equals(mine.agent);
         var candidates=agents(all).stream().filter(a -> near(u,a))
+                .filter(a -> followingDemo || !a.playerId().equals(demoAgent))
                 .filter(a -> !u.place().startsWith("space:") || (visits.present(me,UUID.fromString(u.place().substring(6))) && visits.present(a.playerId(),UUID.fromString(u.place().substring(6))))).toList();
         var called=candidates.stream().filter(a -> AgentConversationIntent.addressed(text,a.name())).toList();
+        // 따라오는 나현을 이름으로 부른 말("나현님은 어제 뭐 드셨어요?")은 새 대화를 열지 않고 지금 동행 대화로 보낸다 (동행이 멈추지 않게)
+        if(followingDemo && !called.isEmpty() && called.stream().allMatch(a->a.playerId().equals(demoAgent)))return Map.of("handled",false);
         boolean recruited=false;
         // 시연 인터뷰: 오퍼레이터가 전체(또는 나현)에게 한 정해진 질문 → 같은 곳에 있는 나현이 답한다. 다른 사람을 부른 말은 아님.
-        if(called.isEmpty() && interviewOperator(me) && !AgentNames.otherCall(text,"")){
+        // (나현이 따라오는 중이면 이 말은 동행 대화로 바로 가므로 여기서 새로 부르지 않는다)
+        if(called.isEmpty() && !followingDemo && interviewOperator(me) && !AgentNames.otherCall(text,"")){
             UUID nahyun=interview.agent();
             var target=candidates.stream().filter(a->a.playerId().equals(nahyun)).findFirst();
             if(target.isPresent()){
@@ -479,7 +487,7 @@ public class AgentConversation {
             }
         }
         if(called.isEmpty() && demo() && !AgentNames.otherCall(text,"") && Set.of("INVITE","RECRUIT").contains(AgentDemoDialogue.category(text))){
-            var invited=candidates.stream().filter(a->talkingWith(a.playerId(),me)==null)
+            var invited=candidates.stream().filter(a->talkingWith(a.playerId(),me)==null && !a.playerId().equals(demoAgent))
                     .min(Comparator.comparingDouble(a->Math.hypot(a.x()-u.x(),a.z()-u.z())));
             if(invited.isPresent()){called=List.of(invited.get());recruited=true;}
         }

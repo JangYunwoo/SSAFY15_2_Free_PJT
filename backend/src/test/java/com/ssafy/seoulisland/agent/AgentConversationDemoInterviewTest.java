@@ -89,16 +89,22 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "이름이 뭐예요?").get("by")).isNotEqualTo("demo-interview");
         assertThat(service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"))).doesNotContainEntry("playerId", nahyun);
     }
-    @Test void aQuestionToEveryoneReachesNahyunWithoutCallingHerOver() {
-        var opened = service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"));
-        assertThat(opened).containsEntry("handled", true).containsEntry("playerId", nahyun);
-        verify(interactions, never()).propose(any(), any(), any(), any(), any(), any(), any(), any());
+    // 2026-11-20 시연: 나현은 더블클릭으로 따라오는 중일 때만 답한다
+    @Test void nahyunIgnoresQuestionsUntilSheIsFollowingByDoubleClick() {
+        for (String text : List.of("여러분 이름이 뭐예요?", "나현님 이름이 뭐예요?", "나현아 어제 뭐 먹었어?", "어제 뭐 드셨나요?"))
+            assertThat(service.address(op, new AgentConversation.Address(text))).as(text).containsEntry("handled", false);
         verify(interactions, never()).pause(any(), any(), any(), any(), any(), any());
-        UUID s = (UUID) opened.get("sessionId");
-        assertThat(say(op, s, "여러분 이름이 뭐예요?")).containsEntry("reply", "나현입니다!");
-        // 출발 전 keepalive 도 부르지 않는다
-        service.keepalive(op, new AgentConversation.Close(s));
-        verify(interactions, never()).pause(any(), any(), any(), any(), any(), any());
+        UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
+        // 따라오는 중: 이름으로 불러도 새 대화를 열지 않고(동행 유지) 지금 동행 대화로 간다
+        assertThat(service.address(op, new AgentConversation.Address("나현님 이름이 뭐예요?"))).containsEntry("handled", false);
+        assertThat(service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"))).containsEntry("handled", false);
+        assertThat(service.partnerOf(op)).isEqualTo(nahyun);
+        assertThat(say(op, s, "자기소개해주세요")).containsEntry("reply", "나현입니다!");
+        assertThat(say(op, s, "어제 뭐 드셨나요")).containsEntry("reply", "마라탕 먹었어요!");
+        assertThat(say(op, s, "어제 동글 서울에서 어떤 활동 하셨어요?")).containsEntry("reply", "어제는 대출받아서 집샀어요!");
+        assertThat(say(op, s, "이제 어떤 컨텐츠 하시고 싶으신가요?")).containsEntry("reply", "전 낚시할래요!");
+        assertThat(say(op, s, "네 이제 마음껏 진행해주세요!")).containsEntry("reply", "네, 좋아요!");
+        verifyNoInteractions(model);
     }
     @Test void questionsForSomeoneElseOrOrdinaryWordsAreNotRoutedToNahyun() {
         assertThat(service.address(op, new AgentConversation.Address("주현아 이름이 뭐야?"))).containsEntry("handled", false);
@@ -279,7 +285,7 @@ class AgentConversationDemoInterviewTest {
         service.interview(interview = new Interview(true, ""));
         UUID s = open(human, nahyun);
         assertThat(say(human, s, "이름이 뭐예요?")).containsEntry("reply", "나현입니다!");
-        assertThat(service.address(op, new AgentConversation.Address("여러분 어제 뭐 먹었어요?"))).containsEntry("playerId", nahyun);
+        assertThat(service.address(op, new AgentConversation.Address("여러분 어제 뭐 먹었어요?"))).as("따라오지 않는 나현은 답하지 않음").containsEntry("handled", false);
         interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
         service.reactToFishShow(nahyun, UUID.randomUUID());
         Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 500);
