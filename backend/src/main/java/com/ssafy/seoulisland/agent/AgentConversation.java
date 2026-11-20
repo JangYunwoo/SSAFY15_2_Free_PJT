@@ -338,10 +338,11 @@ public class AgentConversation {
         Session current;
         synchronized(this) {
             expire();
+            // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자). 시연 진행자(관리자 여럿)끼리도 같다.
+            boolean taken=sessions.entrySet().stream().anyMatch(e->!e.getKey().equals(me) && e.getValue().agent.equals(target) && (quiet || e.getValue().scripted));
+            if(taken)throw fail(409,"AGENT_TAKEN",pair[1].name()+" 님은 지금 다른 친구와 다니고 있어요.");
             if(quiet){
-                // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자) · 섬 전체 동행 수 상한
-                boolean taken=sessions.entrySet().stream().anyMatch(e->!e.getKey().equals(me) && e.getValue().agent.equals(target));
-                if(taken)throw fail(409,"AGENT_TAKEN",pair[1].name()+" 님은 지금 다른 친구와 다니고 있어요.");
+                // 섬 전체 동행 수 상한
                 Session mine=sessions.get(me);
                 long following=sessions.values().stream().filter(x->x.quiet && x!=mine).count();
                 if(following>=followMaxActive)throw fail(429,"FOLLOW_BUSY","지금은 주민들이 바빠요. 잠시 뒤 다시 불러 주세요.");
