@@ -137,7 +137,6 @@ public class AgentConversation {
         /** 시연 인터뷰: 출발 요청 전이라 주민을 부르지(따라오게 하지) 않고 말로만 답한다 */
         boolean holdOff;
         /** 시연 인터뷰: 이번 운전에서 동승 요청을 시작했다 → 다음 keepalive 가 오퍼레이터 화면에 한 번 알린다 */
-        boolean rideNotice;
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
@@ -601,7 +600,6 @@ public class AgentConversation {
             return result;
         }
         if(interactions.demo() || s.quiet)rideWhenDriving(me,s,together);
-        synchronized(this){if(s.rideNotice){s.rideNotice=false;result.put("notice",AgentDemoInterview.RIDE_NOTICE);}}
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back
@@ -706,7 +704,6 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
-            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo ride: boarding the user's car",s.id,s.agent);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo ride skipped={}",s.id,s.agent,notNow.code());}
     }
@@ -730,8 +727,6 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return true;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
-            // 시연 인터뷰: 동승 요청을 시작했을 때만 (실패하면 알리지 않음 · 탑승 완료 알림이 아님)
-            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo auto ride: boarding the user's car after {}ms",s.id,s.agent,now-s.drivingSince);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo auto ride skipped={}",s.id,s.agent,notNow.code());}
         return true;

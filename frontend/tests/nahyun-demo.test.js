@@ -14,3 +14,10 @@ test('double-clicking Nahyun again ends the follow without a notice (she waves a
   assert.match(followFn, /if\(!current\.demoCompanion\) toast\(/);
   assert.doesNotMatch(followFn, /낚시하러 돌아가요/);
 });
+
+test('Nahyun is never auto-accepted into my car: the ride request card (accept / decline) decides', () => {
+  assert.match(engine, /autoAccept: \(m\) => companionRiding\(\) && m\.from === companion\.current\(\)\?\.publicId && !agentConversation\.state\?\.demoCompanion/);
+  const car = engine.slice(engine.indexOf('function bringScriptedCompanionIntoCar'), engine.indexOf('const nearbyAgents'));
+  assert.match(car, /const asks=!!agentConversation\.state\.demoCompanion;/);
+  assert.match(car, /if\(result && !asks\) toast\(/);
+});

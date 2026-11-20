@@ -943,7 +943,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   // 🚗 친구 차 같이 타기 (동승). 시연: "같이 타자" 라고 한 동행 AI 주민이 타러 오면 묻지 않고 태움
-  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId });
+  // 시연(나현, 2026-11-20): 나현의 동승은 자동으로 받지 않는다 → 운전자 화면에 기존 동승 요청 카드(수락 · 거절)가 뜬다
+  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId && !agentConversation.state?.demoCompanion });
   function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
@@ -1561,8 +1562,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if(!agentConversation.state?.silent) return;
     const name=agentConversation.state.name;
     // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
+    // 시연(나현): 나현이 차 옆으로 와서 타도 되는지 묻는다 (동승 요청 카드). 아직 타지 않았으니 "타고 있어요" 안내는 없다
+    const asks=!!agentConversation.state.demoCompanion;
     setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
-      if(result) toast(`${companionName(name)}이 차에 타고 있어요.`);
+      if(result && !asks) toast(`${companionName(name)}이 차에 타고 있어요.`);
     }).catch(()=>{}),350);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;

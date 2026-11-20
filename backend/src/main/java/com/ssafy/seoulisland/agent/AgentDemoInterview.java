@@ -31,7 +31,6 @@ public class AgentDemoInterview {
             Intent.PROCEED, "네, 좋아요!");
     static final String BRAG_LINE = "저는 %s 잡았어요!";
     static final String NO_FISH_LINE = "저도 잡으면 보여드릴게요!";
-    static final String RIDE_NOTICE = "나현이 함께 타고 싶어 해요!";
     /** 일반적인 감정표현 요청의 기본값: 채팅 옆 기본 버튼 "😆 웃음" (기쁨 계열). */
     static final String DEFAULT_EMOTE = "laugh";
 

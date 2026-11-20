@@ -433,13 +433,11 @@ test('quiet follow: chat goes to the public island chat and never to the residen
   const said=[];assert.equal(await f.client.say('연우야 안녕',text=>said.push(text)),true);
   assert.deepEqual(said,['연우야 안녕']);assert.equal(f.requests.length,0);
 });
-test('demo interview: the ride wish notice is shown once from the keepalive that carries it, never otherwise',async()=>{
+test('demo (2026-11-20): Nahyun ride wish is the driver accept card, not a keepalive toast',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
   const k=f.client.keepalive();f.requests[0].resolve({sessionId:'s',notice:'나현이 함께 타고 싶어 해요!'});await k;
-  assert.deepEqual(f.notifications,['나현이 함께 타고 싶어 해요!']);
-  const again=f.client.keepalive();f.requests[1].resolve({sessionId:'s'});await again;
-  assert.deepEqual(f.notifications,['나현이 함께 타고 싶어 해요!'],'no notice field → no toast');
-  assert.deepEqual(f.notices,[],'a toast on my screen only, not a chat line');
+  assert.deepEqual(f.notifications,[],'keepalive no longer turns into a toast');
+  assert.deepEqual(f.notices,[]);
 });
 test('demo interview: calling another participant keeps the partner and never sends the words to them as a turn',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
