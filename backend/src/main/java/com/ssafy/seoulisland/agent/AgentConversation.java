@@ -128,8 +128,6 @@ public class AgentConversation {
         long rideWanted;
         /** 시연: 유저가 자기 차를 몰기 시작한 시각 (0 = 안 몲) · 그 운전에서 이미 타러 갔는지 */
         long drivingSince; boolean autoRideAsked;
-        /** 시연: 진행자가 미니게임(mini:*)에 들어갔음 → 섬으로 돌아오면 나현은 인사하고 낚시 자리로 (3차) */
-        boolean demoInGame;
         /** 시연: "같이 타지 마" · "그만" 을 들음 → 다시 "같이 타자" 할 때까지 저절로 타지 않음 */
         boolean rideRefused;
         List<String> recent=new ArrayList<>();
@@ -153,30 +151,7 @@ public class AgentConversation {
     static final long DEMO_ANSWER_DELAY_MS=1300;
     /** 시연 NPC 종빈 · 현민 (서버 하드코딩 NPC, demo/DemoTrio). 없으면 나현만. */
     private com.ssafy.seoulisland.demo.DemoTrio trio;
-    @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;if(value!=null)value.watch(this::demoGameCheck);}
-    /** 시연이 끝나 조용히 닫힌 진행자 (다음 연결 확인에 안내 없이 DEMO_ENDED) */
-    private final Set<UUID> demoEnded=ConcurrentHashMap.newKeySet();
-    /**
-     * 2026-11-20 3차: 진행자가 미니게임을 마치고 섬으로 돌아오면 따라오던 나현은 동행을 끝내고(인사) 낚시 자리로 간다.
-     * DemoTrio 틱(0.2초)이 섬 주민 목록과 함께 부른다 (DemoTrio 잠금 밖).
-     */
-    void demoGameCheck(List<ConversationResident> live){
-        if(interview==null || !interview.active())return;
-        List<Map.Entry<UUID,Session>> mine;
-        synchronized(this){mine=sessions.entrySet().stream().filter(e->e.getValue().scripted).map(e->Map.entry(e.getKey(),e.getValue())).toList();}
-        for(var e:mine){
-            Session s=e.getValue();
-            if(!silentDemo(s.agent))continue;
-            var u=live.stream().filter(r->r.playerId().equals(e.getKey())).findFirst().orElse(null);
-            if(u==null)continue;
-            if(u.place().startsWith("mini:")){s.demoInGame=true;continue;}
-            if("world".equals(u.place()) && s.demoInGame){
-                s.demoInGame=false;demoEnded.add(e.getKey());
-                close(e.getKey(),new Close(s.id,true,true));
-                log.info("agent.conversation session={} demo game over: nahyun goes back to fishing",s.id);
-            }
-        }
-    }
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;}
     /** 전체 질문에 여러 명이 답할 때 사이 간격 */
     static final long DEMO_ANSWER_GAP_MS=1600;
     /** 2026-11-20 3차: 사람마다 대답 빠르기가 다르게 (진행자 말 뒤 더하는 시간 · 앞사람 뒤 간격에 더함) */
@@ -792,7 +767,6 @@ public class AgentConversation {
     }
     /** SESSION_EXPIRED, telling a user whose resident went to a newer caller what happened (once). */
     private ApiProblem expired(UUID me){
-        if(demoEnded.remove(me))return fail(409,"DEMO_ENDED","");
         String name=handedOff.remove(me);
         return name==null?fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.")
                 :fail(409,"SESSION_EXPIRED",name+" 님은 다른 분이 불러서 그쪽으로 갔어요.");
