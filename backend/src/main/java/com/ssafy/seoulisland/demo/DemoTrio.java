@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.json.JsonMapper;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
@@ -20,7 +19,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *
  * <p>AI 주민(에이전트) 계정이 아니다. 게임 서버가 자리 · 동작을 정하고 섬 모두에게 {@code {t:'demo-npc', list}} 로 알린다.
  * 화면은 이 둘을 다른 접속자처럼 그린다 (id {@code npc-<code>}): 이름표 · 말풍선 · 채팅 기록 · 감정표현이 다른 주민과 같은 길로 보인다.
- * 모습은 정한 플레이어 닉네임의 외형(players.look_json)을 그대로 쓴다 (현민=사토루 · 종빈=따서갚는다니까). 못 찾으면 기본 외형.
+ * 모습은 정한 플레이어 닉네임이 섬에서 보이는 외형(기본 생김새 + 입은 옷, CustomizationService.lookOf)을 그대로 쓴다 (현민=사토루 · 종빈=따서갚는다니까). 못 찾으면 기본 외형.
  * 스위치 {@code DEMO_TRIO_ENABLED}(기본 켜짐)를 끄면 나타나지 않는다. 서버 메모리만 쓴다 (다시 켜면 평소 자리에서 시작).
  */
 @Service
@@ -96,7 +95,6 @@ public class DemoTrio {
     private final boolean enabled;
     private final Island island;
     private final JdbcClient db;
-    private final JsonMapper json = JsonMapper.builder().build();
     final Map<String, Npc> npcs = new LinkedHashMap<>();
     private ScheduledExecutorService clock;
     private long ticks;
@@ -154,18 +152,17 @@ public class DemoTrio {
         return out;
     }
 
-    /** 정한 닉네임 플레이어의 외형. 못 찾거나 읽지 못하면 빈 외형(화면 기본 모습) — 오류로 멈추지 않는다. */
+    /** 플레이어 외형을 만드는 곳 (기본 생김새 + 입은 옷). 없으면 기본 외형 */
+    private com.ssafy.seoulisland.mvp.CustomizationService customization;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void customization(com.ssafy.seoulisland.mvp.CustomizationService value) { customization = value; }
+
+    /** 정한 닉네임 플레이어가 섬에서 보이는 그대로의 외형. 못 찾거나 읽지 못하면 빈 외형(화면 기본 모습) — 오류로 멈추지 않는다. */
     void loadLooks() {
         for (Npc n : npcs.values()) {
-            try {
-                String raw = db.sql("SELECT look_json FROM players WHERE nickname=? LIMIT 1").param(n.def.lookNickname())
-                        .query(String.class).optional().orElse(null);
-                n.look = raw == null || raw.isBlank() ? Map.of() : json.readValue(raw, Map.class);
-                if (raw == null) log.info("시연 NPC {}: 외형 플레이어 '{}' 를 찾지 못해 기본 외형", n.def.name(), n.def.lookNickname());
-            } catch (RuntimeException e) {
-                n.look = Map.of();
-                log.warn("시연 NPC {} 외형 읽기 실패: {}", n.def.name(), e.toString());
-            }
+            var look = DemoCast.look(db, customization, n.def.lookNickname());
+            n.look = look == null ? Map.of() : look;
+            if (look == null) log.info("시연 NPC {}: 외형 플레이어 '{}' 의 외형을 찾지 못해 기본 외형", n.def.name(), n.def.lookNickname());
         }
     }
 

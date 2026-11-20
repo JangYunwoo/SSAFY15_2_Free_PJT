@@ -33,18 +33,25 @@ class DemoTrioTest {
         assertThat(DemoTrio.DEFS).allSatisfy(d -> assertThat(d.fish()).containsKeys("id", "speciesCode", "name", "lengthCm", "color", "shape"));
         verify(island, never()).announce(argThat(m -> "chat".equals(m.get("t"))));
     }
-    @Test void theLookIsThePlayersLookOrTheDefaultWhenMissing() {
-        when(db.sql(anyString()).param(any()).query(String.class).optional())
-                .thenReturn(Optional.of("{\"top\":\"hoodie\",\"hair\":3}"), Optional.empty());
+    // 2026-11-20: 외형은 그 플레이어가 섬에서 보이는 그대로 (기본 생김새 + 입은 옷) — 없는 열을 읽어 늘 기본 모습이던 문제
+    @Test void theLookIsWhatThatPlayerWearsOnTheIslandOrTheDefaultWhenMissing() {
+        UUID satoru = UUID.randomUUID();
+        when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(satoru), Optional.empty());
+        var customization = mock(com.ssafy.seoulisland.mvp.CustomizationService.class);
+        var worn = tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode().put("top", "hoodie").put("hat", "beanie");
+        when(customization.lookOf(satoru)).thenReturn(worn);
         var t = trio(true);
+        t.customization(customization);
         t.loadLooks();
         var list = t.wire(1000, true);
-        assertThat(list.get(0).get("look")).isEqualTo(Map.of("top", "hoodie", "hair", 3));
+        assertThat(list.get(0).get("look")).isEqualTo(worn);
         assertThat(list.get(1).get("look")).isEqualTo(Map.of());
+        verify(db, atLeastOnce()).sql("SELECT id FROM players WHERE nickname=? LIMIT 1");
     }
     @Test void aBrokenLookNeverStopsThem() {
-        when(db.sql(anyString()).param(any()).query(String.class).optional()).thenThrow(new IllegalStateException("db down"));
+        when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenThrow(new IllegalStateException("db down"));
         var t = trio(true);
+        t.customization(mock(com.ssafy.seoulisland.mvp.CustomizationService.class));
         assertThatCode(t::loadLooks).doesNotThrowAnyException();
         assertThat(t.wire(1000, true).getFirst().get("look")).isEqualTo(Map.of());
     }

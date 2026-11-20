@@ -30,8 +30,10 @@ class DemoCastTest {
         assertThat(DemoCast.pinnedRow(m, true)).containsEntry("state", "invited");
     }
     @Test void aMissingLookIsTheGameDefault() {
-        when(db.sql(anyString()).param(any()).query(String.class).optional()).thenReturn(Optional.empty());
-        assertThat(DemoCast.look(db, new DemoCast.Member(UUID.randomUUID(), "현민", "hyunmin", "사토루"))).isNull();
-        assertThat(DemoCast.look(db, new DemoCast.Member(UUID.randomUUID(), "나현", "nahyun", null))).isNull();
+        var customization = mock(com.ssafy.seoulisland.mvp.CustomizationService.class);
+        when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenReturn(Optional.empty());
+        assertThat(DemoCast.look(db, customization, new DemoCast.Member(UUID.randomUUID(), "현민", "hyunmin", "사토루"))).isNull();
+        assertThat(DemoCast.look(db, customization, new DemoCast.Member(UUID.randomUUID(), "나현", "nahyun", null))).isNull();
+        assertThat(DemoCast.look(db, null, "사토루")).isNull();
     }
 }

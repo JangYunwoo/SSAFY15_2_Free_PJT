@@ -291,7 +291,11 @@ class StairsAgentCohortsTest {
     @Test void presentersSeeTheDemoCastPinnedOnTopAndPickingThemSeatsScriptedRunners(){
         UUID nahyun=agents.get(2);
         when(db.sql(contains("c.login_id=?")).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(nahyun));
-        when(db.sql(startsWith("SELECT look_json")).param(any()).query(String.class).optional()).thenReturn(Optional.of("{\"top\":\"hoodie\"}"));
+        UUID satoru=UUID.randomUUID();
+        when(db.sql(startsWith("SELECT id FROM players WHERE nickname")).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(satoru));
+        var customization=mock(com.ssafy.seoulisland.mvp.CustomizationService.class);
+        when(customization.lookOf(satoru)).thenReturn(JsonMapper.builder().build().createObjectNode().put("top","hoodie"));
+        cohorts.customization(customization);
         var admins=mock(com.ssafy.seoulisland.admin.AdminGuard.class);when(admins.isActiveAdminPlayer(user)).thenReturn(true);
         cohorts.admins(admins);
         var list=cohorts.eligible(user,room);

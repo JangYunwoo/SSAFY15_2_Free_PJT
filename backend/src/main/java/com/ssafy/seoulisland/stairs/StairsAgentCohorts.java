@@ -45,6 +45,8 @@ public class StairsAgentCohorts {
     private com.ssafy.seoulisland.admin.AdminGuard admins;
     @org.springframework.beans.factory.annotation.Autowired(required=false) void admins(com.ssafy.seoulisland.admin.AdminGuard value){admins=value;}
     boolean presenter(UUID user){return admins!=null && admins.isActiveAdminPlayer(user);}
+    private com.ssafy.seoulisland.mvp.CustomizationService customization;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void customization(com.ssafy.seoulisland.mvp.CustomizationService value){customization=value;}
     public record Join(Long fencingToken,JsonNode look){}
     /** Runner progress: COMING (with an optional note why it is slow) or FAILED (why it cannot come). */
     public record Report(Long fencingToken,String state,String reason){}
@@ -141,7 +143,7 @@ public class StairsAgentCohorts {
                     for(UUID id:pinned){
                         var m=com.ssafy.seoulisland.demo.DemoCast.find(cast,id).orElseThrow();
                         if(service.membership.containsKey(id) && !roomId.equals(service.membership.get(id)))throw fail("AGENT_BUSY",m.name()+": 다른 경기방에 있어요");
-                        r.joinScriptedAgent(id,m.name(),com.ssafy.seoulisland.demo.DemoCast.look(db,m),now);
+                        r.joinScriptedAgent(id,m.name(),com.ssafy.seoulisland.demo.DemoCast.look(db,customization,m),now);
                     }
                     r.rosterVersion++;r.eventId++;
                 }
