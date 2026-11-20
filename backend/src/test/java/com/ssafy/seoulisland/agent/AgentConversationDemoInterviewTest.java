@@ -145,14 +145,14 @@ class AgentConversationDemoInterviewTest {
         waitForAnswers();
         verify(trio).say("jongbin", "저는 좀 쉬고 싶습니다.");
     }
-    @Test void feelingsAreSheIsSoBadForEveryone() {
+    @Test void feelingsAreADifferentEmoteForEachOfTheThree() {
         var trio = trioFollowing("현민", "종빈");
         service.startScriptedFollow(op, nahyun, true);
         service.heardIslandChat(op, "지금 기분이 어때요?");
         try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900 + 900 + AgentConversation.DEMO_ANSWER_JITTER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         verify(island).agentEmote(nahyun, "sobad");
-        verify(trio).emote("hyunmin", "sobad");
-        verify(trio).emote("jongbin", "sobad");
+        verify(trio).emote("hyunmin", "dance");
+        verify(trio).emote("jongbin", "hooray");
         verify(trio, never()).say(any(), any());
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }

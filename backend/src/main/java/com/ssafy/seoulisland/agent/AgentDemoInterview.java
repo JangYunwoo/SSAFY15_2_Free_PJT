@@ -33,6 +33,8 @@ public class AgentDemoInterview {
      * 전체에게 물으면 이 순서(나현 → 현민 → 종빈)로 답한다.
      */
     public static final Map<String,Map<Intent,String>> LINES_BY_NAME = linesByName();
+    /** 2026-11-20 3차: 기분 · 감정표현은 사람마다 다른 감정표현 (나현 😎 sobad · 현민 💃 dance · 종빈 🎉 hooray) */
+    public static final Map<String,String> EMOTE_BY_NAME = Map.of("나현", "sobad", "현민", "dance", "종빈", "hooray");
     private static Map<String,Map<Intent,String>> linesByName() {
         Map<String,Map<Intent,String>> out = new LinkedHashMap<>();
         out.put("나현", LINES);

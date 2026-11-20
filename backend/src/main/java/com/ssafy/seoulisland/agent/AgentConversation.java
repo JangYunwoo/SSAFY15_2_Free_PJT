@@ -199,16 +199,17 @@ public class AgentConversation {
                 if(f.agent()!=null && parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(f.agent());
                 if(line.isBlank() && parsed.emote()==null)continue;
                 var agentResident=a;
+                String emote=parsed.emote()==null?null:AgentDemoInterview.EMOTE_BY_NAME.getOrDefault(f.agent()!=null?"나현":name,parsed.emote());
                 long pace=DEMO_ANSWER_PACE_MS.getOrDefault(f.agent()!=null?"나현":name,0L);
                 long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++ +pace+java.util.concurrent.ThreadLocalRandom.current().nextLong(DEMO_ANSWER_JITTER_MS+1);
                 replyClock.schedule(()->turnWorkers.execute(()->{
                     try{
                         if(agentResident!=null){
                             if(!line.isBlank())island.conversationSay(u,agentResident,UUID.randomUUID(),true,line,null);
-                            if(parsed.emote()!=null)island.agentEmote(agentResident.playerId(),parsed.emote());
+                            if(emote!=null)island.agentEmote(agentResident.playerId(),emote);
                         }else{
                             if(!line.isBlank())trio.say(f.npc(),line);
-                            if(parsed.emote()!=null)trio.emote(f.npc(),parsed.emote());
+                            if(emote!=null)trio.emote(f.npc(),emote);
                         }
                     }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
                 }),delay,TimeUnit.MILLISECONDS);
