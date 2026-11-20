@@ -238,33 +238,42 @@ class AgentConversationDemoInterviewTest {
         Thread.sleep(AgentConversation.AUTO_RIDE_AFTER_MS + 200);
         assertThat(service.keepalive(op, new AgentConversation.Close(s))).doesNotContainKey("notice");
     }
-    @Test void theOperatorsBragMakesNahyunBragHerOwnLatestFishOnce() {
+    void follow() { service.startScriptedFollow(op, nahyun, true); }
+    @Test void theFollowedOperatorsBragMakesNahyunShowHerOwnLatestFishOnceWithoutAWord() {
         Map<String,Object> carp = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어", "lengthCm", 31));
         interview.fish = carp;
         UUID fish = UUID.randomUUID();
         service.reactToFishShow(op, fish);
+        waitForReplies();
+        verify(island, never()).showFish(any(), any()); // 따라오지 않으면 반응 없음
+        follow();
+        service.reactToFishShow(op, fish);
         service.reactToFishShow(op, fish); // 같은 자랑의 재전달
         waitForReplies();
-        verify(island, times(1)).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("저는 붕어 잡았어요!"), isNull());
         verify(island, times(1)).showFish(nahyun, carp);
-        verify(island, never()).conversationSay(any(), any(), any(), eq(true), eq("오 ㅋㅋ 귀엽다"), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any()); // 2026-11-20: 대사 없음
         service.reactToFishShow(op, UUID.randomUUID()); // 다른 물고기 자랑 = 새 자랑
         waitForReplies();
         verify(island, times(2)).showFish(nahyun, carp);
     }
+    @Test void anAutomaticCatchShowcaseNeverMakesNahyunReact() {
+        interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "누치"));
+        follow();
+        service.onFishShown(new com.ssafy.seoulisland.fishing.FishShown(op, UUID.randomUUID(), false));
+        service.onFishShown(new com.ssafy.seoulisland.fishing.FishShown(human, UUID.randomUUID(), false));
+        waitForReplies();
+        verify(island, never()).showFish(any(), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
     /** 자랑은 FISH_SHOW_REPLY_DELAY_MS 뒤 다른 스레드에서 한다 (mockito timeout 검증은 그동안 다른 스레드의 mock 호출을 막으므로 그냥 기다린다). */
     static void waitForReplies() { try { Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 800); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
-    @Test void withoutAFishNahyunOnlySaysSheWillShowLater() {
+    @Test void withoutAFishNahyunDoesNothing() {
+        follow();
         interview.fish = null;
         service.reactToFishShow(op, UUID.randomUUID());
         waitForReplies();
-        verify(island).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("저도 잡으면 보여드릴게요!"), isNull());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
         verify(island, never()).showFish(any(), any());
-        // 나중에 실제로 잡았으면 다음 자랑에서 보여 준다
-        interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "잉어"));
-        service.reactToFishShow(op, UUID.randomUUID());
-        waitForReplies();
-        verify(island).conversationSay(any(), any(), any(), eq(true), eq("저는 잉어 잡았어요!"), isNull());
     }
     @Test void nahyunsOwnOrOthersBragsDoNotTriggerHerBrag() throws Exception {
         interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
@@ -275,6 +284,7 @@ class AgentConversationDemoInterviewTest {
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }
     @Test void aShowThatTheIslandRefusesIsNotSaid() throws Exception {
+        follow();
         interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
         doThrow(new ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤")).when(island).showFish(any(), any());
         service.reactToFishShow(op, UUID.randomUUID());

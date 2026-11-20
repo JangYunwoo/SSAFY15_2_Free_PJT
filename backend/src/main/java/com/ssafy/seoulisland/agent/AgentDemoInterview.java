@@ -29,8 +29,6 @@ public class AgentDemoInterview {
             Intent.YESTERDAY, "어제는 대출받아서 집샀어요!",
             Intent.ACTIVITY, "전 낚시할래요!",
             Intent.PROCEED, "네, 좋아요!");
-    static final String BRAG_LINE = "저는 %s 잡았어요!";
-    static final String NO_FISH_LINE = "저도 잡으면 보여드릴게요!";
     /** 일반적인 감정표현 요청의 기본값: 채팅 옆 기본 버튼 "😆 웃음" (기쁨 계열). */
     static final String DEFAULT_EMOTE = "laugh";
 
@@ -253,14 +251,13 @@ public class AgentDemoInterview {
                 }).optional().orElse(null);
     }
     /**
-     * 나현의 물고기 자랑: 가진 물고기가 있으면 기존 자랑 표시(Island.showFish)로 보여 주고 그 이름으로 말할 대사를 돌려준다.
-     * 없으면 대체 대사 (보여 주기 없음). 보여 주기가 안 되면(자리 · 잠깐 대기) null — 말하지 않는다.
+     * 나현의 물고기 자랑: 가진 물고기가 있으면 기존 자랑 표시(Island.showFish)로 말없이 보여 준다 (2026-11-20: 대사 없음).
+     * 없거나 보여 주기가 안 되면(자리 · 잠깐 대기) false.
      */
-    String brag(UUID agent) {
+    boolean brag(UUID agent) {
         var fish = latestFish(agent);
-        if (fish == null) return NO_FISH_LINE;
-        try { island.showFish(agent, fish); }
-        catch (com.ssafy.seoulisland.mvp.ApiProblem notNow) { return null; }
-        return BRAG_LINE.formatted(fish.get("name"));
+        if (fish == null) return false;
+        try { island.showFish(agent, fish); return true; }
+        catch (com.ssafy.seoulisland.mvp.ApiProblem notNow) { return false; }
     }
 }

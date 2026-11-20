@@ -625,7 +625,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const claim = seaFishing.showcaseClaim;
     seaFishing.showcaseClaim = null;
     if (claim?.id === caught.id && save.playerId === claim.owner && seaFishing.castToken === claim.castToken) {
-      void fishingApi.showcase(caught.id).catch(() => {});
+      void fishingApi.showcase(caught.id, true).catch(() => {});
     }
   };
   const fishShowcase = new FishShowcase(world.scene);

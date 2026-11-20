@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
@@ -93,7 +94,8 @@ public class FishingMarketController {
     }
 
     @PostMapping("/catches/{id}/showcase")
-    public Map<String, Object> showcase(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
-        return fishing.showcase(me, id);
+    public Map<String, Object> showcase(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                        @RequestParam(name = "auto", defaultValue = "false") boolean auto) {
+        return fishing.showcase(me, id, !auto);
     }
 }

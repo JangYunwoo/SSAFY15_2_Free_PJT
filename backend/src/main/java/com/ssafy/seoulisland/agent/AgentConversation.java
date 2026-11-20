@@ -519,13 +519,16 @@ public class AgentConversation {
     static final String FISH_SHOW_REPLY="오 ㅋㅋ 귀엽다";
     static final long FISH_SHOW_REPLY_DELAY_MS=1200;
     @org.springframework.context.event.EventListener
-    public void onFishShown(com.ssafy.seoulisland.fishing.FishShown event){reactToFishShow(event.playerId(),event.fishId());}
+    public void onFishShown(com.ssafy.seoulisland.fishing.FishShown event){
+        // 2026-11-20: 낚은 직후 자동 보여 주기에는 아무도 반응하지 않는다 (가방에서 직접 누른 자랑만)
+        if(event.manual())reactToFishShow(event.playerId(),event.fishId());
+    }
     void reactToFishShow(UUID me){reactToFishShow(me,null);}
     void reactToFishShow(UUID me,UUID fish){
         if(interviewOperator(me)){interviewBrag(me,fish);return;}
         if(!demo())return;
         Session s;synchronized(this){s=sessions.get(me);}
-        if(s==null)return;
+        if(s==null || silentDemo(s.agent))return;
         replyClock.schedule(()->turnWorkers.execute(()->{
             try{
                 synchronized(this){if(sessions.get(me)!=s)return;}
@@ -534,22 +537,27 @@ public class AgentConversation {
             }catch(RuntimeException apart){log.debug("agent.conversation fish-show reply skipped user={} reason={}",me,apart.getMessage());}
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
     }
+    /** 시연 주민(나현): 물어본 정해진 질문 말고는 아무 말도 하지 않는다 (2026-11-20). */
+    boolean silentDemo(UUID agent){
+        return agent!=null && interview!=null && interview.active() && agent.equals(interview.agent());
+    }
     /**
-     * 시연 인터뷰: 오퍼레이터의 물고기 자랑 한 번에 나현도 한 번, 자기가 실제로 잡아 가진 물고기를 기존 자랑 표시로 보여 주며 말한다.
-     * 가진 물고기가 없으면 대체 대사만. 같은 자랑의 재전달은 한 번으로 친다. 나현의 자랑은 FishShown 을 내지 않으므로 되돌아오지 않는다.
+     * 시연 인터뷰: 나현이 따라오는 진행자가 가방에서 물고기를 자랑하면 나현도 한 번, 자기가 실제로 잡아 가진 물고기를
+     * 기존 자랑 표시로 보여 준다. 말은 하지 않는다 (2026-11-20). 따라오지 않으면 · 가진 물고기가 없으면 아무것도 안 한다.
+     * 같은 자랑의 재전달은 한 번으로 친다. 나현의 자랑은 FishShown 을 내지 않으므로 되돌아오지 않는다.
      */
     void interviewBrag(UUID me,UUID fish){
         UUID agent=interview.agent();
-        if(agent==null || agent.equals(me) || !interview.firstBrag(me,fish))return;
+        if(agent==null || agent.equals(me))return;
+        synchronized(this){Session s=sessions.get(me);if(s==null || !s.scripted || !agent.equals(s.agent))return;}
+        if(!interview.firstBrag(me,fish))return;
         replyClock.schedule(()->turnWorkers.execute(()->{
             try{
                 var live=island.conversationResidents();
                 var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
                 var a=live.stream().filter(r->r.playerId().equals(agent)).findFirst().orElse(null);
                 if(u==null || a==null || !u.place().equals(a.place()) || Math.hypot(u.x()-a.x(),u.z()-a.z())>FISH_SHOW_RANGE){log.info("agent.conversation demo brag skipped user={} (nahyun not beside)",me);return;}
-                String line=interview.brag(agent);
-                if(line==null){log.info("agent.conversation demo brag skipped user={} (show refused)",me);return;}
-                island.conversationSay(u,a,UUID.randomUUID(),true,line,null);
+                if(!interview.brag(agent))log.info("agent.conversation demo brag skipped user={} (no fish or show refused)",me);
             }catch(RuntimeException apart){log.debug("agent.conversation demo brag skipped user={} reason={}",me,apart.getMessage());}
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
     }
