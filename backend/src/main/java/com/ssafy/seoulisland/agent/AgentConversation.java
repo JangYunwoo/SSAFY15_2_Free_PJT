@@ -163,10 +163,13 @@ public class AgentConversation {
      */
     void heardIslandChat(UUID me,String text){
         if(interview==null || !interview.active() || text==null || text.isBlank())return;
-        Session s;synchronized(this){s=sessions.get(me);}
-        boolean nahyun=s!=null && s.scripted && silentDemo(s.agent);
-        if(!nahyun && (trio==null || trio.followersOf(me).isEmpty()))return;
-        try{turnWorkers.execute(()->answerDemoQuestion(me,nahyun?s:null,text));}
+        // 섬 잠금 안에서 불린다: 여기서는 어떤 잠금도 잡지 않고 바로 다른 스레드로 넘긴다.
+        // (이 객체 · DemoTrio 잠금은 잡은 채로 섬을 부르는 곳이 있어, 여기서 잡으면 서로 기다리며 멈출 수 있다)
+        try{turnWorkers.execute(()->{
+            Session s;synchronized(this){s=sessions.get(me);}
+            boolean nahyun=s!=null && s.scripted && silentDemo(s.agent);
+            if(nahyun || trio!=null)answerDemoQuestion(me,nahyun?s:null,text);
+        });}
         catch(java.util.concurrent.RejectedExecutionException busy){log.info("agent.conversation demo answer skipped user={} (busy)",me);}
     }
     void answerDemoQuestion(UUID me,Session s,String text){
