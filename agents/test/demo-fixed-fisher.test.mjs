@@ -69,6 +69,26 @@ test('동행이 끝나고 멈춰 선 시간이 지나면 원래 낚시 자리로
   assert.deepEqual({ x: me.wander.x, z: me.wander.z }, { x: -15.5, z: 88.5 });
 });
 
+test('시연 고정 낚시 주민은 한 번 낚시를 마치면 쉬러 가지 않고 바로 다음 낚시를 준비한다', async () => {
+  const { Life } = await import('../life.mjs');
+  const nahyun = {
+    fixedFishSpot: { ...DEMO_FIXED_FISHERS.나현 }, phase: 'fishing', state: 'fishing',
+    wander: { anim: 'fishing', rest: 99 }, rand: () => { throw new Error('나현은 낚시 뒤 휴식 시간을 뽑지 않음'); },
+    runSkill: async () => ({ ok: true, count: 1 }),
+  };
+  await Life.prototype.goFish.call(nahyun);
+  assert.equal(nahyun.wander.rest, 0);
+  assert.equal(nahyun.state, 'free');
+
+  const ordinary = {
+    fixedFishSpot: null, phase: 'fishing', state: 'fishing',
+    wander: { anim: 'fishing', rest: 99 }, rand: () => 7,
+    runSkill: async () => ({ ok: true, count: 1 }),
+  };
+  await Life.prototype.goFish.call(ordinary);
+  assert.equal(ordinary.wander.rest, 7, '일반 주민은 기존 휴식 시간을 유지');
+});
+
 test('고정 낚시 주민: 끝인사 · 더블클릭이 아닌 끊김(미니게임 · 63빌딩 · 공간 바뀜)이면 낚시 자리로 가지 않고 다시 부를 때까지 기다린다', () => {
   assert.equal(releasedHold({ status: 'FAILED', reason: 'SPACE_CHANGED' }, true), COMPANION_WAIT_S);
   assert.equal(releasedHold({ status: 'CANCELLED', reason: 'SESSION_CHANGED' }, true), COMPANION_WAIT_S);
