@@ -89,6 +89,28 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "이름이 뭐예요?").get("by")).isNotEqualTo("demo-interview");
         assertThat(service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"))).doesNotContainEntry("playerId", nahyun);
     }
+    static void waitForAnswers() { try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+    // 2026-11-20: 대화 모드 없이 섬 채팅으로 묻고, 따라오는 나현이 섬 채팅으로 답한다
+    @Test void theFollowedPresentersIslandChatQuestionIsAnsweredByNahyunInIslandChat() {
+        var started = service.startScriptedFollow(op, nahyun, true);
+        assertThat(started).containsEntry("quiet", true);
+        service.heardIslandChat(op, "자기소개해주세요");
+        service.heardIslandChat(op, "감정표현해주세요");
+        waitForAnswers();
+        verify(island).conversationSay(argThat(r -> r.playerId().equals(op)), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
+        verify(island).agentEmote(eq(nahyun), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(false), any(), any()); // 진행자 말은 다시 보내지 않음
+    }
+    @Test void islandChatIsIgnoredWhenNahyunIsNotFollowingOrTheWordsAreNotAQuestion() {
+        service.heardIslandChat(op, "자기소개해주세요"); // 따라오지 않음
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "다들 안녕하세요"); // 정해진 질문 아님
+        service.heardIslandChat(op, "주현아 이름이 뭐야?"); // 다른 사람 지목
+        service.heardIslandChat(human, "자기소개해주세요"); // 나현을 데리고 있지 않은 사람
+        waitForAnswers();
+        verify(island, never()).conversationSay(any(), any(), any(), anyBoolean(), any(), any());
+        verify(island, never()).agentEmote(any(), any());
+    }
     @Test void nahyunSaysNothingButTheFixedAnswers() {
         UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
         for (String text : List.of("뭐해?", "안녕", "오늘 날씨 어때?", "차 타고 가자", "같이 낚시하자", "잘 지냈어?")) {

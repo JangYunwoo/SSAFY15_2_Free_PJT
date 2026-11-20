@@ -141,6 +141,40 @@ public class AgentConversation {
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
         this.island=island;this.accounts=accounts;this.turns=turns;this.visits=visits;this.model=model;this.db=db;this.json=json;this.knowledge=knowledge;this.interactions=interactions;
+        island.onChatHeard(this::heardIslandChat);
+    }
+    /** 시연 주민이 섬 채팅의 정해진 질문에 답하기까지의 간격 (진행자 말이 먼저 보이게) */
+    static final long DEMO_ANSWER_DELAY_MS=900;
+    /**
+     * 시연(2026-11-20): 진행자가 섬 채팅에 쓴 말. 진행자를 따라오는 시연 주민(나현)만, 정해진 질문일 때만 그 주민 이름으로 섬 채팅에 답한다.
+     * 진행자의 말은 섬 채팅에 이미 한 번 보였다 (대화 API 로 다시 보내지 않음). 섬 잠금 안에서 불리므로 바로 다른 스레드로 넘긴다.
+     */
+    void heardIslandChat(UUID me,String text){
+        if(interview==null || !interview.active() || text==null || text.isBlank())return;
+        Session s;synchronized(this){s=sessions.get(me);}
+        if(s==null || !s.scripted || !silentDemo(s.agent))return;
+        try{turnWorkers.execute(()->answerDemoQuestion(me,s,text));}
+        catch(java.util.concurrent.RejectedExecutionException busy){log.info("agent.conversation demo answer skipped user={} (busy)",me);}
+    }
+    void answerDemoQuestion(UUID me,Session s,String text){
+        try{
+            synchronized(this){if(sessions.get(me)!=s)return;}
+            var live=island.conversationResidents();
+            var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
+            var a=live.stream().filter(r->r.playerId().equals(s.agent)).findFirst().orElse(null);
+            if(u==null || a==null || !u.place().equals(a.place()))return;
+            if(AgentNames.otherCall(text,a.name()) || AgentDemoInterview.addressesSomeoneElse(text,a.name()))return;
+            var parsed=AgentDemoInterview.parse(text,a.name());
+            if(!parsed.recognized() || parsed.has(AgentDemoInterview.Intent.DEPART))return;
+            String line=parsed.reply();
+            if(parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(s.agent);
+            replyClock.schedule(()->turnWorkers.execute(()->{
+                try{
+                    if(!line.isBlank())island.conversationSay(u,a,UUID.randomUUID(),true,line,null);
+                    if(parsed.emote()!=null)island.agentEmote(a.playerId(),parsed.emote());
+                }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
+            }),DEMO_ANSWER_DELAY_MS,TimeUnit.MILLISECONDS);
+        }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
     }
     public record Open(UUID targetId) {}
     public record Address(String text) {}
@@ -329,7 +363,8 @@ public class AgentConversation {
         if(!presenter && requested==null) throw fail(400,"INVALID_REQUEST","같이 다닐 주민을 골라 주세요.");
         if(!interactions.enabled()) throw fail(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID target=requested!=null?requested:scriptedCompanion();
-        boolean quiet=!presenter || !Objects.equals(target,scriptedCompanionOrNull());
+        // 2026-11-20: 시연 동행도 섬 채팅 그대로 (화면에 "○○에게 할 말" 대화 모드를 열지 않음). 정해진 질문은 heardIslandChat 이 답한다.
+        boolean quiet=true;
         ConversationResident[] pair=validate(me,target);
         UUID invitedBy=holds.holder(target);
         if(invitedBy!=null && !invitedBy.equals(me))throw busy(pair[1],"지금 63빌딩 경기에 가는 중이에요.");

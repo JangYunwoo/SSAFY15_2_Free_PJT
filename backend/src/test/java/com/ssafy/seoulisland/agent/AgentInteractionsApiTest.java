@@ -889,7 +889,7 @@ class AgentInteractionsApiTest {
         asNahyun(n,()->{
             var r=post(first,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
             assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
-            assertThat(r.body()).containsEntry("quiet",false);
+            assertThat(r.body()).containsEntry("quiet",true); // 2026-11-20: 시연 동행도 섬 채팅 그대로
             var taken=post(second,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
             assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
         });
