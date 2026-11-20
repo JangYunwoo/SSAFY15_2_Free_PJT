@@ -287,4 +287,28 @@ class StairsAgentCohortsTest {
         cohorts.settle();
         for(UUID id:agents)assertThat(cohorts.holds.holder(id)).isNull();
     }
+    // 2026-11-20 시연: 진행자(관리자) 목록 맨 위에 나현 · 현민 · 종빈 고정, 고르면 서버가 대신 뛰는 선수로 바로 들어옴
+    @Test void presentersSeeTheDemoCastPinnedOnTopAndPickingThemSeatsScriptedRunners(){
+        UUID nahyun=agents.get(2);
+        when(db.sql(contains("c.login_id=?")).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(nahyun));
+        when(db.sql(startsWith("SELECT look_json")).param(any()).query(String.class).optional()).thenReturn(Optional.of("{\"top\":\"hoodie\"}"));
+        var admins=mock(com.ssafy.seoulisland.admin.AdminGuard.class);when(admins.isActiveAdminPlayer(user)).thenReturn(true);
+        cohorts.admins(admins);
+        var list=cohorts.eligible(user,room);
+        assertThat(list.subList(0,3)).extracting(r->r.get("name")).containsExactly("나현","현민","종빈");
+        assertThat(list.subList(0,3)).allSatisfy(r->assertThat(r).containsEntry("state","available").containsEntry("pinned",true));
+        assertThat(list.stream().filter(r->nahyun.equals(r.get("playerId")))).as("나현은 맨 위에만").hasSize(1);
+        assertThat(list.subList(3,list.size())).extracting(r->r.get("name")).containsExactly("AI1","AI2","멀리");
+        UUID hyunmin=com.ssafy.seoulisland.demo.DemoCast.npcId("hyunmin"),jongbin=com.ssafy.seoulisland.demo.DemoCast.npcId("jongbin");
+        cohorts.invite(user,room,invite(hyunmin,jongbin));
+        var r=service.room(room);
+        assertThat(r.players.get(hyunmin).bot).isTrue();assertThat(r.players.get(hyunmin).name).isEqualTo("현민");
+        assertThat(r.players.get(hyunmin).look.path("top").asString()).isEqualTo("hoodie");
+        assertThat(r.cohort).as("초대 · 걸어오기 없이 바로").isNull();
+        assertThat(row(cohorts.eligible(user,room),hyunmin)).containsEntry("state","invited");
+        verify(island,never()).sendToPlayer(eq(hyunmin),any());
+    }
+    @Test void ordinaryHostsDoNotSeeTheDemoCast(){
+        assertThat(cohorts.eligible(user,room)).extracting(r->r.get("name")).doesNotContain("현민","종빈");
+    }
 }

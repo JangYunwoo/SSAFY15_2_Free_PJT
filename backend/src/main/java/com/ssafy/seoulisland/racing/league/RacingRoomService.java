@@ -282,7 +282,18 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     /** AI 주민 후보: 나와 가까운 순 (섬에 없으면 뒤로). available / busy / invited 와 이유. */
     public List<Map<String, Object>> agents(UUID me, UUID id) {
         RacingRoomMatch r = hosted(me, id);
-        if (agentDrivers == null) return List.of();
+        List<Map<String, Object>> pinned = new ArrayList<>();
+        Set<UUID> cast = new HashSet<>();
+        if (presenter(me)) {
+            // 시연: 나현 · 현민 · 종빈을 맨 위에 (고르면 서버가 대신 달리는 선수로 바로 들어옴 · 기록 · 보상 없음)
+            for (var m : com.ssafy.seoulisland.demo.DemoCast.members(db)) {
+                boolean joined;
+                synchronized (r) { var p = r.players.get(m.id()); joined = p != null && !p.left; }
+                pinned.add(com.ssafy.seoulisland.demo.DemoCast.pinnedRow(m, joined));
+                cast.add(m.id());
+            }
+        }
+        if (agentDrivers == null) return pinned;
         Set<UUID> elsewhere = new HashSet<>();
         for (RacingRoomMatch other : rooms.values()) if (other != r) synchronized (other) {
             if (!"finished".equals(other.phase)) other.agentPool.forEach(a -> elsewhere.add(a.id()));
@@ -294,6 +305,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         Island.ConversationResident host = here.get(me);
         List<Map<String, Object>> out = new ArrayList<>();
         for (RacingAgentDrivers.Roster a : agentDrivers.roster(me)) {
+            if (cast.contains(a.id())) continue; // 맨 위 고정 줄에 이미 있음
             Island.ConversationResident at = here.get(a.id());
             Double distance = host == null || at == null ? null : (double) Math.round(Math.hypot(at.x() - host.x(), at.z() - host.z()));
             String state = "available", reason = null;
@@ -308,17 +320,38 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         }
         out.sort(Comparator.comparing((Map<String, Object> m) -> m.get("distance") == null ? Double.MAX_VALUE : (Double) m.get("distance"))
                 .thenComparing(m -> String.valueOf(m.get("name"))));
-        return out;
+        if (pinned.isEmpty()) return out;
+        List<Map<String, Object>> all = new ArrayList<>(pinned);
+        all.addAll(out);
+        return all;
     }
 
     /** 방장이 고른 AI 주민을 빈자리에 앉힌다 (랭크방 포함 · 출발 인원에 셈). body: { agents: [playerId…] } */
     public synchronized Map<String, Object> inviteAgents(UUID me, UUID id, Map<String, Object> body) {
         RacingRoomMatch r = hosted(me, id);
-        if (agentDrivers == null) throw RacingLeagueException.room("지금은 AI 주민을 부를 수 없어요.");
         List<UUID> wanted = new ArrayList<>();
         if (body != null && body.get("agents") instanceof List<?> list)
             for (Object o : list) { try { UUID u = UUID.fromString(String.valueOf(o)); if (!wanted.contains(u)) wanted.add(u); } catch (IllegalArgumentException ignored) { /* 잘못된 id 는 뺌 */ } }
         if (wanted.isEmpty()) throw RacingLeagueException.room("부를 AI 주민을 골라 주세요.");
+        if (presenter(me)) {
+            // 시연 고정 3인: 서버가 대신 달리는 선수로 바로 앉힌다 (빈자리에 셈 · 기록 · 보상 없음). 나머지는 아래 원래 초대로
+            var cast = com.ssafy.seoulisland.demo.DemoCast.members(db);
+            List<com.ssafy.seoulisland.demo.DemoCast.Member> chosen = cast.stream().filter(m -> wanted.contains(m.id())).toList();
+            if (!chosen.isEmpty()) {
+                if (chosen.size() > freeSeats(r)) throw RacingLeagueException.room("빈자리가 " + freeSeats(r) + "개예요.");
+                long now = System.currentTimeMillis();
+                synchronized (r) {
+                    if (r.ranked()) throw RacingLeagueException.room("시연 주민은 아케이드 방에서만 함께 달릴 수 있어요.");
+                    for (var m : chosen) {
+                        if (membership.containsKey(m.id()) && !id.equals(membership.get(m.id()))) throw RacingLeagueException.room(m.name() + ": 다른 레이싱 방에 있어요");
+                        r.joinScriptedAgent(m.id(), m.name(), now);
+                    }
+                }
+                chosen.forEach(m -> wanted.remove(m.id()));
+                if (wanted.isEmpty()) synchronized (r) { return hub.addressed(r.id, r.view(me, System.currentTimeMillis())); }
+            }
+        }
+        if (agentDrivers == null) throw RacingLeagueException.room("지금은 AI 주민을 부를 수 없어요.");
         if (wanted.size() > freeSeats(r)) throw RacingLeagueException.room("빈자리가 " + freeSeats(r) + "개예요.");
         Map<UUID, Map<String, Object>> rows = new HashMap<>();
         for (Map<String, Object> row : agents(me, id)) rows.put((UUID) row.get("playerId"), row);
@@ -562,6 +595,12 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     void xpService(RacingXpService xp) {
         this.xp = xp;
     }
+
+    /** 2026-11-20 시연: 진행자(관리자) 대기실 목록 맨 위에 나현 · 현민 · 종빈 고정 (demo/DemoCast) */
+    private com.ssafy.seoulisland.admin.AdminGuard admins;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void admins(com.ssafy.seoulisland.admin.AdminGuard admins) { this.admins = admins; }
+    private boolean presenter(UUID me) { return admins != null && admins.isActiveAdminPlayer(me); }
 
     /** 빈자리 AI 에 앉는 에이전트 · 그 결과 (없으면 이름만 있는 AI) */
     private RacingAgentDrivers agentDrivers;

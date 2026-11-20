@@ -36,6 +36,21 @@ class RacingRoomMatchTest {
         assertThat(m.grid()).extracting(x->x.nickname).contains("나현");
     }
 
+    @Test
+    void theRaceEndsWhenHumansAreDoneWithoutWaitingForScriptedDrivers() {
+        RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), npc=UUID.randomUUID();
+        m.join(host,"발표자","kart-red","default",BALANCED,0);
+        m.joinScriptedAgent(npc,"종빈",0);
+        m.start(host,0);
+        m.loaded(host,10);m.loaded(npc,10);
+        m.tick(m.startAt);
+        assertThat(m.phase).isEqualTo("racing");
+        // 방장(사람)이 나가면 서버가 대신 달리던 시연 선수를 기다리지 않고 끝난다
+        m.leave(host,m.startAt+100);
+        assertThat(m.players.get(npc).dnf).isTrue();
+        assertThat(m.phase).isEqualTo("finished");
+    }
+
     @org.junit.jupiter.api.Test
     void hostChangesMapOnlyWhileWaitingAndOthersMustReady() {
         RacingRoomMatch m = room("FRIENDLY", 4, false, 3);

@@ -41,6 +41,10 @@ public class StairsAgentCohorts {
         this.service=service;this.accounts=accounts;this.leases=leases;this.roster=roster;this.island=island;this.db=db;this.turns=turns;
     }
     public record Invite(UUID requestId,List<UUID> agents){}
+    /** 2026-11-20 시연: 진행자(관리자) 대기실 목록 맨 위에 나현 · 현민 · 종빈 고정 (demo/DemoCast) */
+    private com.ssafy.seoulisland.admin.AdminGuard admins;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void admins(com.ssafy.seoulisland.admin.AdminGuard value){admins=value;}
+    boolean presenter(UUID user){return admins!=null && admins.isActiveAdminPlayer(user);}
     public record Join(Long fencingToken,JsonNode look){}
     /** Runner progress: COMING (with an optional note why it is slow) or FAILED (why it cannot come). */
     public record Report(Long fencingToken,String state,String reason){}
@@ -108,8 +112,16 @@ public class StairsAgentCohorts {
         UUID partner=conversation==null?null:conversation.partnerOf(user);
         var all=island.conversationResidents();
         Set<UUID> agents=new HashSet<>();for(var a:all)if(!a.playerId().equals(user) && accounts.isAgent(a.playerId()))agents.add(a.playerId());
-        return all.stream().filter(a->agents.contains(a.playerId())).map(a->candidate(user,a,ex,ez,partner))
-                .sorted(Comparator.comparingDouble(Candidate::distance).thenComparing(c->c.playerId().toString())).map(Candidate::view).toList();
+        List<Map<String,Object>> out=new ArrayList<>();
+        if(presenter(user)){
+            // 시연: 나현 · 현민 · 종빈을 맨 위에 (고르면 서버가 대신 뛰는 선수로 바로 들어옴). 나현은 아래 목록에서 뺀다
+            var cast=com.ssafy.seoulisland.demo.DemoCast.members(db);
+            synchronized(room){for(var m:cast)out.add(com.ssafy.seoulisland.demo.DemoCast.pinnedRow(m,room.arrived(m.id())));}
+            for(var m:cast)agents.remove(m.id());
+        }
+        all.stream().filter(a->agents.contains(a.playerId())).map(a->candidate(user,a,ex,ez,partner))
+                .sorted(Comparator.comparingDouble(Candidate::distance).thenComparing(c->c.playerId().toString())).map(Candidate::view).forEach(out::add);
+        return out;
     }
     /**
      * Invite one to three residents. A companion alone is enough for the owner to play together;
@@ -117,7 +129,27 @@ public class StairsAgentCohorts {
      * Each one stops what it is doing and walks to the 63 building within StairsRelayMatch.INVITE_WAIT_MS.
      */
     public synchronized Map<String,Object> invite(UUID user,UUID roomId,Invite request){
-        enabled();if(request==null || request.requestId()==null || request.agents()==null || request.agents().isEmpty() || request.agents().size()>3 || request.agents().stream().anyMatch(Objects::isNull) || new HashSet<>(request.agents()).size()!=request.agents().size() || request.agents().contains(user) || accounts.isAgent(user))throw fail("STAIRS_INVALID_REQUEST","서로 다른 AI 주민을 골라 주세요.");
+        enabled();
+        if(request!=null && request.agents()!=null && presenter(user)){
+            // 시연 고정 3인: 초대 · 걸어오기 없이 서버가 대신 뛰는 선수로 바로 들어온다 (기록 · 보상 없음). 나머지는 아래 원래 초대로
+            var cast=com.ssafy.seoulisland.demo.DemoCast.members(db);
+            List<UUID> pinned=request.agents().stream().filter(id->id!=null && com.ssafy.seoulisland.demo.DemoCast.find(cast,id).isPresent()).toList();
+            if(!pinned.isEmpty()){
+                var r=owned(user,roomId);long now=System.currentTimeMillis();
+                synchronized(r){
+                    if(!r.phase.equals("waiting") || r.size!=2)throw fail("STAIRS_INVALID_REQUEST","2:2 대기실에서 불러 주세요.");
+                    for(UUID id:pinned){
+                        var m=com.ssafy.seoulisland.demo.DemoCast.find(cast,id).orElseThrow();
+                        if(service.membership.containsKey(id) && !roomId.equals(service.membership.get(id)))throw fail("AGENT_BUSY",m.name()+": 다른 경기방에 있어요");
+                        r.joinScriptedAgent(id,m.name(),com.ssafy.seoulisland.demo.DemoCast.look(db,m),now);
+                    }
+                    r.rosterVersion++;r.eventId++;
+                }
+                List<UUID> rest=request.agents().stream().filter(id->!pinned.contains(id)).toList();
+                if(rest.isEmpty())synchronized(r){return r.view(user,System.currentTimeMillis(),true);}
+                request=new Invite(request.requestId(),rest);
+            }
+        }if(request==null || request.requestId()==null || request.agents()==null || request.agents().isEmpty() || request.agents().size()>3 || request.agents().stream().anyMatch(Objects::isNull) || new HashSet<>(request.agents()).size()!=request.agents().size() || request.agents().contains(user) || accounts.isAgent(user))throw fail("STAIRS_INVALID_REQUEST","서로 다른 AI 주민을 골라 주세요.");
         var r=owned(user,roomId);var u=resident(user);requireOwner(u);
         synchronized(r){
             if(r.cohort!=null && r.cohort.request().equals(request.requestId()) && r.cohort.seats.keySet().containsAll(request.agents()))return r.view(user,System.currentTimeMillis(),true);

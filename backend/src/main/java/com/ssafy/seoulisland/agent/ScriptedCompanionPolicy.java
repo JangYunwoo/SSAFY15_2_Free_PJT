@@ -6,7 +6,7 @@ package com.ssafy.seoulisland.agent;
  */
 public final class ScriptedCompanionPolicy {
     static final String PRESENTER_NICKNAME="다영캉";
-    static final String NAHYUN_LOGIN_ID="agent877585f65383";
+    public static final String NAHYUN_LOGIN_ID="agent877585f65383";
 
     private ScriptedCompanionPolicy() {}
 

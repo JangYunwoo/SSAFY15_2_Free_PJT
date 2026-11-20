@@ -53,7 +53,7 @@ final class StairsRelayMatch {
         if(cohort==null)return true;
         var open=cohort.agents().keySet();
         return cohortFailure==null && !open.isEmpty() && open.stream().allMatch(this::arrived)
-                && active().stream().allMatch(p->p.socket!=null && !p.bot && (!p.agent || open.contains(p.id)));
+                && active().stream().filter(p->!"scripted".equals(p.socket)).allMatch(p->p.socket!=null && !p.bot && (!p.agent || open.contains(p.id))); // 서버가 대신 뛰는 시연 선수는 기다리지 않는다
     }
     /** 한 주민이 못 옴: 이유를 남기고 (방은 그대로) 사람이 다른 주민을 고를 수 있게 */
     synchronized void failSeat(UUID agent,String reason){
@@ -92,10 +92,12 @@ final class StairsRelayMatch {
         players.put(id,new Player(id,name,look,pickTeam(team),now));if(host==null)host=id;roster();
     }
     /** A scripted companion is visible in the lobby but uses the same server bot pacing as an empty seat. */
-    synchronized void joinScriptedAgent(UUID id,String name,long now){
+    synchronized void joinScriptedAgent(UUID id,String name,long now){joinScriptedAgent(id,name,null,now);}
+    /** look: 화면에 보일 외형 (시연 NPC 종빈 · 현민). null 이면 게임 기본 모습 */
+    synchronized void joinScriptedAgent(UUID id,String name,JsonNode look,long now){
         if(players.containsKey(id) && !players.get(id).left)return;
         require(phase.equals("waiting"),"이미 출발한 방이에요");require(active().size()<capacity,"방이 가득 찼어요");
-        Player p=new Player(id,name,null,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
+        Player p=new Player(id,name,look,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
         players.put(id,p);roster();
     }
     int pickTeam(int want){
@@ -118,7 +120,8 @@ final class StairsRelayMatch {
         require(cohortReady(),"초대한 주민이 도착하면 출발해요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
-        humansAtStart=list.size();seed=random.nextInt(1_000_000);
+        // 서버가 대신 뛰는 시연 선수는 사람 수에 넣지 않는다 (보상 기준)
+        humansAtStart=(int)list.stream().filter(p->!"scripted".equals(p.socket)).count();seed=random.nextInt(1_000_000);
         phase="countdown";startsAt=now+RULES.path("countdown").asLong()*1000;endsAt=startsAt+RULES.path("duration").asLong()*1000;lastTick=startsAt;eventId++;
         for(Team tm:teams){tm.nextBotAt=startsAt+botDelay();}
     }
