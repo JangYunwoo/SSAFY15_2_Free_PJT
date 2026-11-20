@@ -72,6 +72,7 @@ import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
+import { applyDemoNpcs } from './demoTrio.js';
 import { RideAlong, friendCarNear, conversationRideIds, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
@@ -814,6 +815,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       agentChat: (m) => agentConversation.observe(m),
       emote: (id, e) => others.emote(id, e),
+      demoNpc: (m) => applyDemoNpcs(others, m, (x, z) => world.groundY(x, z)), // 시연 NPC 종빈 · 현민
       fishShowcase: message => others.fishShowcase(message),
       fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),

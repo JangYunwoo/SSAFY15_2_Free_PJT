@@ -382,7 +382,7 @@ export class Others {
         if (!em) r.emote = null;
         // 수영장 · 온탕 물 안: 'walk' · 'run' 이면 헤엄 · 'bench' 면 물에 담가 앉음 (서버 자세 이름이 꽉 차 물 안 자리로 앎 · swim.js)
         const water = !room && !r.away && ['walk', 'run', 'bench', 'idle'].includes(r.anim) ? waterAt(this.poolList(), s.x, s.z) : null, swimNow = !!water && moving;
-        if (animateNow) r.av.animate(animationDt, t, { moving: moving && !water, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
+        if (animateNow) r.av.animate(animationDt, t, { moving: moving && !water, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', work: r.anim === 'work', fidget: !study && !r.away && !em && r.anim !== 'work' }); // work: 시연 NPC 현민 농사 동작
         const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
           && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z), lying = !!seat?.lie; // 선베드: 서버엔 bench 로 오고 자리로 눕기를 앎
