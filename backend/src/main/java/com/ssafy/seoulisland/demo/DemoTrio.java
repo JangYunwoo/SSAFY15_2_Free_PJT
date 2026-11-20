@@ -37,8 +37,8 @@ public class DemoTrio {
     }
     /** 대답 순서: 나현(에이전트) → 현민 → 종빈. 물은 순서도 이 목록 순서. */
     public static final List<Def> DEFS = List.of(
-            // 2026-11-20 3차: 현민 = 플레이어 "사토루", 종빈 = 플레이어 "따서갚는다니까" 의 외형 그대로
-            new Def("hyunmin", "현민", "사토루", -12.5, 90.5, Math.PI, "work",
+            // 2026-11-20 3차: 현민 = 플레이어 "종빈 사토루", 종빈 = 플레이어 "따서갚는다니까" 의 외형 그대로
+            new Def("hyunmin", "현민", "종빈 사토루", -12.5, 90.5, Math.PI, "work",
                     fish("hyunmin", "BLUEFIN_TUNA", "참다랑어", 182, "#2f4f7a", "tuna", "S+")),
             new Def("jongbin", "종빈", "따서갚는다니까", -18.5, 90.5, Math.PI, "bench",
                     fish("jongbin", "LONGTOOTH_GROUPER", "자바리(제주 다금바리)", 94, "#6b5440", "grouper", "S+")));

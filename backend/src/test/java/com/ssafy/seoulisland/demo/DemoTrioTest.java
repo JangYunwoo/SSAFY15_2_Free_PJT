@@ -23,7 +23,7 @@ class DemoTrioTest {
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
-                .containsExactly(tuple("현민", "사토루"), tuple("종빈", "따서갚는다니까"));
+                .containsExactly(tuple("현민", "종빈 사토루"), tuple("종빈", "따서갚는다니까"));
     }
     @Test void eachHasABigFishToShowSilently() {
         var t = trio(true);
