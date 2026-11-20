@@ -139,13 +139,13 @@ class AgentDemoInterviewTest {
     @Test void eachOfTheThreeHasTheirOwnLines() {
         var lines = AgentDemoInterview.LINES_BY_NAME;
         assertThat(lines.keySet()).containsExactly("나현", "현민", "종빈");
-        assertThat(AgentDemoInterview.parse("자기소개해주세요", "현민").reply(lines.get("현민"))).isEqualTo("현민입니다!");
-        assertThat(AgentDemoInterview.parse("어제 뭐 드셨나요", "현민").reply(lines.get("현민"))).isEqualTo("피자 먹었어요!");
-        assertThat(AgentDemoInterview.parse("어제 동글 서울에서 어떤 활동 하셨어요?", "현민").reply(lines.get("현민"))).isEqualTo("어제는 레이싱했어요!");
-        assertThat(AgentDemoInterview.parse("이제 어떤 컨텐츠 하시고 싶으신가요?", "현민").reply(lines.get("현민"))).isEqualTo("전 농사할래요!");
-        assertThat(AgentDemoInterview.parse("종빈님은 어제 뭐 드셨어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("족발 먹었어요!");
-        assertThat(AgentDemoInterview.parse("어제 뭐 했어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("어제는 오리배 탔어요!");
-        assertThat(AgentDemoInterview.parse("뭐 하고 싶어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("전 좀 쉴래요!");
+        assertThat(AgentDemoInterview.parse("자기소개해주세요", "현민").reply(lines.get("현민"))).isEqualTo("안녕하세요~ 저는 현민이에요!");
+        assertThat(AgentDemoInterview.parse("어제 뭐 드셨나요", "현민").reply(lines.get("현민"))).isEqualTo("어제는 피자 시켜 먹었어요~");
+        assertThat(AgentDemoInterview.parse("어제 동글 서울에서 어떤 활동 하셨어요?", "현민").reply(lines.get("현민"))).isEqualTo("어제는 레이싱 하면서 놀았어요!");
+        assertThat(AgentDemoInterview.parse("이제 어떤 컨텐츠 하시고 싶으신가요?", "현민").reply(lines.get("현민"))).isEqualTo("저는 농사 지으러 갈래요~");
+        assertThat(AgentDemoInterview.parse("종빈님은 어제 뭐 드셨어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("어제는 족발을 먹었습니다.");
+        assertThat(AgentDemoInterview.parse("어제 뭐 했어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("어제는 한강에서 오리배를 탔습니다.");
+        assertThat(AgentDemoInterview.parse("뭐 하고 싶어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("저는 좀 쉬고 싶습니다.");
         assertThat(AgentDemoInterview.addressesSomeoneElse("현민님은 어제 뭐 드셨어요?", "종빈")).isTrue();
         assertThat(AgentDemoInterview.addressesSomeoneElse("현민님은 어제 뭐 드셨어요?", "현민")).isFalse();
     }

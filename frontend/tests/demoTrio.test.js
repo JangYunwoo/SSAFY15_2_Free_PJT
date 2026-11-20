@@ -51,3 +51,29 @@ test('admins can double-click the demo NPCs: it toggles follow on the server wit
   assert.match(fn, /if \(ui\.get\(\)\.account\?\.role === 'ADMIN'\) for \(const r of others\.list\.values\(\)\)/);
   assert.match(fn, /if\(isDemoNpc\(targetId\)\) \{ await call\('POST',`\/demo-trio\/\$\{encodeURIComponent\(targetId\)\}\/toggle`\); return; \}/);
 });
+
+test('a demo NPC riding my car carries the seat like a human passenger', () => {
+  const o = fakeOthers();
+  const base = { id: 'npc-jongbin', name: '종빈', x: 1, z: 2, yaw: 0, a: 'sit', pl: 'world', ts: 1, look: {} };
+  applyDemoNpcs(o, { list: [{ ...base, on: 'me', st: 3 }] });
+  assert.equal(o.calls[0][1].on, 'me');
+  assert.equal(o.calls[0][1].st, 3);
+  applyDemoNpcs(o, { list: [{ ...base, look: undefined, on: null }] });
+  assert.equal(o.calls[1][1][0].on, null, '내리면 on 을 비움');
+  assert.equal('st' in o.calls[1][1][0], false);
+});
+
+test('demo-ride messages open the ride card and its answer goes to the demo-trio API', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
+  assert.match(net, /case 'demo-ride': this\.on\.demoRide\?\.\(m\); break;/);
+  assert.match(engine, /demoRide: \(m\) => ride\.demoOffer\(m\)/);
+  assert.match(engine, /demoAnswer: \(r, ok\) => void call\('POST', `\/demo-trio\/\$\{encodeURIComponent\(r\.code\)\}\/ride`, \{ ok \}\)/);
+});
+
+test('inside a home the demo NPC stands on the room floor, not the island ground', () => {
+  const o = fakeOthers();
+  applyDemoNpcs(o, { list: [{ id: 'npc-hyunmin', name: '현민', x: 1, z: 2, yaw: 0, a: 'walk', pl: 'space:abc', ts: 1, look: {} }] }, () => 7);
+  assert.equal(o.calls[0][1].y, 0);
+  assert.equal(o.calls[0][1].pl, 'space:abc');
+});

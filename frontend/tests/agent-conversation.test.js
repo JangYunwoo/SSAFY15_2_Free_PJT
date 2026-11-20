@@ -454,3 +454,10 @@ test('demo interview: when the server could not show that aside it goes to the p
   assert.equal(await pending,true);assert.deepEqual(said,['주현아 이름이 뭐야?']);
   assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));assert.equal(f.client.state.sessionId,'s');
 });
+test('demo (2026-11-20): after a minigame the server ends Nahyun’s follow and the client clears it without any notice',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const k=f.client.keepalive();const e=new Error('');e.code='DEMO_ENDED';f.requests[0].reject(e);await k;
+  assert.equal(f.client.state,null);
+  assert.deepEqual(f.notifications,[]);
+  assert.deepEqual(f.notices,[]);
+});

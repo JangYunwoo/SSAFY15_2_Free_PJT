@@ -338,7 +338,7 @@ final class RacingRoomMatch {
             for (int i = 0; i < racers().size(); i++) racers().get(i).slot = i;
         } else if (!r.finished) {
             r.dnf = true;
-            if (id.equals(host)) for (Racer b : ai) if (b.active()) b.dnf = true; // AI 를 운전하던 브라우저가 나감
+            if (id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; } // AI 를 운전하던 브라우저가 나감
         }
         rosterVersion++;
         endIfDone(now);
@@ -351,7 +351,7 @@ final class RacingRoomMatch {
             for (Racer r : players.values())
                 if (r.active() && r.socket == null && r.detachedAt > 0 && now - r.detachedAt > RECONNECT_MS) {
                     r.dnf = true;
-                    if (r.id.equals(host)) for (Racer b : ai) if (b.active()) b.dnf = true;
+                    if (r.id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; }
                 }
             if (now - startAt >= durationMs()) for (Racer r : grid()) if (r.active()) r.dnf = true;
             rank();
@@ -373,9 +373,10 @@ final class RacingRoomMatch {
 
     private void endIfDone(long now) {
         if ("waiting".equals(phase) || "finished".equals(phase)) return;
-        boolean humansDone = players.values().stream().filter(p -> p.slot >= 0).noneMatch(Racer::active);
+        boolean humansDone = players.values().stream().filter(p -> p.slot >= 0 && !p.bot).noneMatch(Racer::active);
         if (humansDone) {
             for (Racer b : ai) if (b.active()) b.dnf = true; // 사람이 다 끝나면 AI 를 기다리지 않음
+            for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; // 서버가 대신 달리는 시연 선수도
             rank(); phase = "finished"; finishedAt = now; rosterVersion++;
         }
     }

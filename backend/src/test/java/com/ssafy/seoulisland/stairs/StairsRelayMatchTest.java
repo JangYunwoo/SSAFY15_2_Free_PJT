@@ -122,4 +122,18 @@ class StairsRelayMatchTest {
         toPlaying(r);run(r,Map.of(host,150L),now+3_000);
         assertThat(r.teams[r.players.get(nahyun).team].floor).isPositive();
     }
+    // 2026-11-20 시연: 고정 3인은 외형을 입고 서버가 대신 뛰며, 사람 수 · 초대 주민 기다리기에 들지 않는다
+    @Test void demoCastRunnersCarryTheirLookAndDoNotCountAsHumansOrBlockACohort(){
+        StairsRelayMatch r=room(2);UUID host=add(r,"발표자",0),npc=UUID.randomUUID();
+        var look=tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode().put("top","hoodie");
+        r.joinScriptedAgent(npc,"현민",look,now);
+        assertThat(r.players.get(npc).look).isEqualTo(look);
+        UUID invited=UUID.randomUUID();add(r,"초대주민",1);
+        r.cohort=new StairsRelayMatch.Cohort(host,UUID.randomUUID(),Map.of(invited,1L),"session",now+60_000);
+        assertThat(r.cohortReady()).as("초대 주민이 아직 안 옴").isFalse();
+        r.join(invited,"초대주민2",null,1,now);r.attach(invited,"s-"+invited,now);r.players.get(invited).agent=true;
+        assertThat(r.cohortReady()).as("서버가 대신 뛰는 시연 선수는 기다리지 않음").isTrue();
+        r.start(r.host,now);
+        assertThat(r.humansAtStart).isEqualTo(3);
+    }
 }

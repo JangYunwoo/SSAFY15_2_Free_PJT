@@ -8,7 +8,9 @@ export const isDemoNpc = id => typeof id === 'string' && id.startsWith(DEMO_NPC_
 export function applyDemoNpcs(others, m, groundY = () => 0) {
   for (const e of Array.isArray(m?.list) ? m.list : []) {
     if (!isDemoNpc(e?.id) || ![e.x, e.z].every(Number.isFinite)) continue;
-    const p = { id: e.id, x: e.x, y: groundY(e.x, e.z), z: e.z, yaw: Number(e.yaw) || 0, a: e.a || 'idle', pl: e.pl || 'world', ts: e.ts };
+    const indoor = typeof e.pl === 'string' && e.pl.startsWith('space:'); // 집 안: 방 바닥 (방 좌표라 섬 땅 높이를 쓰지 않음)
+    const p = { id: e.id, x: e.x, y: indoor ? 0 : groundY(e.x, e.z), z: e.z, yaw: Number(e.yaw) || 0, a: e.a || 'idle', pl: e.pl || 'world', ts: e.ts,
+      on: e.on ?? null, ...(Number.isInteger(e.st) ? { st: e.st } : {}) }; // on · st: 진행자 차에 탄 자리
     const r = others.list.get(e.id);
     if (!r) {
       if (e.look && typeof e.look === 'object') others.add({ ...p, name: e.name, look: e.look });

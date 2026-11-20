@@ -107,8 +107,9 @@ export function seatOf(m, id) {
 
 export class RideAlong {
   // autoAccept(m): true 면 묻지 않고 태움 (시연: "같이 타자" 라고 한 동행 주민이 내 차에 타러 옴)
-  constructor({ net, autoAccept = null }) {
+  constructor({ net, autoAccept = null, demoAnswer = null }) {
     this.net = net; this.autoAccept = autoAccept;
+    this.demoAnswer = demoAnswer; // 시연 NPC(종빈 · 현민) 동승 카드의 수락 · 거절 (서버 API, demo: true 인 요청)
     this.friends = new Set();
     this.driving = false;
     this.clear();
@@ -119,6 +120,7 @@ export class RideAlong {
     this.seat = 0;                              // 내 좌석 번호 (서버가 정함, 1~3 · 안 타면 0)
     this.riders = []; this.riderNames = [];     // 내 차에 탄 주민들
     this.req = null;                            // 나에게 온 요청 { req, from, name, until }
+    this.reqQueue = [];                         // 카드가 떠 있는 동안 온 다음 요청들 (시연: 나현 · 현민 · 종빈이 차례로 묻는다)
     this.asking = null; this.askingName = '';   // 내가 보낸 요청의 운전자
     this.boardedAt = 0;
     this.waitUntil = 0;                         // 끊긴 뒤 확인 대기 마감 (0 = 대기 아님)
@@ -135,7 +137,7 @@ export class RideAlong {
   suspend(now = performance.now()) {
     if (!this.driver && !this.hasRiders) { this.clear(); return; }
     this.waitUntil = now + RESUME_WAIT_MS;
-    this.req = null; this.asking = null;
+    this.req = null; this.reqQueue = []; this.asking = null;
     this.publish();
   }
 
@@ -191,8 +193,8 @@ export class RideAlong {
     if (driving) return;
     // 수락 직후라 아직 riders가 비어 있어도 서버의 탑승을 끝내야 한다.
     if ((wasDriving || this.hasRiders) && !this.lent) this.net.send({ t: 'ride.leave' });
-    if (this.req) this.net.send({ t: 'ride.answer', req: this.req.req, ok: false });
-    this.riders = []; this.riderNames = []; this.req = null;
+    for (const r of [this.req, ...this.reqQueue]) if (r) this.reply(r, false);
+    this.riders = []; this.riderNames = []; this.req = null; this.reqQueue = [];
     this.publish();
   }
 
@@ -227,8 +229,28 @@ export class RideAlong {
 
   answer(ok) {
     if (!this.req) return;
-    this.net.send({ t: 'ride.answer', req: this.req.req, ok });
-    this.req = null;
+    this.reply(this.req, ok);
+    this.nextReq();
+    this.publish();
+  }
+  reply(r, ok) {
+    if (r.demo) this.demoAnswer?.(r, ok);
+    else this.net.send({ t: 'ride.answer', req: r.req, ok });
+  }
+  /** 요청 카드: 떠 있는 카드가 있으면 차례를 기다린다 (보이기 시작할 때부터 ttl) */
+  offer(r) {
+    if (this.req) this.reqQueue.push(r);
+    else this.req = { ...r, until: performance.now() + (r.ttl || 15) * 1000 };
+  }
+  nextReq() {
+    const next = this.reqQueue.shift();
+    this.req = next ? { ...next, until: performance.now() + (next.ttl || 15) * 1000 } : null;
+  }
+  /** 시연 NPC 종빈 · 현민의 동승 요청 (서버 demo-ride 알림): 다른 요청과 같은 카드 · Y/N */
+  demoOffer(m) {
+    if (!this.driving || this.lent || !m?.code) return;
+    if (this.req?.req === `demo:${m.code}` || this.reqQueue.some(r => r.req === `demo:${m.code}`)) return;
+    this.offer({ req: `demo:${m.code}`, kind: 'ride', from: m.id, name: m.name, ttl: m.ttl || 15, demo: true, code: m.code });
     this.publish();
   }
 
@@ -255,7 +277,7 @@ export class RideAlong {
           this.driver = m.driver; this.driverName = nameOf(m.driver);
           this.boardedAt = performance.now(); got = 'on';
           if (this.driving) { // 내 차를 넘겨줌 (swap): 내 차는 이제 넘겨받은 사람이 몬다
-            this.driving = false; this.riders = []; this.riderNames = []; this.req = null; got = 'handed';
+            this.driving = false; this.riders = []; this.riderNames = []; this.req = null; this.reqQueue = []; got = 'handed';
             toast(`🔑 ${this.driverName}님이 내 차를 운전해요. R 로 언제든 돌려받을 수 있어요`);
           } else if (before && m.owner && m.owner !== m.driver) toast(`🔑 ${this.driverName}님이 운전대를 잡았어요`);
           else if (before && m.owner) toast(`🚗 ${this.driverName}님이 다시 운전해요`);
@@ -288,7 +310,7 @@ export class RideAlong {
       else toast(m.park ? '🔑 내 차를 돌려받았어요. 차는 그 자리에 세워 뒀어요' : '🔑 내 차를 돌려받았어요. 이어서 운전해요');
     } else if (m.t === 'ride.own') {
       const name = this.lent?.name ?? '친구';
-      this.lent = null; this.driving = false; this.riders = []; this.riderNames = []; this.req = null; this.quiet = false;
+      this.lent = null; this.driving = false; this.riders = []; this.riderNames = []; this.req = null; this.reqQueue = []; this.quiet = false;
       got = 'own';
       toast(`🔑 ${name}님에게 차를 돌려줬어요`);
     } else if (m.t === 'ride.hold') {
@@ -300,10 +322,11 @@ export class RideAlong {
       }
     } else if (m.t === 'ride.req') {
       if (this.driving && !this.lent && m.kind !== 'swap' && this.autoAccept?.(m)) { this.net.send({ t: 'ride.answer', req: m.req, ok: true }); toast(`${m.name || nameOf(m.from)}님이 내 차에 타요`); }
-      else if (this.driving && !this.lent) this.req = { req: m.req, kind: m.kind === 'swap' ? 'swap' : 'ride', from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
+      else if (this.driving && !this.lent) this.offer({ req: m.req, kind: m.kind === 'swap' ? 'swap' : 'ride', from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl });
       else this.net.send({ t: 'ride.answer', req: m.req, ok: false });
     } else if (m.t === 'ride.req.gone') {
-      if (this.req?.req === m.req) this.req = null;
+      if (this.req?.req === m.req) this.nextReq();
+      else this.reqQueue = this.reqQueue.filter(r => r.req !== m.req);
     } else if (m.t === 'ride.denied') {
       toast(deniedText(m.reason, this.swapping ? this.driverName || '친구' : this.askingName || '친구', this.swapping));
       this.asking = null; this.swapping = false;
@@ -315,7 +338,7 @@ export class RideAlong {
   // 0.1초마다 정도: 서버 알림이 늦어도 만료된 팝업은 닫음. 확인 대기가 끝나도록 못 붙으면 화면만 내림
   //  → 'off' (내가 내림) · 'own' (넘겨받은 차를 내려놓고 내 차로) · null
   tick(now = performance.now()) {
-    if (this.req && now > this.req.until + 1000) { this.req = null; this.publish(); }
+    if (this.req && now > this.req.until + 1000) { if (this.req.demo) this.reply(this.req, false); this.nextReq(); this.publish(); }
     if (this.hold && now > this.hold.until + 5000) { this.hold = null; this.publish(); } // 끝 알림(ride)을 놓쳤어도 표시는 거둠
     if (!this.waitUntil || now <= this.waitUntil) return null;
     this.waitUntil = 0; this.hold = null;

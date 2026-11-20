@@ -816,6 +816,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       agentChat: (m) => agentConversation.observe(m),
       emote: (id, e) => others.emote(id, e),
       demoNpc: (m) => applyDemoNpcs(others, m, (x, z) => world.groundY(x, z)), // 시연 NPC 종빈 · 현민
+      demoRide: (m) => ride.demoOffer(m), // 시연 NPC 가 내 차에 타도 되는지 물음 (동승 카드)
       fishShowcase: message => others.fishShowcase(message),
       fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),
@@ -946,7 +947,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   // 🚗 친구 차 같이 타기 (동승). 시연: "같이 타자" 라고 한 동행 AI 주민이 타러 오면 묻지 않고 태움
   // 시연(나현, 2026-11-20): 나현의 동승은 자동으로 받지 않는다 → 운전자 화면에 기존 동승 요청 카드(수락 · 거절)가 뜬다
-  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId && !agentConversation.state?.demoCompanion });
+  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId && !agentConversation.state?.demoCompanion,
+    // 시연 NPC 종빈 · 현민 동승 카드의 수락 · 거절 → 서버 (DemoTrio)
+    demoAnswer: (r, ok) => void call('POST', `/demo-trio/${encodeURIComponent(r.code)}/ride`, { ok }).catch(() => {}) });
   function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)

@@ -94,6 +94,8 @@ public class AgentConversation {
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(AgentConversation.class);
     static final class Session {
         UUID id=UUID.randomUUID();
+        /** 만든 때 (시연: 이 뒤에 들은 말에만 답한다 — 따라오기 전에 한 말에 늦게 답하지 않게) */
+        final long born=System.currentTimeMillis();
         UUID agent;
         String userConnection, agentConnection, place;
         long touched=System.currentTimeMillis();
@@ -126,6 +128,8 @@ public class AgentConversation {
         long rideWanted;
         /** 시연: 유저가 자기 차를 몰기 시작한 시각 (0 = 안 몲) · 그 운전에서 이미 타러 갔는지 */
         long drivingSince; boolean autoRideAsked;
+        /** 시연: 진행자가 미니게임(mini:*)에 들어갔음 → 섬으로 돌아오면 나현은 인사하고 낚시 자리로 (3차) */
+        boolean demoInGame;
         /** 시연: "같이 타지 마" · "그만" 을 들음 → 다시 "같이 타자" 할 때까지 저절로 타지 않음 */
         boolean rideRefused;
         List<String> recent=new ArrayList<>();
@@ -144,12 +148,39 @@ public class AgentConversation {
         island.onChatHeard(this::heardIslandChat);
     }
     /** 시연 주민이 섬 채팅의 정해진 질문에 답하기까지의 간격 (진행자 말이 먼저 보이게) */
-    static final long DEMO_ANSWER_DELAY_MS=900;
+    static final long DEMO_ANSWER_DELAY_MS=1300;
     /** 시연 NPC 종빈 · 현민 (서버 하드코딩 NPC, demo/DemoTrio). 없으면 나현만. */
     private com.ssafy.seoulisland.demo.DemoTrio trio;
-    @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;}
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;if(value!=null)value.watch(this::demoGameCheck);}
+    /** 시연이 끝나 조용히 닫힌 진행자 (다음 연결 확인에 안내 없이 DEMO_ENDED) */
+    private final Set<UUID> demoEnded=ConcurrentHashMap.newKeySet();
+    /**
+     * 2026-11-20 3차: 진행자가 미니게임을 마치고 섬으로 돌아오면 따라오던 나현은 동행을 끝내고(인사) 낚시 자리로 간다.
+     * DemoTrio 틱(0.2초)이 섬 주민 목록과 함께 부른다 (DemoTrio 잠금 밖).
+     */
+    void demoGameCheck(List<ConversationResident> live){
+        if(interview==null || !interview.active())return;
+        List<Map.Entry<UUID,Session>> mine;
+        synchronized(this){mine=sessions.entrySet().stream().filter(e->e.getValue().scripted).map(e->Map.entry(e.getKey(),e.getValue())).toList();}
+        for(var e:mine){
+            Session s=e.getValue();
+            if(!silentDemo(s.agent))continue;
+            var u=live.stream().filter(r->r.playerId().equals(e.getKey())).findFirst().orElse(null);
+            if(u==null)continue;
+            if(u.place().startsWith("mini:")){s.demoInGame=true;continue;}
+            if("world".equals(u.place()) && s.demoInGame){
+                s.demoInGame=false;demoEnded.add(e.getKey());
+                close(e.getKey(),new Close(s.id,true,true));
+                log.info("agent.conversation session={} demo game over: nahyun goes back to fishing",s.id);
+            }
+        }
+    }
     /** 전체 질문에 여러 명이 답할 때 사이 간격 */
-    static final long DEMO_ANSWER_GAP_MS=1000;
+    static final long DEMO_ANSWER_GAP_MS=1600;
+    /** 2026-11-20 3차: 사람마다 대답 빠르기가 다르게 (진행자 말 뒤 더하는 시간 · 앞사람 뒤 간격에 더함) */
+    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"종빈",900L);
+    /** 매번 똑같은 박자가 아니게 더하는 0 ~ 이 값(ms) */
+    static final long DEMO_ANSWER_JITTER_MS=500;
     /** 따라오는 시연 주민 한 명: 나현(에이전트, agent) 또는 종빈 · 현민(npc 코드) */
     record DemoFollower(String name,UUID agent,Session session,String npc) {}
     /**
@@ -159,20 +190,26 @@ public class AgentConversation {
      */
     void heardIslandChat(UUID me,String text){
         if(interview==null || !interview.active() || text==null || text.isBlank())return;
-        Session s;synchronized(this){s=sessions.get(me);}
-        boolean nahyun=s!=null && s.scripted && silentDemo(s.agent);
-        if(!nahyun && (trio==null || trio.followersOf(me).isEmpty()))return;
-        try{turnWorkers.execute(()->answerDemoQuestion(me,nahyun?s:null,text));}
+        // 섬 잠금 안에서 불린다: 여기서는 어떤 잠금도 잡지 않고 바로 다른 스레드로 넘긴다.
+        // (이 객체 · DemoTrio 잠금은 잡은 채로 섬을 부르는 곳이 있어, 여기서 잡으면 서로 기다리며 멈출 수 있다)
+        long heardAt=System.currentTimeMillis();
+        try{turnWorkers.execute(()->{
+            Session s;synchronized(this){s=sessions.get(me);}
+            // 들은 뒤에 시작한 동행은 이 말에 답하지 않는다 (따라오기 전에 한 말)
+            boolean nahyun=s!=null && s.scripted && s.born<=heardAt && silentDemo(s.agent);
+            if(nahyun || trio!=null)answerDemoQuestion(me,nahyun?s:null,text,heardAt);
+        });}
         catch(java.util.concurrent.RejectedExecutionException busy){log.info("agent.conversation demo answer skipped user={} (busy)",me);}
     }
-    void answerDemoQuestion(UUID me,Session s,String text){
+    void answerDemoQuestion(UUID me,Session s,String text){answerDemoQuestion(me,s,text,Long.MAX_VALUE);}
+    void answerDemoQuestion(UUID me,Session s,String text,long heardAt){
         try{
             var live=island.conversationResidents();
             var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
             if(u==null)return;
             List<DemoFollower> followers=new ArrayList<>();
             synchronized(this){if(s!=null && sessions.get(me)==s)followers.add(new DemoFollower(null,s.agent,s,null));}
-            if(trio!=null)for(var d:trio.followersOf(me))followers.add(new DemoFollower(d.name(),null,null,d.code()));
+            if(trio!=null)for(var d:trio.followersOf(me,heardAt))followers.add(new DemoFollower(d.name(),null,null,d.code()));
             int order=0;
             for(var f:followers){
                 ConversationResident a=null;String name=f.name();
@@ -195,15 +232,17 @@ public class AgentConversation {
                 if(f.agent()!=null && parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(f.agent());
                 if(line.isBlank() && parsed.emote()==null)continue;
                 var agentResident=a;
-                long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++;
+                String emote=parsed.emote()==null?null:AgentDemoInterview.EMOTE_BY_NAME.getOrDefault(f.agent()!=null?"나현":name,parsed.emote());
+                long pace=DEMO_ANSWER_PACE_MS.getOrDefault(f.agent()!=null?"나현":name,0L);
+                long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++ +pace+java.util.concurrent.ThreadLocalRandom.current().nextLong(DEMO_ANSWER_JITTER_MS+1);
                 replyClock.schedule(()->turnWorkers.execute(()->{
                     try{
                         if(agentResident!=null){
                             if(!line.isBlank())island.conversationSay(u,agentResident,UUID.randomUUID(),true,line,null);
-                            if(parsed.emote()!=null)island.agentEmote(agentResident.playerId(),parsed.emote());
+                            if(emote!=null)island.agentEmote(agentResident.playerId(),emote);
                         }else{
                             if(!line.isBlank())trio.say(f.npc(),line);
-                            if(parsed.emote()!=null)trio.emote(f.npc(),parsed.emote());
+                            if(emote!=null)trio.emote(f.npc(),emote);
                         }
                     }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
                 }),delay,TimeUnit.MILLISECONDS);
@@ -630,10 +669,13 @@ public class AgentConversation {
      */
     void interviewBrag(UUID me,UUID fish){
         UUID agent=interview.agent();
-        if(agent==null || agent.equals(me))return;
-        synchronized(this){Session s=sessions.get(me);if(s==null || !s.scripted || !agent.equals(s.agent))return;}
+        boolean nahyun=agent!=null && !agent.equals(me);
+        if(nahyun)synchronized(this){Session s=sessions.get(me);nahyun=s!=null && s.scripted && agent.equals(s.agent);}
+        // 2026-11-20 3차: 따라오는 종빈 · 현민도 자기 물고기를 말없이 자랑한다 (계정이 없어 정해 둔 물고기)
+        var npcs=trio==null?List.<com.ssafy.seoulisland.demo.DemoTrio.Def>of():trio.followersOf(me);
+        if(!nahyun && npcs.isEmpty())return;
         if(!interview.firstBrag(me,fish))return;
-        replyClock.schedule(()->turnWorkers.execute(()->{
+        if(nahyun)replyClock.schedule(()->turnWorkers.execute(()->{
             try{
                 var live=island.conversationResidents();
                 var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
@@ -642,7 +684,17 @@ public class AgentConversation {
                 if(!interview.brag(agent))log.info("agent.conversation demo brag skipped user={} (no fish or show refused)",me);
             }catch(RuntimeException apart){log.debug("agent.conversation demo brag skipped user={} reason={}",me,apart.getMessage());}
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
+        int k=1;
+        for(var d:npcs){
+            long delay=FISH_SHOW_REPLY_DELAY_MS+DEMO_BRAG_GAP_MS*k++;
+            replyClock.schedule(()->turnWorkers.execute(()->{
+                try{trio.showFish(d.code());}
+                catch(RuntimeException apart){log.debug("agent.conversation demo npc brag skipped user={} reason={}",me,apart.getMessage());}
+            }),delay,TimeUnit.MILLISECONDS);
+        }
     }
+    /** 여러 명이 자랑할 때 사이 간격 */
+    static final long DEMO_BRAG_GAP_MS=900;
     /** 물고기 자랑이 보이는 거리 (Island.showFish 와 같음) */
     static final double FISH_SHOW_RANGE=70;
     public void close(UUID me,Close request) {
@@ -738,6 +790,7 @@ public class AgentConversation {
     }
     /** SESSION_EXPIRED, telling a user whose resident went to a newer caller what happened (once). */
     private ApiProblem expired(UUID me){
+        if(demoEnded.remove(me))return fail(409,"DEMO_ENDED","");
         String name=handedOff.remove(me);
         return name==null?fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.")
                 :fail(409,"SESSION_EXPIRED",name+" 님은 다른 분이 불러서 그쪽으로 갔어요.");
