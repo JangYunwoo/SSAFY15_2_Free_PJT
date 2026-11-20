@@ -4,7 +4,7 @@ import { canvasTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { i18n } from '../../i18n.js';
-import { stairLayout, buildStairMeshes, TOP, SY } from './stairsLayout.js';
+import { stairLayout, buildStairMeshes, initialStairDirection, TOP, SY } from './stairsLayout.js';
 
 const $ = (id) => document.getElementById(id);
 const ME = 0.5;                 // 캐릭터 크기 (두 칸 위 계단에 머리가 닿지 않게: 키 0.8 < 2×SY − 계단 두께)
@@ -90,7 +90,7 @@ export class StairsGame extends MiniGame {
     this.makeStairs();
     for (const f of this.fx) this.scene.remove(f.m);
     this.fx = [];
-    this.idx = 0; this.facing = 1; this.energy = 1; this.elapsed = 0; this.slips = 0; this.cleared = false; this.reason = '';
+    this.idx = 0; this.facing = initialStairDirection(this.stairs); this.energy = 1; this.elapsed = 0; this.slips = 0; this.cleared = false; this.reason = '';
     this.hop = null; this.stumble = 0;
     this.player.position.set(0, 0, 0); this.player.rotation.set(0, Math.PI / 2, 0);
     this.camPos = new THREE.Vector3(0, 2, 8); this.camLook = new THREE.Vector3(0, 1, 0);

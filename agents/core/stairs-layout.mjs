@@ -20,6 +20,11 @@ export function stairLayout(rand, { limit = 5, top = 63 } = {}) {
   return stairs;
 }
 
+/** First step direction is the only valid direction for the opening climb. */
+export function initialStairDirection(stairs) {
+  return stairs?.[1]?.dir === -1 ? -1 : 1;
+}
+
 export const STAIRS_INPUT = Object.freeze({ minReactionMs: 300, maxReactionMs: 650, maxPerSecond: 4, slipChance: .06, slipMs: 500, acknowledgementMs: 1000, retries: 3 });
 export class StairsInput {
   /** speed: 오르는 속도 배수 (시연 고정 낚시 주민 나현 = 2). 반응 시간을 나누고 초당 상한을 곱한다 (서버 상한 maxStepsPerSecond 12 안). */
