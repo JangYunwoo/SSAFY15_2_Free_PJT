@@ -408,3 +408,43 @@ test('시연: "같이 타자" 라고 한 동행 주민의 요청은 묻지 않�
   ride.receive({ t: 'ride.req', req: 'q4', from: 'agent1', name: '몽실', ttl: 15 }, 'me', nameOf);
   assert.equal(ride.req?.req, 'q4', 'without the ride request it is asked as before');
 });
+
+// 2026-11-20 시연 3차: 나현 · 현민 · 종빈이 차례로 묻는다 — 카드는 하나씩, 앞 카드에 답하면 다음 카드
+test('ride request cards queue one after another and demo NPC answers go to their own callback', () => {
+  const sent = [], demo = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) }, demoAnswer: (r, ok) => demo.push([r.code, ok]) });
+  ride.setDriving(true);
+  ride.receive({ t: 'ride.req', req: 'q1', kind: 'ride', from: 'nahyun', name: '나현', ttl: 15 }, 'me', id => id);
+  ride.demoOffer({ code: 'hyunmin', id: 'npc-hyunmin', name: '현민', ttl: 15 }, 'me', id => id);
+  ride.demoOffer({ code: 'jongbin', id: 'npc-jongbin', name: '종빈', ttl: 15 }, 'me', id => id);
+  ride.demoOffer({ code: 'jongbin', id: 'npc-jongbin', name: '종빈', ttl: 15 }); // 같은 요청은 한 번만
+  assert.equal(ride.req.name, '나현');
+  assert.equal(ride.reqQueue.length, 2);
+  ride.answer(true);
+  assert.deepEqual(sent.at(-1), { t: 'ride.answer', req: 'q1', ok: true });
+  assert.equal(ride.req.name, '현민');
+  ride.answer(true);
+  assert.deepEqual(demo, [['hyunmin', true]]);
+  assert.equal(ride.req.name, '종빈');
+  ride.answer(false);
+  assert.deepEqual(demo, [['hyunmin', true], ['jongbin', false]]);
+  assert.equal(ride.req, null);
+});
+
+test('an expired or withdrawn card shows the next one; getting out declines what is left', () => {
+  const sent = [], demo = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) }, demoAnswer: (r, ok) => demo.push([r.code, ok]) });
+  ride.setDriving(true);
+  ride.demoOffer({ code: 'hyunmin', id: 'npc-hyunmin', name: '현민', ttl: 15 });
+  ride.receive({ t: 'ride.req', req: 'q1', kind: 'ride', from: 'nahyun', name: '나현', ttl: 15 }, 'me', id => id);
+  ride.tick(ride.req.until + 2000);
+  assert.deepEqual(demo, [['hyunmin', false]], '시간이 지나면 거절로');
+  assert.equal(ride.req.name, '나현');
+  ride.receive({ t: 'ride.req.gone', req: 'q1' }, 'me', id => id);
+  assert.equal(ride.req, null);
+  ride.demoOffer({ code: 'jongbin', id: 'npc-jongbin', name: '종빈', ttl: 15 });
+  ride.setDriving(false);
+  assert.deepEqual(demo.at(-1), ['jongbin', false]);
+  assert.equal(ride.req, null);
+  assert.deepEqual(ride.reqQueue, []);
+});

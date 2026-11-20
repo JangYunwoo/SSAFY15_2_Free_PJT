@@ -71,11 +71,14 @@ public class DemoTrio {
         Mode mode = Mode.HOME;
         UUID owner;
         long since, ownerSeenAt;
+        /** 진행자 차에 탄 중 (on = 진행자 섬 id) · 이번 운전에 이미 물어봄 */
+        boolean riding, rideAsked;
+        String ownerPublicId;
         /** 지나온 길 (따라갈 때 진행자 발자국, 돌아갈 때 거꾸로 걷는다). cursor: 지금 향하는 점 */
         final List<double[]> trail = new ArrayList<>();
         int cursor;
         Npc(Def def) { this.def = def; x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); }
-        void home() { x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); mode = Mode.HOME; owner = null; trail.clear(); cursor = 0; }
+        void home() { x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); mode = Mode.HOME; owner = null; trail.clear(); cursor = 0; riding = false; rideAsked = false; }
     }
 
     private final boolean enabled;
@@ -120,6 +123,9 @@ public class DemoTrio {
             e.put("id", n.def.id()); e.put("name", n.def.name());
             e.put("x", round(n.x)); e.put("z", round(n.z)); e.put("yaw", round(n.yaw));
             e.put("a", n.anim); e.put("pl", "world"); e.put("ts", now);
+            // 진행자 차에 탐: 화면은 그 차의 좌석에 앉힌다 (사람 동승자와 같은 on · st). 내리면 null
+            e.put("on", n.riding ? n.ownerPublicId : null);
+            if (n.riding) e.put("st", seat(n));
             if (withLook && n.look != null) e.put("look", n.look);
             out.add(e);
         }
@@ -175,6 +181,7 @@ public class DemoTrio {
     public synchronized void leave(String code, long now) { Npc n = npcs.get(code); if (n != null && n.mode == Mode.FOLLOW) leave(n, now); }
     private void leave(Npc n, long now) {
         emote(n, "wave");
+        n.riding = false; n.rideAsked = false;
         n.mode = Mode.RETURN; n.owner = null; n.since = now;
         // 돌아갈 때는 지나온 길을 거꾸로: 지금 향하던 점의 앞 점부터
         n.cursor = Math.max(0, Math.min(n.cursor, n.trail.size() - 1) - 1);
@@ -229,6 +236,24 @@ public class DemoTrio {
         }
         var v = island.conversationVehicle(n.owner);
         boolean driving = v != null && v.on() && v.driving();
+        n.ownerPublicId = owner.publicId();
+        if (n.riding) {
+            if (driving) {
+                // 진행자 차 좌석에 앉아 같이 간다 (화면이 좌석 자리에 그림). 길은 계속 기억해 둔다
+                n.x = owner.x(); n.z = owner.z(); n.anim = "sit"; n.cursor = n.trail.size() - 1;
+                return;
+            }
+            // 진행자가 내림: 같이 내려 진행자 뒤에서 다시 따라온다
+            n.riding = false;
+            int i = indexBehind(n, 1.5 + slot(n));
+            n.x = n.trail.get(i)[0]; n.z = n.trail.get(i)[1]; n.cursor = Math.min(i + 1, n.trail.size() - 1);
+        }
+        // 2026-11-20 3차: 진행자가 차를 몰면 운전 한 번에 한 번 "타도 될까요?" 동승 카드 (진행자 화면에만). 수락하면 ride()
+        if (!driving) n.rideAsked = false;
+        else if (!n.rideAsked) {
+            n.rideAsked = true;
+            island.sendToPlayer(n.owner, Map.of("t", "demo-ride", "code", n.def.code(), "id", n.def.id(), "name", n.def.name(), "ttl", RIDE_ASK_TTL_S));
+        }
         double toOwner = Math.hypot(owner.x() - n.x, owner.z() - n.z);
         if (!driving && toOwner > SNAP) {
             // 차에서 내렸는데 멀리 있음: 화면 밖(진행자 뒤 SNAP_BEHIND)에서 옮겨 와 다시 걸어온다
@@ -241,6 +266,22 @@ public class DemoTrio {
         n.anim = moved ? (speed == RUN ? "run" : "walk") : "idle";
         if (!moved && toOwner > 0.1) n.yaw = Math.atan2(owner.x() - n.x, owner.z() - n.z);
     }
+
+    /** 동승 카드가 떠 있는 시간 (초) */
+    static final int RIDE_ASK_TTL_S = 15;
+
+    /** 동승 카드 대답. 수락이고, 이 사람을 따라오는 중이고, 진행자가 지금 차를 몰고 있으면 탄다. 탔으면 true */
+    public synchronized boolean ride(UUID me, String code, boolean ok) {
+        Npc n = code == null ? null : npcs.get(code);
+        if (n == null || !ok || n.mode != Mode.FOLLOW || !me.equals(n.owner)) return false;
+        var v = island.conversationVehicle(me);
+        if (v == null || !v.on() || !v.driving()) return false;
+        n.riding = true;
+        return true;
+    }
+
+    /** 좌석: 나현이 앞자리(1)에 타므로 뒷자리 2 · 3 을 부른 순서대로 */
+    private int seat(Npc n) { return n.owner == null ? 2 : Math.min(3, 2 + slot(n)); }
 
     /** 같은 사람을 따라오는 NPC 중 몇 번째인지 (먼저 부른 순서) */
     private int slot(Npc n) {

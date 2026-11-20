@@ -152,4 +152,44 @@ class DemoTrioTest {
         t.tick(DemoTrio.OWNER_LOST_MS + 1000);
         assertThat(t.followersOf(me)).isEmpty();
     }
+    // ── 차 (3차) ──
+    Island.ConversationVehicle car(boolean driving) { return new Island.ConversationVehicle(me, "p" + me, "c" + me, "world", 0, 0, 0, UUID.randomUUID(), null, false, driving, driving, null, me, List.of()); }
+    @Test void drivingAsksOncePerDriveAndAcceptingSeatsThemInTheBack() {
+        var t = live(-12.5, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0); t.toggle(me, "jongbin", 1);
+        when(island.conversationVehicle(me)).thenReturn(car(true));
+        for (int k = 0; k < 5; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        verify(island, times(1)).sendToPlayer(eq(me), argThat(m -> "demo-ride".equals(m.get("t")) && "hyunmin".equals(m.get("code"))));
+        verify(island, times(1)).sendToPlayer(eq(me), argThat(m -> "demo-ride".equals(m.get("t")) && "jongbin".equals(m.get("code"))));
+        assertThat(t.ride(other, "hyunmin", true)).as("다른 사람은 못 태움").isFalse();
+        assertThat(t.ride(me, "hyunmin", false)).as("거절").isFalse();
+        assertThat(t.ride(me, "hyunmin", true)).isTrue();
+        assertThat(t.ride(me, "jongbin", true)).isTrue();
+        walk(t, -12.5, 150, 20, clock);
+        var w = t.wire(clock[0], false);
+        assertThat(w.get(0)).containsEntry("on", "p" + me).containsEntry("st", 2).containsEntry("a", "sit");
+        assertThat(w.get(1)).containsEntry("on", "p" + me).containsEntry("st", 3);
+        // 내림: 같이 내려 진행자 뒤에서 따라온다 · 다음 운전에 다시 묻는다
+        when(island.conversationVehicle(me)).thenReturn(null);
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        w = t.wire(clock[0], false);
+        assertThat(w.get(0).get("on")).isNull();
+        assertThat(150 - (double) w.get(0).get("z")).isBetween(0.0, 6.0);
+        when(island.conversationVehicle(me)).thenReturn(car(true));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        verify(island, times(2)).sendToPlayer(eq(me), argThat(m -> "demo-ride".equals(m.get("t")) && "hyunmin".equals(m.get("code"))));
+    }
+    @Test void aDeclinedRideJustRunsBehindTheCar() {
+        var t = live(-12.5, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        when(island.conversationVehicle(me)).thenReturn(car(true));
+        walk(t, -12.5, 120, 10, clock);
+        assertThat(t.wire(clock[0], false).get(0).get("on")).isNull();
+        assertThat(t.npcs.get("hyunmin").anim).isEqualTo("run");
+        assertThat(t.ride(me, "hyunmin", true)).as("나중에라도 수락하면 탐").isTrue();
+        when(island.conversationVehicle(me)).thenReturn(null);
+        assertThat(t.ride(me, "hyunmin", true)).as("차를 몰지 않을 때 늦게 온 수락은 무시").isFalse();
+    }
 }
