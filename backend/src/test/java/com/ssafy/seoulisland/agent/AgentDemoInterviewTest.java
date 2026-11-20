@@ -57,6 +57,20 @@ class AgentDemoInterviewTest {
         assertThat(AgentDemoInterview.parse("뭐 하고 싶어요?", "나현").reply()).isEqualTo("전 낚시할래요!");
         assertThat(AgentDemoInterview.parse("감정표현", "나현").reply()).as("감정표현은 대사 없이 행동만").isEmpty();
     }
+    // 2026-11-20 시연 대본의 질문 그대로
+    @Test void theDemoScriptQuestionsGetTheirLines() {
+        assertThat(AgentDemoInterview.parse("자기소개해주세요", "나현").reply()).isEqualTo("나현입니다!");
+        assertThat(AgentDemoInterview.parse("어제 뭐 드셨나요", "나현").reply()).isEqualTo("마라탕 먹었어요!");
+        assertThat(AgentDemoInterview.parse("어제 동글 서울에서 어떤 활동 하셨어요?", "나현").reply()).isEqualTo("어제는 대출받아서 집샀어요!");
+        assertThat(AgentDemoInterview.parse("이제 어떤 컨텐츠 하시고 싶으신가요?", "나현").reply()).isEqualTo("전 낚시할래요!");
+        assertThat(AgentDemoInterview.parse("네 이제 마음껏 진행해주세요!", "나현").reply()).isEqualTo("네, 좋아요!");
+    }
+    @ParameterizedTest @ValueSource(strings = {"네 이제 마음껏 진행해주세요!", "이제 마음껏 진행해 주세요", "네, 진행해주세요", "자유롭게 진행하세요", "마음껏 즐겨주세요", "이제 시작해주세요", "네 맘껏 진행하셔도 돼요"})
+    void proceedRequests(String text) { assertThat(single(text)).as(text).isEqualTo(Intent.PROCEED); }
+    @ParameterizedTest @ValueSource(strings = {"어떤 컨텐츠 하고 싶어요?", "무슨 콘텐츠 하시고 싶으세요?", "어떤 게임 하고 싶으세요?", "하고 싶은 컨텐츠 있어요?"})
+    void contentQuestionsAreActivityQuestions(String text) { assertThat(single(text)).as(text).isEqualTo(Intent.ACTIVITY); }
+    @ParameterizedTest @ValueSource(strings = {"진행하지 마세요", "아직 시작하지 마", "진행 방법이 뭐예요?"})
+    void notAProceed(String text) { assertThat(single(text)).as(text).isNotEqualTo(Intent.PROCEED); }
     @ParameterizedTest @ValueSource(strings = {"이름", "이름?", "  이름  ", "이름!!", "자기소개", "자기 소개", "감정표현", "감정표현.", "이름이 뭐에요", "이름이   뭐예요 ?", "자기소개 해 주세요", "감정 표현 해 주세요"})
     void shortAndSpacedInputs(String text) {
         assertThat(AgentDemoInterview.parse(text, "나현").recognized()).as(text).isTrue();

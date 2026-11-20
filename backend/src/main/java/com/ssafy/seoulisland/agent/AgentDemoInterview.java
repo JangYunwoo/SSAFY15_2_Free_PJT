@@ -20,17 +20,17 @@ import com.ssafy.seoulisland.island.Island;
  */
 @Service
 public class AgentDemoInterview {
-    public enum Intent { NAME, FOOD, YESTERDAY, EMOTE, ACTIVITY, DEPART }
+    public enum Intent { NAME, FOOD, YESTERDAY, EMOTE, ACTIVITY, PROCEED, DEPART }
 
     /** 확정 대사 (띄어쓰기 · 느낌표 그대로). 감정표현 · 출발은 대사가 아니라 행동이다. */
     static final Map<Intent,String> LINES = Map.of(
             Intent.NAME, "나현입니다!",
             Intent.FOOD, "마라탕 먹었어요!",
             Intent.YESTERDAY, "어제는 대출받아서 집샀어요!",
-            Intent.ACTIVITY, "전 낚시할래요!");
+            Intent.ACTIVITY, "전 낚시할래요!",
+            Intent.PROCEED, "네, 좋아요!");
     static final String BRAG_LINE = "저는 %s 잡았어요!";
     static final String NO_FISH_LINE = "저도 잡으면 보여드릴게요!";
-    static final String RIDE_NOTICE = "나현이 함께 타고 싶어 해요!";
     /** 일반적인 감정표현 요청의 기본값: 채팅 옆 기본 버튼 "😆 웃음" (기쁨 계열). */
     static final String DEFAULT_EMOTE = "laugh";
 
@@ -94,7 +94,10 @@ public class AgentDemoInterview {
     private static final Pattern EMOTE = Pattern.compile(
             "(?:감정(?:을)?(?:몸으로|동작으로)?(?:표현|보여)|기분을?(?:몸으로|동작으로)?(?:표현|보여)|리액션|이모트|기쁜표정(?:을)?보여|기뻐하는모습(?:을)?보여|기쁨을?표현|반가운마음을?(?:몸으로|동작으로)?표현|(?:하트|박수|만세|춤|손인사)(?:를|을)?(?:보여|해|쳐|춰|날려))"
             + "(?:을|를|좀|한번만?|한번씩|도)*(?:해|하|버튼|보여|눌러|부탁)?(?:을|를)?(?:눌러)?(?:줘|주세요|주실래요|줄래요|줄래|봐|봐요|볼까요|볼래요|드려요|드립니다|합니다|해요|요|자)?$");
-    private static final Pattern ACTIVITY = Pattern.compile("(?:(?:뭐|뭘|무엇을?|무슨활동을?|어떤활동을?)(?:하고싶|할래|하실래|하실건|하실거|할거예요|할건가|할거야)|하고싶은(?:거|게|것|활동|일))");
+    private static final Pattern ACTIVITY = Pattern.compile("(?:(?:뭐|뭘|무엇을?|(?:무슨|어떤)(?:활동|컨텐츠|콘텐츠|놀이|게임|거|걸)(?:을|를)?)(?:하고싶|하시고싶|해보고싶|해보시고싶|할래|하실래|하실건|하실거|할거예요|할건가|할거야)|하고싶은(?:거|게|것|활동|일|컨텐츠|콘텐츠))");
+    private static final Pattern ACK = Pattern.compile("^(?:네|넵|예|좋아요|좋습니다|그럼)$");
+    /** "네 이제 마음껏 진행해주세요!" — 시연 진행자가 자유 활동을 시작하라고 할 때. 대답만 하고 행동은 바뀌지 않는다 (계속 따라다님). */
+    private static final Pattern PROCEED = Pattern.compile("^(?:네|넵|예|좋아요|좋습니다|그럼|자|이제)*(?:마음껏|맘껏|자유롭게|편하게|편히)?(?:진행|시작)(?:해|하)(?:주세요|줘|주시죠|주시면돼요|세요|요|보세요|봐요|셔도돼요|셔도됩니다|시면돼요|시면됩니다)?$|^(?:네|넵|예|좋아요|그럼|자|이제)*(?:마음껏|맘껏|자유롭게|편하게)(?:즐겨|놀아|해)(?:주세요|줘|요|보세요|봐요)?$");
     private static final List<Pattern> DEPART = List.of(
             Pattern.compile("^(?:그럼|자|이제|우리|저희)*(?:같이|함께)(?:가자|가요|가볼까요|가볼까|갈까요|가실래요|가시죠|가봐요|가봅시다)$"),
             Pattern.compile("^(?:저|나|날|저를|나를)?따라(?:와|와요|오세요|와주세요|오실래요|와봐|와라)$"),
@@ -119,6 +122,7 @@ public class AgentDemoInterview {
         if (NAME.stream().anyMatch(p -> p.matcher(c).matches())) return Intent.NAME;
         if (EMOTE.matcher(c).find()) return Intent.EMOTE;
         if (!YESTERDAY_WORD.matcher(c).find() && !c.contains("싶었") && !c.contains("하고있") && ACTIVITY.matcher(c).find()) return Intent.ACTIVITY;
+        if (PROCEED.matcher(c).matches()) return Intent.PROCEED;
         if (DEPART.stream().anyMatch(p -> p.matcher(c).matches())) return Intent.DEPART;
         return null;
     }
@@ -138,7 +142,7 @@ public class AgentDemoInterview {
         boolean carryYesterday = false;
         for (String part : SPLIT.split(text.strip())) {
             String c = stripAddress(compact(part), name);
-            if (c.isEmpty()) continue;
+            if (c.isEmpty() || ACK.matcher(c).matches()) continue; // "네, 진행해주세요" 의 "네" 처럼 대답만 하는 조각
             if (EXCLUDED.matcher(c).find()) return Parsed.NONE;
             boolean hasYesterday = YESTERDAY_WORD.matcher(c).find();
             // "어제 뭐 드셨고 뭐 하셨어요?": 뒤 조각은 앞의 "어제"를 이어 받는다 (다른 때를 말하면 받지 않음).

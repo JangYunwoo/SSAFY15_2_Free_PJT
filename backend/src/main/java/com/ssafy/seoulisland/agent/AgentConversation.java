@@ -137,7 +137,6 @@ public class AgentConversation {
         /** 시연 인터뷰: 출발 요청 전이라 주민을 부르지(따라오게 하지) 않고 말로만 답한다 */
         boolean holdOff;
         /** 시연 인터뷰: 이번 운전에서 동승 요청을 시작했다 → 다음 keepalive 가 오퍼레이터 화면에 한 번 알린다 */
-        boolean rideNotice;
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
@@ -336,12 +335,14 @@ public class AgentConversation {
         if(invitedBy!=null && !invitedBy.equals(me))throw busy(pair[1],"지금 63빌딩 경기에 가는 중이에요.");
         Session previous;
         Session current;
+        boolean fresh;
         synchronized(this) {
             expire();
+            // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자). 시연 진행자(관리자 여럿)끼리도 같다.
+            boolean taken=sessions.entrySet().stream().anyMatch(e->!e.getKey().equals(me) && e.getValue().agent.equals(target) && (quiet || e.getValue().scripted));
+            if(taken)throw fail(409,"AGENT_TAKEN",pair[1].name()+" 님은 지금 다른 친구와 다니고 있어요.");
             if(quiet){
-                // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자) · 섬 전체 동행 수 상한
-                boolean taken=sessions.entrySet().stream().anyMatch(e->!e.getKey().equals(me) && e.getValue().agent.equals(target));
-                if(taken)throw fail(409,"AGENT_TAKEN",pair[1].name()+" 님은 지금 다른 친구와 다니고 있어요.");
+                // 섬 전체 동행 수 상한
                 Session mine=sessions.get(me);
                 long following=sessions.values().stream().filter(x->x.quiet && x!=mine).count();
                 if(following>=followMaxActive)throw fail(429,"FOLLOW_BUSY","지금은 주민들이 바빠요. 잠시 뒤 다시 불러 주세요.");
@@ -351,7 +352,9 @@ public class AgentConversation {
                 current(me,existing,pair);
                 current=existing;
                 previous=null;
+                fresh=false;
             } else {
+                fresh=true;
                 if(existing==null && sessions.size()>=1024) throw fail(429,"CHAT_BUSY","잠시 뒤 다시 시도해 주세요.");
                 current=new Session(); current.agent=target; current.userConnection=pair[0].connection();
                 current.agentConnection=pair[1].connection(); current.place=pair[0].place();
@@ -377,9 +380,14 @@ public class AgentConversation {
         result.put("name",pair[1].name()); result.put("visibility","nearby-public"); result.put("silent",true);
         result.put("quiet",quiet);
         result.put("interaction",interaction);
-        // 2026-11-19: 인사 없이 말없이 다가온다
+        // 2026-11-19: 말없이 다가온다. 2026-11-20 시연: 나현은 손 흔들어 인사(👋 wave 감정표현)하고 따라온다 (모든 화면에 보임)
+        if(!fresh || !Objects.equals(target,scriptedCompanionOrNull())) return result;
+        result.put("demoCompanion",true);
+        result.put("greeted",island.agentEmote(target,DEMO_GREETING_EMOTE));
         return result;
     }
+    /** 시연: 나현이 따라오기 시작할 때 · 동행을 끝내고 돌아갈 때 하는 감정표현 (감정표현 버튼의 "인사"). */
+    static final String DEMO_GREETING_EMOTE="wave";
     private UUID scriptedCompanionOrNull(){
         try{return scriptedCompanion();}catch(ApiProblem none){return null;}
     }
@@ -456,12 +464,20 @@ public class AgentConversation {
         if (request==null || request.text()==null || request.text().length()>300) throw fail(400,"INVALID_REQUEST","말은 300자 이내로 입력해 주세요.");
         String text=request.text().strip();
         var all=island.conversationResidents();var u=user(me,all);
+        // 2026-11-20 시연: 나현은 더블클릭으로 따라오는 중일 때만 질문에 답한다. 그냥 근처에 있을 때는 이름을 불러도 · 전체에게 물어도 답하지 않는다.
+        UUID demoAgent=interview!=null && interview.active()?interview.agent():null;
+        Session mine;synchronized(this){mine=sessions.get(me);}
+        boolean followingDemo=demoAgent!=null && mine!=null && mine.scripted && demoAgent.equals(mine.agent);
         var candidates=agents(all).stream().filter(a -> near(u,a))
+                .filter(a -> followingDemo || !a.playerId().equals(demoAgent))
                 .filter(a -> !u.place().startsWith("space:") || (visits.present(me,UUID.fromString(u.place().substring(6))) && visits.present(a.playerId(),UUID.fromString(u.place().substring(6))))).toList();
         var called=candidates.stream().filter(a -> AgentConversationIntent.addressed(text,a.name())).toList();
+        // 따라오는 나현을 이름으로 부른 말("나현님은 어제 뭐 드셨어요?")은 새 대화를 열지 않고 지금 동행 대화로 보낸다 (동행이 멈추지 않게)
+        if(followingDemo && !called.isEmpty() && called.stream().allMatch(a->a.playerId().equals(demoAgent)))return Map.of("handled",false);
         boolean recruited=false;
         // 시연 인터뷰: 오퍼레이터가 전체(또는 나현)에게 한 정해진 질문 → 같은 곳에 있는 나현이 답한다. 다른 사람을 부른 말은 아님.
-        if(called.isEmpty() && interviewOperator(me) && !AgentNames.otherCall(text,"")){
+        // (나현이 따라오는 중이면 이 말은 동행 대화로 바로 가므로 여기서 새로 부르지 않는다)
+        if(called.isEmpty() && !followingDemo && interviewOperator(me) && !AgentNames.otherCall(text,"")){
             UUID nahyun=interview.agent();
             var target=candidates.stream().filter(a->a.playerId().equals(nahyun)).findFirst();
             if(target.isPresent()){
@@ -470,7 +486,7 @@ public class AgentConversation {
             }
         }
         if(called.isEmpty() && demo() && !AgentNames.otherCall(text,"") && Set.of("INVITE","RECRUIT").contains(AgentDemoDialogue.category(text))){
-            var invited=candidates.stream().filter(a->talkingWith(a.playerId(),me)==null)
+            var invited=candidates.stream().filter(a->talkingWith(a.playerId(),me)==null && !a.playerId().equals(demoAgent))
                     .min(Comparator.comparingDouble(a->Math.hypot(a.x()-u.x(),a.z()-u.z())));
             if(invited.isPresent()){called=List.of(invited.get());recruited=true;}
         }
@@ -547,7 +563,11 @@ public class AgentConversation {
         }
         if(removed!=null && interactions.enabled()){
             // 나현(고정 낚시 주민)은 동행을 끝내면 바로 원래 낚시 자리로 (끝인사와 같은 FAREWELL → 실행기 releasedHold 0)
-            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull()))interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
+            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull())){
+                // 2026-11-20 시연: 알림 없이 손 흔들어 인사하고, 실행기가 걸어서 낚시 자리로 돌아간다
+                island.agentEmote(agent,DEMO_GREETING_EMOTE);
+                interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
+            }
             // 시연 "그 자리에 멈춤": 멈춤 이유(RELEASED)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 가 먼저 닫지 않게)
             else if(request.stays() && (interactions.demo() || quiet))interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
             interactions.cancelPending(me,removed);
@@ -580,7 +600,6 @@ public class AgentConversation {
             return result;
         }
         if(interactions.demo() || s.quiet)rideWhenDriving(me,s,together);
-        synchronized(this){if(s.rideNotice){s.rideNotice=false;result.put("notice",AgentDemoInterview.RIDE_NOTICE);}}
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back
@@ -685,7 +704,6 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
-            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo ride: boarding the user's car",s.id,s.agent);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo ride skipped={}",s.id,s.agent,notNow.code());}
     }
@@ -709,8 +727,6 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return true;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
-            // 시연 인터뷰: 동승 요청을 시작했을 때만 (실패하면 알리지 않음 · 탑승 완료 알림이 아님)
-            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo auto ride: boarding the user's car after {}ms",s.id,s.agent,now-s.drivingSince);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo auto ride skipped={}",s.id,s.agent,notNow.code());}
         return true;

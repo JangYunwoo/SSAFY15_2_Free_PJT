@@ -220,8 +220,6 @@ export class AgentConversationClient {
       const next=result.interaction;
       const interaction=next?.targetId===s.playerId?this.mergeInteraction(next,s.interaction):this.state.interaction;
       this.update({...this.state,interaction,pauseError:result.pauseError??null});this.announceStatus();
-      // 시연 인터뷰: "나현이 함께 타고 싶어 해요!" — 서버가 탑승 전환 한 번에 한 번만 보낸다 (이 화면에만)
-      if(result.notice)this.notify(result.notice);
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
