@@ -61,6 +61,16 @@ class AgentConversationDemoInterviewTest {
     Map<String,Object> say(UUID user, UUID session, String text) { return service.turn(user, new AgentConversation.Turn(session, UUID.randomUUID(), text)); }
     void verifyAgentSaid(String line) { verify(island, atLeastOnce()).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq(line), any()); }
 
+    // 2026-11-20: 나현을 뺀 AI 주민의 말은 말풍선 없이 (모든 화면) — 섬에 누가 그런지 알려 준다
+    @Test void otherAgentsTalkWithoutBubblesButNahyunAndPeopleKeepThem() {
+        @SuppressWarnings("unchecked")
+        var who = org.mockito.ArgumentCaptor.forClass(java.util.function.Predicate.class);
+        verify(island, atLeastOnce()).quietBubbles(who.capture());
+        java.util.function.Predicate<UUID> quiet = who.getValue();
+        assertThat(quiet.test(other)).as("다른 AI 주민").isTrue();
+        assertThat(quiet.test(nahyun)).as("나현").isFalse();
+        assertThat(quiet.test(op)).as("사람").isFalse();
+    }
     @Test void theOperatorGetsTheConfirmedLinesWithoutAnyModel() {
         UUID s = open(op, nahyun);
         assertThat(say(op, s, "이름이 뭐예요?")).containsEntry("reply", "나현입니다!").containsEntry("by", "demo-interview").containsEntry("intent", "DEMO_INTERVIEW");

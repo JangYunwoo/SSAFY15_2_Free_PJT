@@ -2110,8 +2110,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 authorized = occupants.stream()
                         .filter(to -> propertyVisits.present(to.member.playerId(), space)).toList();
             }
+            Map<String, Object> message = chatMessage(draft); // AI 주민 확인(DB)은 섬 잠금 밖에서
             synchronized (this) {
-                Map<String, Object> message = chatMessage(draft);
                 chatLog.record(new IslandChatLog.Line(draft.playerId(), draft.publicId(), draft.name(),
                         draft.place(), draft.text(), draft.at().toEpochMilli()));
                 if (space != null) {
@@ -2137,9 +2137,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
-    private static Map<String, Object> chatMessage(IslandChatHistory.Message message) {
-        return Map.of("t", "chat", "id", message.publicId(), "messageId", message.id().toString(),
-                "name", message.name(), "text", message.text(), "at", message.at().toEpochMilli());
+    /**
+     * 2026-11-20: 말풍선 없이 채팅 기록에만 남길 말을 한 사람 (시연 3인을 뺀 AI 주민). 화면은 nb:true 인 말은 머리 위 말풍선을 띄우지 않는다.
+     * agent 패키지가 시작할 때 정한다 (섬은 누가 AI 인지 모른다). 기본은 아무도 아님.
+     */
+    private volatile java.util.function.Predicate<UUID> quietBubble = id -> false;
+    public void quietBubbles(java.util.function.Predicate<UUID> who) { quietBubble = who == null ? id -> false : who; }
+    private boolean quiet(UUID playerId) {
+        try { return playerId != null && quietBubble.test(playerId); }
+        catch (RuntimeException e) { return false; }
+    }
+
+    private Map<String, Object> chatMessage(IslandChatHistory.Message message) {
+        Map<String, Object> out = new LinkedHashMap<>(Map.of("t", "chat", "id", message.publicId(), "messageId", message.id().toString(),
+                "name", message.name(), "text", message.text(), "at", message.at().toEpochMilli()));
+        if (quiet(message.playerId())) out.put("nb", true);
+        return out;
     }
 
     private void publishChat(Resident r, String text, long now) {
@@ -2995,6 +3008,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     private boolean conversationPublish(ConversationResident user,ConversationResident agent,UUID requestId,String[] lines,UUID replyTo) {
+        boolean agentQuiet=quiet(agent.playerId()); // AI 주민 확인(DB)은 섬 잠금 밖에서
         var viewers=conversationResidents().stream().filter(r -> user.place().equals(r.place()))
                 .filter(r -> !user.place().startsWith("space:") || propertyVisits.present(r.playerId(),UUID.fromString(user.place().substring(6)))).toList();
         synchronized(this) {
@@ -3009,6 +3023,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 UUID id=UUID.nameUUIDFromBytes((exchangeId+":"+user.playerId()+":"+requestId+":"+n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 Map<String,Object> msg=new LinkedHashMap<>(Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis()));
                 if(n==1 && replyTo!=null)msg.put("replyTo",replyTo.toString());
+                if(n==1 && agentQuiet)msg.put("nb",true); // 시연 3인 말고 AI 주민의 말: 말풍선 없이 기록만
                 var wire=new TextMessage(mapper.writeValueAsString(msg));
                 for(var viewer:residents.values())if(viewer.joined && !viewer.detached() && viewer.member!=null && actor.place().equals(viewer.place)
                         && (viewer.member.playerId().equals(user.playerId()) || viewer.member.playerId().equals(agent.playerId())

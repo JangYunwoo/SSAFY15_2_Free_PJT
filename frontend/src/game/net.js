@@ -388,7 +388,7 @@ export class IslandNet {
       case 'chat': {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });
-        this.on.chat?.(m.id, m.text);
+        this.on.chat?.(m.id, m.text, m);
         if (m.t === 'agent-chat') this.on.agentChat?.(m); // AI 답이 모두에게 보이는 그 순간 내 "입력 중…" 도 끝남
         break;
       }
