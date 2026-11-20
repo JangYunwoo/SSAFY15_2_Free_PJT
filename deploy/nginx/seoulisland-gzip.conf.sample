@@ -1,0 +1,15 @@
+# Load from nginx's http context: /etc/nginx/conf.d/seoulisland-gzip.conf
+#
+# Ubuntu's nginx.conf has `gzip on;` but leaves gzip_types commented out, so only text/html is compressed.
+# The game's first load is ~13 MB of JS + CSS (rapier 4.3 MB, main 3.1 MB); with gzip it is ~4.5 MB.
+#
+# Static text assets only. application/json is left out on purpose: API responses (the AI residents call the
+# API ~50 times a second) stay uncompressed so nginx does not spend CPU on them. Images, fonts (woff2) and
+# model binaries are already compressed or are not worth it.
+#
+# Check after `nginx -t && systemctl reload nginx`:
+#   curl -sI -H 'Accept-Encoding: gzip' https://<host>/assets/<main>.js | grep -i content-encoding
+gzip_types text/css application/javascript text/javascript image/svg+xml application/wasm;
+gzip_min_length 1024;
+gzip_comp_level 5;
+gzip_vary on;
