@@ -146,6 +146,8 @@ public class AgentConversation {
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
         this.island=island;this.accounts=accounts;this.turns=turns;this.visits=visits;this.model=model;this.db=db;this.json=json;this.knowledge=knowledge;this.interactions=interactions;
         island.onChatHeard(this::heardIslandChat);
+        // 2026-11-20: 나현(시연 주민)을 뺀 AI 주민의 말은 머리 위 말풍선 없이 채팅 기록에만 (모든 화면)
+        island.quietBubbles(id->accounts.isAgent(id) && !id.equals(interview!=null && interview.active()?interview.agent():null));
     }
     /** 시연 주민이 섬 채팅의 정해진 질문에 답하기까지의 간격 (진행자 말이 먼저 보이게) */
     static final long DEMO_ANSWER_DELAY_MS=1300;

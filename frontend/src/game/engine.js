@@ -807,7 +807,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
-      chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
+      // nb: 시연 3인을 뺀 AI 주민의 말 — 말풍선 없이 채팅 기록에만 (서버가 표시, 2026-11-20)
+      chat: (id, text, m) => { if (m?.nb) return; others.chat(id, text); if (id !== net.me) sfx.talk(); },
       agentChat: (m) => agentConversation.observe(m),
       emote: (id, e) => others.emote(id, e),
       demoNpc: (m) => applyDemoNpcs(others, m, (x, z) => world.groundY(x, z)), // 시연 NPC 종빈 · 현민
