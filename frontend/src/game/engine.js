@@ -16,8 +16,6 @@ import { preloadRosePathBake } from './roseGarden.js';
 import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
 import { precompileOtherSunShadow } from './worldShadow.js';
-import { SnowField } from './snowField.js';
-import { snowWeatherAt } from './snowWeather.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
 import { OwnBoat } from './ownBoat.js';
@@ -312,9 +310,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     finally { homeSitesPending = false; }
   };
   const dayNight = new DayNight(world);
-  const snow = new SnowField(world.scene, { groundY: (x, z) => world.groundY(x, z), curveUniform: U.uCurve });
-  distanceCullExemptMeshes.add(snow.points);
-  let snowIntensity = 0;
   buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
   buildPiers(world);
@@ -5450,9 +5445,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 한 박자: draw=false 면 섬을 그리지 않음 (숨은 탭 자동이동, hiddenStep)
   function stepFrame(dt, t, draw) {
-    snowIntensity = snowWeatherAt(serverNow());
-    snow.setIntensity(snowIntensity);
-    snow.setEnabled(snowIntensity > 0 && mode === 'world');
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
@@ -5506,9 +5498,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (firstTut) hideSharedGuide();
       syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
-      dayNight.update(gameMinutes / 60, t, camera, snowIntensity);
+      dayNight.update(gameMinutes / 60, t, camera);
       world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : homePlacing?.focus || player.position);
-      if (draw) snow.update(dt, camera.position);
       if (draw) renderWorldFrame();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
@@ -7267,7 +7258,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       seaFishing.dispose();
       agentExamView.dispose();
       dayNight.dispose();
-      snow.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();
