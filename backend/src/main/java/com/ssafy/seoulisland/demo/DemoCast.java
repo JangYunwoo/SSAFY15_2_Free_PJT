@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 시연 3인 (나현 · 현민 · 종빈) 을 게임 대기실에서 쓰기 위한 작은 표 (2026-11-20 3차).
@@ -45,13 +44,19 @@ public final class DemoCast {
         return members.stream().filter(m -> m.id().equals(id)).findFirst();
     }
 
-    /** 외형 (players.look_json) — 없거나 못 읽으면 null (게임 기본 모습) */
-    public static JsonNode look(JdbcClient db, Member m) {
-        if (m.lookNickname() == null) return null;
+    /**
+     * 그 닉네임 플레이어가 섬에서 보이는 그대로의 외형 (기본 생김새 + 입은 옷 · 거래소 작품, CustomizationService.lookOf).
+     * 2026-11-20: 예전에는 없는 열(players.look_json)을 읽어 늘 기본 모습이었다. 못 찾거나 못 읽으면 null (게임 기본 모습)
+     */
+    public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, String nickname) {
+        if (nickname == null || customization == null) return null;
         try {
-            String raw = db.sql("SELECT look_json FROM players WHERE nickname=? LIMIT 1").param(m.lookNickname()).query(String.class).optional().orElse(null);
-            return raw == null || raw.isBlank() ? null : JsonMapper.builder().build().readTree(raw);
+            UUID id = db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(nickname).query(UUID.class).optional().orElse(null);
+            return id == null ? null : customization.lookOf(id);
         } catch (RuntimeException e) { return null; }
+    }
+    public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, Member m) {
+        return look(db, customization, m.lookNickname());
     }
 
     /** 목록 맨 위 고정 줄 (화면이 다른 AI 주민 줄과 같이 그림). joined: 이미 방에 들어옴 */
