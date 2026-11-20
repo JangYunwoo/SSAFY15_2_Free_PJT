@@ -98,6 +98,14 @@ class StairsRelayMatchTest {
         assertThat(rows.get(a).get("won")).isEqualTo(true);assertThat(rows.get(a).get("coins")).isEqualTo(StairsRelayMatch.REWARDS.path("win").asLong());
         assertThat(rows.get(b).get("coins")).isEqualTo(StairsRelayMatch.REWARDS.path("lose").asLong());
     }
+    @Test void firstTeamCrossingTheFinishLineEndsTheRelayImmediately(){
+        StairsRelayMatch r=room(2);UUID first=add(r,"첫 주자",0),second=add(r,"마지막 주자",0);add(r,"상대",1);toPlaying(r);
+        long seq=0;for(int i=0;i<32;i++){now+=100;assertThat(r.step(first,++seq,now)).isTrue();}
+        now=r.teams[0].batonUntil;
+        for(int i=0;i<31;i++){now+=100;assertThat(r.step(second,i+1,now)).isTrue();}
+        assertThat(r.phase).as("다음 틱이나 유예 시간 없이 결승선 통과로 종료").isEqualTo("finished");
+        assertThat(r.winner).isZero();assertThat(r.finishedAt).isEqualTo(now);assertThat(r.teams[1].floor).isZero();
+    }
     @Test void soloWithBotsIsPracticeWithoutCoins(){
         StairsRelayMatch r=room(3);UUID me=add(r,"혼자",0);toPlaying(r);run(r,Map.of(me,100L),now+300_000);
         assertThat(r.phase).isEqualTo("finished");assertThat(r.results).allSatisfy(row->assertThat(row.get("coins")).isEqualTo(0L));
