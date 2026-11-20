@@ -240,18 +240,19 @@ class DemoTrioTest {
         assertThat(pos(t, "hyunmin")).containsExactly(-12.5, 90.5);
     }
     // ── 게임이 끝나면 각자 자리로 (3차) ──
-    @Test void afterAMinigameTheyWaveAndGoHome() {
+    @Test void afterAMinigameTheyComeOutAndKeepFollowingWithoutAWave() {
         var t = live(-12.5, 93);
         long[] clock = {0};
         t.toggle(me, "hyunmin", 0);
         live.set(0, at(me, 0, 0, "mini:stairsrelay"));
         for (int k = 0; k < 5; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
         assertThat(t.followersOf(me)).as("게임 중에는 기다림").hasSize(1);
-        live.set(0, at(me, -12.5, 94, "world"));
-        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
-        assertThat(t.followersOf(me)).isEmpty();
-        assertThat(t.npcs.get("hyunmin").mode).isIn(DemoTrio.Mode.RETURN, DemoTrio.Mode.HOME);
-        verify(island, times(2)).announce(argThat(m -> "emote".equals(m.get("t")) && "wave".equals(m.get("e"))));
+        walk(t, -12.5, 94, 1, clock);
+        live.set(0, at(me, -12.5, 100, "world"));
+        for (int k = 0; k < 10; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        assertThat(t.followersOf(me)).as("게임이 끝나도 계속 따라옴").hasSize(1);
+        assertThat(t.npcs.get("hyunmin").mode).isEqualTo(DemoTrio.Mode.FOLLOW);
+        verify(island, times(1)).announce(argThat(m -> "emote".equals(m.get("t")) && "wave".equals(m.get("e")))); // 부를 때 한 번뿐
     }
     @Test void theWatcherSeesTheResidentsEachTickOutsideTheLock() {
         var t = live(-12.5, 93);

@@ -176,17 +176,6 @@ class AgentConversationDemoInterviewTest {
         verify(trio, never()).say(any(), any());
         verify(island, never()).showFish(any(), any()); // 나현은 따라오지 않음
     }
-    @Test void afterAMinigameNahyunEndsTheFollowQuietlyAndGoesBackToFishing() {
-        UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
-        present.set(List.of(resident(op, "진행자", 0, "c-op"), resident(nahyun, "나현", 2, "c-n")));
-        var inGame = List.of(new ConversationResident(op, "m" + op, "진행자", "mini:racing", 0, 0, "c-op"), resident(nahyun, "나현", 2, "c-n"));
-        service.demoGameCheck(inGame);
-        assertThat(service.partnerOf(op)).isEqualTo(nahyun);
-        service.demoGameCheck(present.get());
-        assertThat(service.partnerOf(op)).as("섬으로 돌아오면 동행 끝").isNull();
-        verify(interactions).cancelOpen(eq(op), eq(nahyun), eq(AgentInteractions.FAREWELL));
-        assertThatThrownBy(() -> service.keepalive(op, new AgentConversation.Close(s))).hasFieldOrPropertyWithValue("code", "DEMO_ENDED");
-    }
     @Test void goAheadSendsEveryoneOffWithAWaveAndNoWords() {
         var trio = trioFollowing("현민", "종빈");
         service.startScriptedFollow(op, nahyun, true);

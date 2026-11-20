@@ -72,8 +72,6 @@ public class DemoTrio {
         long since, ownerSeenAt;
         /** 진행자 차에 탄 중 (on = 진행자 섬 id) · 이번 운전에 이미 물어봄 */
         boolean riding, rideAsked;
-        /** 진행자가 미니게임에 들어갔음 → 섬으로 돌아오면 인사하고 평소 자리로 (3차) */
-        boolean sawGame;
         String ownerPublicId;
         /** 지금 있는 곳: world 또는 진행자를 따라 들어간 집 (space:<id>) */
         String place = "world";
@@ -200,7 +198,7 @@ public class DemoTrio {
     public synchronized void leave(String code, long now) { Npc n = npcs.get(code); if (n != null && n.mode == Mode.FOLLOW) leave(n, now); }
     private void leave(Npc n, long now) {
         emote(n, "wave");
-        n.riding = false; n.rideAsked = false; n.sawGame = false;
+        n.riding = false; n.rideAsked = false;
         if (!"world".equals(n.place) && !n.trail.isEmpty()) {
             // 집 안에서 헤어짐: 문 앞(들어온 자리)으로 나와서 섬의 길을 거꾸로 걸어간다
             double[] door = n.trail.getLast();
@@ -258,9 +256,8 @@ public class DemoTrio {
         // 2026-11-20 3차: 진행자가 집에 들어가면 같이 들어가 집 안을 둘러보고, 나오면 같이 나온다
         if (owner.place().startsWith("space:")) { inside(n, owner, now, dt); return; }
         // 진행자가 게임 · 가게 안: 들어가지 않고 그 자리(입구 근처)에서 기다린다
-        if (!"world".equals(owner.place())) { if (owner.place().startsWith("mini:")) n.sawGame = true; n.anim = "idle"; return; }
-        // 3차: 미니게임이 끝나고 진행자가 섬으로 돌아오면 인사하고 각자 평소 자리로
-        if (n.sawGame) { leave(n, now); return; }
+        // 게임이 끝나 진행자가 나오면 인사 없이 그 자리(입구 앞)에서 다시 따라온다 (2026-11-20: 각자 자리로 돌아가지 않음)
+        if (!"world".equals(owner.place())) { n.anim = "idle"; return; }
         if (!"world".equals(n.place)) {
             // 집에서 같이 나옴: 진행자 옆(문 앞)에 서서 다시 따라온다
             n.place = "world"; n.x = owner.x() + 0.8 * (slot(n) == 0 ? 1 : -1); n.z = owner.z() + 0.6;
