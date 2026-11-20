@@ -63,3 +63,16 @@ test('갸웃하지 않을 때는 천천히 고개를 기울이는 기본 대기 
   assert.ok(maxSpeed < 0.1);
   assert.ok(maxTilt > 0.04 && maxTilt <= 0.05);
 });
+
+test('자리 비움 졸기에서는 대기 상하 움직임과 착석 튕김을 적용하지 않는다', () => {
+  const av = new Avatar({ ...defaultLook(), gender: 'f', hairStyle: 'bob' });
+  const dt = 1 / 60;
+  const drops = [];
+  for (let i = 1; i <= 120; i++) {
+    const time = i * dt;
+    av.animate(dt, time, { dozing: true, fidget: false });
+    drops.push(av.dozePose(dt, time, true));
+  }
+  assert.ok(Math.abs(av.torso.position.y) < 1e-6, '자리 비움 중 몸통이 위아래로 흔들리지 않는다');
+  for (const drop of drops.slice(-30)) assert.ok(Math.abs(drop - drops.at(-1)) < 1e-9, '앉은 뒤 높이가 다시 튀지 않는다');
+});
