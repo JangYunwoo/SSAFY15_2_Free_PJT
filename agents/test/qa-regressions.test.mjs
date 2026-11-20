@@ -16,10 +16,13 @@ import { SeoulMap, T } from '../../frontend/src/game/seoulMap.js';
 const grid = WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json', import.meta.url)));
 const card = { nickname: 'QA', spot: { x: 66.5, z: -112.5 } };
 
-test('generated approach mask matches terrain and keeps pedestrian bridges', () => {
+test('generated approach mask matches terrain and keeps road-connected bridges', () => {
   const map = new SeoulMap();
   let bridge = null;
   for (let i = 0; i < map.tile.length; i++) {
+    // 전역 지도는 한강 다리 규칙을 유지한다. 작은 도로 다리는 해당 다리의
+    // 연결성을 별도 회귀 테스트로 확인한다. 지도 가장자리의 고립된 작은 다리까지
+    // 모두 주 이동 덩어리에 넣지는 않는다.
     const allowed = map.tile[i] !== T.WATER && (map.tile[i] !== T.BRIDGE || map.bkind[i] === 1);
     const p = grid.center(i);
     assert.equal(grid.clear(p, p, grid.approachBits), allowed, `tile ${i}`);
@@ -28,6 +31,14 @@ test('generated approach mask matches terrain and keeps pedestrian bridges', () 
   assert.ok(bridge);
   const w = new Wanderer(grid, card); w.x = bridge.x; w.z = bridge.z;
   assert.equal(w.straightTo(bridge.x + 1, bridge.z, 'bridge'), true);
+});
+
+test('63 building stream bridge is available to companions', () => {
+  // 63빌딩 동쪽 올림픽대로와 공원 사이를 잇는 작은 도로 다리.
+  // 이 다리가 빠지면 동행 NPC가 플레이어의 반대편까지 우회하지 못한다.
+  const bridgeCells = [[-28.5, 74.5], [-28.5, 75.5], [-29.5, 76.5], [-28.5, 76.5], [-29.5, 77.5], [-28.5, 77.5], [-29.5, 78.5]];
+  for (const [x, z] of bridgeCells) assert.equal(grid.canWalk(x, z), true, `${x}, ${z}`);
+  assert.ok(grid.route({ x: -28.5, z: 74.5 }, { x: -29.5, z: 78.5 }), 'bridge cells form one walkable route');
 });
 
 test('missing or incompatible approach files only allow known walking cells', () => {

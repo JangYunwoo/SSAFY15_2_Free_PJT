@@ -3,7 +3,7 @@
 //  에이전트 걷기 지도 굽기 → agents/data/walkgrid.json
 //
 //  게임의 "걸을 수 있나" 판정(world.canWalk)은 3D 건물 충돌체로 만들어져 화면 없이 못 쓴다.
-//  그래서 지도 칸(seoulMap) 중 건물이 서지 않는 칸만 쓴다: 차도 · 산책로 · 광장 · 한강 다리 상판 (명소 건물 자리는 뺌).
+//  그래서 지도 칸(seoulMap) 중 건물이 서지 않는 칸만 쓴다: 차도 · 산책로 · 광장 · 한강/도로 보행교 상판 (명소 건물 자리는 뺌).
 //  그중 가장 큰 이어진 덩어리 하나만 남긴다 (에이전트가 강 건너 끊긴 곳에 갇히지 않게).
 //  운영 서버에는 agents/ 폴더만 가므로 프론트 코드를 실행 중에 읽지 않고, 여기서 한 번 구워 둔다.
 //
@@ -21,7 +21,8 @@ const { bridgeDeckSpans } = await import(pathToFileURL(join(FRONT, 'game', 'brid
 const { seaFishingSpot } = await import(pathToFileURL(join(FRONT, 'game', 'seaFishingShore.js')).href);
 
 const WALK_TILES = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
-const HAN_BRIDGE = 1; // map.bkind: 한강 다리 (city.js groundY 와 같은 기준). 다른 다리(철교 등)는 안 걸음
+const HAN_BRIDGE = 1;
+const STREAM_BRIDGE = 2;
 const LANDMARK_PAD = 0.5; // 명소 건물 둘레에서 이만큼 더 떨어져 걷게
 
 const map = new SeoulMap();
@@ -31,11 +32,15 @@ const deck = bridgeDeckSpans(map).heightAt;
 const groundY = (i, x, z) => (map.tile[i] === T.BRIDGE ? deck(i, x, z) : ter.heightAt(x, z));
 const center = (i) => ({ x: (i % NX) - HX + 0.5, z: Math.floor(i / NX) - HZ + 0.5 });
 const inLandmark = (x, z) => LANDMARKS.some((l) => Math.abs(x - l.x) < l.hw + LANDMARK_PAD && Math.abs(z - l.z) < l.hd + LANDMARK_PAD);
+// 한강 다리는 모두, 하천 다리 중에는 실제 도로로 이어진 다리만 이동 경로로 쓴다.
+// 철교·보행 전용 다리를 열면 NPC가 플레이어가 갈 수 없는 곳으로 갈 수 있다.
+const isWalkBridge = (i) => map.bkind[i] === HAN_BRIDGE
+  || (map.bkind[i] === STREAM_BRIDGE && map.roadClass[i] > 0 && !map.footOnly[i]);
 
 const ok = new Uint8Array(NX * NZ);
 for (let i = 0; i < ok.length; i++) {
   if (!WALK_TILES.has(map.tile[i])) continue;
-  if (map.tile[i] === T.BRIDGE && map.bkind[i] !== HAN_BRIDGE) continue;
+  if (map.tile[i] === T.BRIDGE && !isWalkBridge(i)) continue;
   const { x, z } = center(i);
   if (!inLandmark(x, z)) ok[i] = 1;
 }
