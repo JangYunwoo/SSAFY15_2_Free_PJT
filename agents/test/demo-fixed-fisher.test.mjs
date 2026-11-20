@@ -160,3 +160,11 @@ test('no walking route (or near the spot already): she does not walk and the old
   assert.equal(await Life.prototype.walkBackToFixedSpot.call(near.me), false);
   assert.equal(near.walks.length, 0);
 });
+
+test('2026-11-20: the fixed demo fisher (Nahyun) never starts a chat by herself', async () => {
+  const { readFileSync } = await import('node:fs');
+  const runner = readFileSync(new URL('../runner.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /send: \(msg\) => \{ if \(this\.fixedFishSpot && msg\?\.t === 'chat'\) return;/);
+  assert.match(runner, /available: \(\) => !this\.fixedFishSpot && this\.online && !this\.stopped/);
+  assert.match(runner, /say: \(text\) => \{\s*if \(this\.fixedFishSpot\) return;/);
+});

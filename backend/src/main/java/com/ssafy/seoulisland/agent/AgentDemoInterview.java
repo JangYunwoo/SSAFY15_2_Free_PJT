@@ -27,12 +27,22 @@ public class AgentDemoInterview {
             Intent.NAME, "나현입니다!",
             Intent.FOOD, "마라탕 먹었어요!",
             Intent.YESTERDAY, "어제는 대출받아서 집샀어요!",
-            Intent.ACTIVITY, "전 낚시할래요!",
-            Intent.PROCEED, "네, 좋아요!");
-    static final String BRAG_LINE = "저는 %s 잡았어요!";
-    static final String NO_FISH_LINE = "저도 잡으면 보여드릴게요!";
+            Intent.ACTIVITY, "전 낚시할래요!");
+    /**
+     * 2026-11-20 시연: 따라오는 세 사람의 확정 대사 (표시 이름 → 의도 → 대사). 감정표현 · "마음껏 진행해주세요"(PROCEED)는 대사 없이 행동만.
+     * 전체에게 물으면 이 순서(나현 → 현민 → 종빈)로 답한다.
+     */
+    public static final Map<String,Map<Intent,String>> LINES_BY_NAME = linesByName();
+    private static Map<String,Map<Intent,String>> linesByName() {
+        Map<String,Map<Intent,String>> out = new LinkedHashMap<>();
+        out.put("나현", LINES);
+        out.put("현민", Map.of(Intent.NAME, "현민입니다!", Intent.FOOD, "피자 먹었어요!", Intent.YESTERDAY, "어제는 레이싱했어요!", Intent.ACTIVITY, "전 농사할래요!"));
+        out.put("종빈", Map.of(Intent.NAME, "종빈입니다!", Intent.FOOD, "족발 먹었어요!", Intent.YESTERDAY, "어제는 오리배 탔어요!", Intent.ACTIVITY, "전 좀 쉴래요!"));
+        return Collections.unmodifiableMap(out);
+    }
     /** 일반적인 감정표현 요청의 기본값: 채팅 옆 기본 버튼 "😆 웃음" (기쁨 계열). */
-    static final String DEFAULT_EMOTE = "laugh";
+    /** 2026-11-20 시연: 감정표현은 감정 종류와 상관없이 😎 she's so bad (감정표현 버튼 sobad) 로 통일 */
+    static final String DEFAULT_EMOTE = "sobad";
 
     /** 분류 결과. intents 가 비어 있으면 시연 질문이 아니다(기존 대화로). emote 는 EMOTE 가 있을 때만. */
     public record Parsed(List<Intent> intents, String emote) {
@@ -40,9 +50,11 @@ public class AgentDemoInterview {
         public boolean recognized() { return !intents.isEmpty(); }
         public boolean has(Intent intent) { return intents.contains(intent); }
         /** 대사가 있는 의도들의 확정 대사를 질문에 나온 순서대로 한 줄로. 없으면 "". */
-        public String reply() {
+        public String reply() { return reply(LINES); }
+        /** 그 사람의 대사표로 (LINES_BY_NAME) */
+        public String reply(Map<Intent,String> lines) {
             StringJoiner out = new StringJoiner(" ");
-            for (Intent i : intents) if (LINES.containsKey(i)) out.add(LINES.get(i));
+            for (Intent i : intents) if (lines.containsKey(i)) out.add(lines.get(i));
             return out.toString();
         }
     }
@@ -93,7 +105,7 @@ public class AgentDemoInterview {
             Pattern.compile("^누구(?:세요|야|니|신가요|십니까|신지소개(?:해주시겠어요|해주세요|해줘|해주실래요))$"));
     private static final Pattern EMOTE = Pattern.compile(
             "(?:감정(?:을)?(?:몸으로|동작으로)?(?:표현|보여)|기분을?(?:몸으로|동작으로)?(?:표현|보여)|리액션|이모트|기쁜표정(?:을)?보여|기뻐하는모습(?:을)?보여|기쁨을?표현|반가운마음을?(?:몸으로|동작으로)?표현|(?:하트|박수|만세|춤|손인사)(?:를|을)?(?:보여|해|쳐|춰|날려))"
-            + "(?:을|를|좀|한번만?|한번씩|도)*(?:해|하|버튼|보여|눌러|부탁)?(?:을|를)?(?:눌러)?(?:줘|주세요|주실래요|줄래요|줄래|봐|봐요|볼까요|볼래요|드려요|드립니다|합니다|해요|요|자)?$");
+            + "(?:을|를|좀|한번만?|한번씩|도)*(?:해|하|버튼|보여|눌러|부탁)?(?:을|를)?(?:눌러)?(?:줘|주세요|주실래요|줄래요|줄래|봐|봐요|볼까요|볼래요|드려요|드립니다|합니다|해요|요|자|달라|달라고요|주라)?$");
     private static final Pattern ACTIVITY = Pattern.compile("(?:(?:뭐|뭘|무엇을?|(?:무슨|어떤)(?:활동|컨텐츠|콘텐츠|놀이|게임|거|걸)(?:을|를)?)(?:하고싶|하시고싶|해보고싶|해보시고싶|할래|하실래|하실건|하실거|할거예요|할건가|할거야)|하고싶은(?:거|게|것|활동|일|컨텐츠|콘텐츠))");
     private static final Pattern ACK = Pattern.compile("^(?:네|넵|예|좋아요|좋습니다|그럼)$");
     /** "네 이제 마음껏 진행해주세요!" — 시연 진행자가 자유 활동을 시작하라고 할 때. 대답만 하고 행동은 바뀌지 않는다 (계속 따라다님). */
@@ -120,16 +132,15 @@ public class AgentDemoInterview {
         if (yesterday && FOOD_WORD.matcher(c).find()) return Intent.FOOD;
         if (yesterday && DID_WORD.matcher(c).find() && !c.contains("싶")) return Intent.YESTERDAY;
         if (NAME.stream().anyMatch(p -> p.matcher(c).matches())) return Intent.NAME;
-        if (EMOTE.matcher(c).find()) return Intent.EMOTE;
+        if (EMOTE.matcher(c).find() || MOOD.matcher(c).find()) return Intent.EMOTE;
         if (!YESTERDAY_WORD.matcher(c).find() && !c.contains("싶었") && !c.contains("하고있") && ACTIVITY.matcher(c).find()) return Intent.ACTIVITY;
         if (PROCEED.matcher(c).matches()) return Intent.PROCEED;
         if (DEPART.stream().anyMatch(p -> p.matcher(c).matches())) return Intent.DEPART;
         return null;
     }
-    static String emoteOf(String c) {
-        for (var e : EMOTE_KIND) if (e.getKey().matcher(c).find()) return e.getValue();
-        return DEFAULT_EMOTE;
-    }
+    static String emoteOf(String c) { return DEFAULT_EMOTE; } // 시연: 하트 · 박수 등을 말해도 sobad 로 통일 (EMOTE_KIND 는 예전 매핑 기록)
+    /** "지금 기분이 어때요?" — 기분을 물으면 감정표현으로 답한다 */
+    private static final Pattern MOOD = Pattern.compile("^(?:지금|오늘|요즘)?기분(?:이|은)?(?:좀)?(?:어때|어떠|어떻|어떤|좋아|괜찮)");
 
     /**
      * 질문 → 의도들 (나온 순서, 같은 의도는 한 번). 부정된 조각은 빠지고, 모르는 조각 · 사용법 질문이 하나라도 있으면 NONE.
@@ -253,14 +264,13 @@ public class AgentDemoInterview {
                 }).optional().orElse(null);
     }
     /**
-     * 나현의 물고기 자랑: 가진 물고기가 있으면 기존 자랑 표시(Island.showFish)로 보여 주고 그 이름으로 말할 대사를 돌려준다.
-     * 없으면 대체 대사 (보여 주기 없음). 보여 주기가 안 되면(자리 · 잠깐 대기) null — 말하지 않는다.
+     * 나현의 물고기 자랑: 가진 물고기가 있으면 기존 자랑 표시(Island.showFish)로 말없이 보여 준다 (2026-11-20: 대사 없음).
+     * 없거나 보여 주기가 안 되면(자리 · 잠깐 대기) false.
      */
-    String brag(UUID agent) {
+    boolean brag(UUID agent) {
         var fish = latestFish(agent);
-        if (fish == null) return NO_FISH_LINE;
-        try { island.showFish(agent, fish); }
-        catch (com.ssafy.seoulisland.mvp.ApiProblem notNow) { return null; }
-        return BRAG_LINE.formatted(fish.get("name"));
+        if (fish == null) return false;
+        try { island.showFish(agent, fish); return true; }
+        catch (com.ssafy.seoulisland.mvp.ApiProblem notNow) { return false; }
     }
 }

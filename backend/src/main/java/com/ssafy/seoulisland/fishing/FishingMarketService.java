@@ -361,7 +361,11 @@ public class FishingMarketService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> showcase(PlayerPrincipal me, UUID id) {
+    public Map<String, Object> showcase(PlayerPrincipal me, UUID id) { return showcase(me, id, true); }
+
+    /** manual=false: 낚은 직후 자동 보여 주기 (화면 표시는 같고, 시연 주민 반응만 없다). */
+    @Transactional(readOnly = true)
+    public Map<String, Object> showcase(PlayerPrincipal me, UUID id, boolean manual) {
         Catch fish = db.sql("""
                 SELECT %s FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
                 WHERE f.id=? AND f.player_id=? AND f.status IN ('OWNED','SOLD','AQUARIUM')
@@ -372,7 +376,7 @@ public class FishingMarketService {
         out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
         if (fish.grade() != null) out.put("grade", fish.grade());
         island.showFish(me.playerId(), out);
-        if (events != null) events.publishEvent(new FishShown(me.playerId(), fish.id()));
+        if (events != null) events.publishEvent(new FishShown(me.playerId(), fish.id(), manual));
         return out;
     }
 

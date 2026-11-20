@@ -21,3 +21,8 @@ test('Nahyun is never auto-accepted into my car: the ride request card (accept /
   assert.match(car, /const asks=!!agentConversation\.state\.demoCompanion;/);
   assert.match(car, /if\(result && !asks\) toast\(/);
 });
+
+test('the automatic showcase right after a catch is marked auto, so demo residents never treat it as a brag', () => {
+  assert.match(engine, /void fishingApi\.showcase\(caught\.id, true\)\.catch/);
+  assert.match(engine, /const fish = await fishingApi\.showcase\(id\);/);
+});

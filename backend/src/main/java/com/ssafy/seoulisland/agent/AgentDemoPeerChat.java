@@ -21,6 +21,12 @@ public class AgentDemoPeerChat {
         this.accounts=accounts;this.turns=turns;this.conversations=conversations;this.island=island;this.dialogue=dialogue;
     }
     void clock(java.util.function.LongSupplier clock){now=clock;}
+    /** 2026-11-20 시연: 나현(시연 주민)은 주민끼리 잡담에 말하는 쪽으로도, 대답하는 쪽으로도 끼지 않는다. */
+    private AgentDemoInterview interview;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void interview(AgentDemoInterview value){interview=value;}
+    private boolean demoResident(UUID player){
+        return player!=null && interview!=null && interview.active() && player.equals(interview.agent());
+    }
     public Map<String,Object> script(UUID speaker,String partner){return script(speaker,partner,null);}
     public synchronized Map<String,Object> script(UUID speaker,String partner,String activity){
         if(!accounts.isAgent(speaker))throw new ApiProblem(403,"NOT_AN_AGENT","에이전트 계정만 쓸 수 있습니다.");
@@ -29,7 +35,7 @@ public class AgentDemoPeerChat {
         long time=now.getAsLong();
         if(time<nextAt)return Map.of("enabled",true,"script",List.of());
         UUID other=turns.playerByName(partner);
-        if(other==null || other.equals(speaker) || !accounts.isAgent(other))return Map.of("enabled",true,"script",List.of());
+        if(other==null || other.equals(speaker) || !accounts.isAgent(other) || demoResident(speaker) || demoResident(other))return Map.of("enabled",true,"script",List.of());
         var residents=island.conversationResidents();
         var a=residents.stream().filter(r->r.playerId().equals(speaker)).findFirst().orElse(null);
         var b=residents.stream().filter(r->r.playerId().equals(other)).findFirst().orElse(null);

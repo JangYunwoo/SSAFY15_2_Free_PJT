@@ -1980,6 +1980,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 채팅: { t:chat, text } → 모두에게 (보낸 사람 포함) */
+    /**
+     * 시연(2026-11-20): 회원이 섬 채팅에 쓴 말(검열본)을 듣는 곳 하나. 따라오는 시연 주민이 정해진 질문에 답하는 데 쓴다.
+     * 섬 잠금 안에서 불리므로 듣는 쪽은 바로 다른 스레드로 넘겨야 한다 (섬을 다시 부르지 않음).
+     */
+    private volatile java.util.function.BiConsumer<UUID, String> chatHeard;
+    public void onChatHeard(java.util.function.BiConsumer<UUID, String> listener) { chatHeard = listener; }
+
     private void chat(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();
         // 전화번호 · 계좌번호는 기록 · 전달 전에 가린다 (docs/chat-history.md)
@@ -2022,6 +2029,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         persistChat(r, draft);
+        var heard = chatHeard;
+        if (heard != null) {
+            try { heard.accept(r.member.playerId(), result.censored()); }
+            catch (RuntimeException e) { log.warn("섬 채팅 듣기 실패: {}", e.toString()); }
+        }
     }
 
     /** DB I/O는 섬 monitor 밖에서 처리하고, 성공한 검열본만 전달한다. */

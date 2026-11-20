@@ -1,0 +1,143 @@
+package com.ssafy.seoulisland.demo;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import com.ssafy.seoulisland.island.Island;
+
+/** 시연 NPC 종빈 · 현민: 평소 자리 · 동작 · 외형 · 스위치. */
+class DemoTrioTest {
+    final Island island = mock(Island.class);
+    final JdbcClient db = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
+
+    DemoTrio trio(boolean on) { return new DemoTrio(on, island, db); }
+
+    @Test void bothStandAtTheirHomeDoingTheirOwnThing() {
+        var list = trio(true).wire(1000, false);
+        assertThat(list).extracting(e -> e.get("id")).containsExactly("npc-hyunmin", "npc-jongbin");
+        assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "종빈");
+        assertThat(list).extracting(e -> e.get("a")).containsExactly("work", "bench");
+        assertThat(list.getFirst()).containsEntry("x", -12.5).containsEntry("z", 90.5).containsEntry("pl", "world").doesNotContainKey("look");
+    }
+    @Test void theLookIsThePlayersLookOrTheDefaultWhenMissing() {
+        when(db.sql(anyString()).param(any()).query(String.class).optional())
+                .thenReturn(Optional.of("{\"top\":\"hoodie\",\"hair\":3}"), Optional.empty());
+        var t = trio(true);
+        t.loadLooks();
+        var list = t.wire(1000, true);
+        assertThat(list.get(0).get("look")).isEqualTo(Map.of("top", "hoodie", "hair", 3));
+        assertThat(list.get(1).get("look")).isEqualTo(Map.of());
+    }
+    @Test void aBrokenLookNeverStopsThem() {
+        when(db.sql(anyString()).param(any()).query(String.class).optional()).thenThrow(new IllegalStateException("db down"));
+        var t = trio(true);
+        assertThatCode(t::loadLooks).doesNotThrowAnyException();
+        assertThat(t.wire(1000, true).getFirst().get("look")).isEqualTo(Map.of());
+    }
+    @Test void eachTickTellsTheWholeIsland() {
+        trio(true).tick(1000);
+        verify(island).announce(argThat(m -> "demo-npc".equals(m.get("t")) && ((List<?>) m.get("list")).size() == 2));
+    }
+    @Test void theSwitchOffKeepsThemAway() {
+        var t = trio(false);
+        t.start();
+        assertThat(t.enabled()).isFalse();
+        verifyNoInteractions(island);
+    }
+
+    // ── 동행 (커밋 5) ──
+    final UUID me = UUID.randomUUID(), other = UUID.randomUUID();
+    List<Island.ConversationResident> live = new ArrayList<>();
+    Island.ConversationResident at(UUID id, double x, double z, String place) { return new Island.ConversationResident(id, "p" + id, "진행자", place, x, z, "c" + id); }
+    DemoTrio live(double x, double z) {
+        live.clear(); live.add(at(me, x, z, "world")); live.add(at(other, x + 1, z, "world"));
+        when(island.conversationResidents()).thenAnswer(i -> List.copyOf(live));
+        return trio(true);
+    }
+    void walk(DemoTrio t, double toX, double toZ, int ticks, long[] clock) {
+        var start = live.getFirst();
+        for (int k = 1; k <= ticks; k++) {
+            double f = (double) k / ticks;
+            live.set(0, at(me, start.x() + (toX - start.x()) * f, start.z() + (toZ - start.z()) * f, "world"));
+            clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        }
+    }
+    static double[] pos(DemoTrio t, String code) { var n = t.npcs.get(code); return new double[]{n.x, n.z}; }
+
+    @Test void doubleClickFollowsWithAWaveAndAgainSendsHomeWithAWave() {
+        var t = live(-12.5, 93);
+        var r = t.toggle(me, "hyunmin", 0);
+        assertThat(r.following()).isTrue();
+        assertThat(t.followersOf(me)).extracting(DemoTrio.Def::code).containsExactly("hyunmin");
+        assertThatThrownBy(() -> t.toggle(other, "hyunmin", 0)).hasFieldOrPropertyWithValue("code", "AGENT_TAKEN");
+        assertThat(t.toggle(me, "hyunmin", 1).following()).isFalse();
+        assertThat(t.followersOf(me)).isEmpty();
+        verify(island, times(2)).announce(argThat(m -> "emote".equals(m.get("t")) && "npc-hyunmin".equals(m.get("id")) && "wave".equals(m.get("e"))));
+    }
+    @Test void callingFromFarAwayOrIndoorsIsRefused() {
+        var t = live(200, 200);
+        assertThatThrownBy(() -> t.toggle(me, "jongbin", 0)).hasFieldOrPropertyWithValue("code", "AGENT_NOT_NEAR");
+        live.set(0, at(me, -18.5, 92, "space:" + UUID.randomUUID()));
+        assertThatThrownBy(() -> t.toggle(me, "jongbin", 0)).hasFieldOrPropertyWithValue("code", "AGENT_NOT_NEAR");
+        assertThatThrownBy(() -> t.toggle(me, "nobody", 0)).hasFieldOrPropertyWithValue("code", "NPC_NOT_FOUND");
+    }
+    @Test void bothWalkBehindThePresenterInLineAlongItsPath() {
+        var t = live(-15, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0); t.toggle(me, "jongbin", 1);
+        walk(t, -15, 123, 60, clock); // 30m 북쪽으로 12초
+        for (int k = 0; k < 20; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        double first = 123 - pos(t, "hyunmin")[1], second = 123 - pos(t, "jongbin")[1];
+        assertThat(first).isBetween(DemoTrio.GAP - 0.5, DemoTrio.GAP + 0.5);
+        assertThat(second).isBetween(DemoTrio.GAP + DemoTrio.GAP_STEP - 0.5, DemoTrio.GAP + DemoTrio.GAP_STEP + 0.5);
+        assertThat(pos(t, "hyunmin")[0]).isCloseTo(-15, within(0.6));
+        assertThat(t.npcs.get("hyunmin").anim).isEqualTo("idle");
+    }
+    @Test void theyWaitOutsideWhileThePresenterIsIndoors() {
+        var t = live(-15, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        walk(t, -15, 100, 20, clock);
+        double[] before = pos(t, "hyunmin");
+        live.set(0, at(me, 0, 0, "space:" + UUID.randomUUID()));
+        for (int k = 0; k < 10; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        assertThat(pos(t, "hyunmin")).containsExactly(before);
+        assertThat(t.followersOf(me)).hasSize(1);
+    }
+    @Test void afterAFarDriveTheyComeBackFromBehindOutOfSight() {
+        var t = live(-15, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        when(island.conversationVehicle(me)).thenReturn(new Island.ConversationVehicle(me, "p" + me, "c" + me, "world", 0, 0, 0, UUID.randomUUID(), null, false, true, true, null, me, List.of()));
+        walk(t, -15, 293, 25, clock); // 200m 를 5초 (차를 몰고)
+        double[] at = pos(t, "hyunmin");
+        assertThat(293 - at[1]).as("운전 중에는 뛰어서 뒤따를 뿐 옮겨 오지 않음").isGreaterThan(DemoTrio.SNAP);
+        when(island.conversationVehicle(me)).thenReturn(null); // 내림
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        assertThat(293 - pos(t, "hyunmin")[1]).as("진행자 뒤 약 SNAP_BEHIND (발자국 간격만큼 차이)").isBetween(DemoTrio.SNAP_BEHIND - 2, DemoTrio.SNAP_BEHIND + 9);
+    }
+    @Test void sentHomeTheyWalkBackAlongTheirPathThenResumeTheirOwnThing() {
+        var t = live(-12.5, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        walk(t, -12.5, 110, 30, clock);
+        t.toggle(me, "hyunmin", clock[0]);
+        live.set(0, at(me, -12.5, 110, "world"));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        assertThat(t.npcs.get("hyunmin").anim).isEqualTo("walk");
+        for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        var n = t.npcs.get("hyunmin");
+        assertThat(n.mode).isEqualTo(DemoTrio.Mode.HOME);
+        assertThat(n.anim).isEqualTo("work");
+        assertThat(new double[]{n.x, n.z}).containsExactly(-12.5, 90.5);
+    }
+    @Test void aLostPresenterEndsTheFollow() {
+        var t = live(-12.5, 93);
+        t.toggle(me, "hyunmin", 0);
+        live.removeFirst();
+        t.tick(DemoTrio.OWNER_LOST_MS + 1000);
+        assertThat(t.followersOf(me)).isEmpty();
+    }
+}

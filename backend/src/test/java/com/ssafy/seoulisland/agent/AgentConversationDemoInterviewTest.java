@@ -89,6 +89,96 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "이름이 뭐예요?").get("by")).isNotEqualTo("demo-interview");
         assertThat(service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"))).doesNotContainEntry("playerId", nahyun);
     }
+    static void waitForAnswers() { try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+    // 2026-11-20: 대화 모드 없이 섬 채팅으로 묻고, 따라오는 나현이 섬 채팅으로 답한다
+    @Test void theFollowedPresentersIslandChatQuestionIsAnsweredByNahyunInIslandChat() {
+        var started = service.startScriptedFollow(op, nahyun, true);
+        assertThat(started).containsEntry("quiet", true);
+        service.heardIslandChat(op, "자기소개해주세요");
+        service.heardIslandChat(op, "감정표현해주세요");
+        waitForAnswers();
+        verify(island).conversationSay(argThat(r -> r.playerId().equals(op)), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
+        verify(island).agentEmote(nahyun, "sobad");
+        verify(island, never()).conversationSay(any(), any(), any(), eq(false), any(), any()); // 진행자 말은 다시 보내지 않음
+    }
+    @Test void islandChatIsIgnoredWhenNahyunIsNotFollowingOrTheWordsAreNotAQuestion() {
+        service.heardIslandChat(op, "자기소개해주세요"); // 따라오지 않음
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "다들 안녕하세요"); // 정해진 질문 아님
+        service.heardIslandChat(op, "주현아 이름이 뭐야?"); // 다른 사람 지목
+        service.heardIslandChat(human, "자기소개해주세요"); // 나현을 데리고 있지 않은 사람
+        waitForAnswers();
+        verify(island, never()).conversationSay(any(), any(), any(), anyBoolean(), any(), any());
+        verify(island, never()).agentEmote(any(), argThat(e -> !"wave".equals(e))); // 따라오기 시작 인사만
+    }
+    // 2026-11-20: 따라오는 세 명 (나현 → 현민 → 종빈) 차례 대답 · 이름 지목 · 진행 허락 · 감정표현
+    com.ssafy.seoulisland.demo.DemoTrio trioFollowing(String... names) {
+        var trio = mock(com.ssafy.seoulisland.demo.DemoTrio.class);
+        List<com.ssafy.seoulisland.demo.DemoTrio.Def> defs = new ArrayList<>();
+        for (var d : com.ssafy.seoulisland.demo.DemoTrio.DEFS) if (List.of(names).contains(d.name())) defs.add(d);
+        when(trio.followersOf(op)).thenReturn(defs);
+        service.trio(trio);
+        return trio;
+    }
+    @Test void everyoneFollowingAnswersInOrderWithTheirOwnLines() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "여러분 자기소개해주세요");
+        try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        var order = inOrder(island, trio);
+        order.verify(island).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
+        order.verify(trio).say("hyunmin", "현민입니다!");
+        order.verify(trio).say("jongbin", "종빈입니다!");
+    }
+    @Test void aNamedQuestionGetsOnlyThatPersonsAnswer() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "현민님은 어제 뭐 드셨어요?");
+        waitForAnswers();
+        verify(trio).say("hyunmin", "피자 먹었어요!");
+        verify(trio, never()).say(eq("jongbin"), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
+    @Test void theTrioAnswersEvenWithoutNahyun() {
+        var trio = trioFollowing("종빈");
+        service.heardIslandChat(op, "이제 뭐 하고 싶으세요?");
+        waitForAnswers();
+        verify(trio).say("jongbin", "전 좀 쉴래요!");
+    }
+    @Test void feelingsAreSheIsSoBadForEveryone() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "지금 기분이 어때요?");
+        try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        verify(island).agentEmote(nahyun, "sobad");
+        verify(trio).emote("hyunmin", "sobad");
+        verify(trio).emote("jongbin", "sobad");
+        verify(trio, never()).say(any(), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
+    @Test void goAheadSendsEveryoneOffWithAWaveAndNoWords() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "네 이제 마음껏 진행해주세요!");
+        waitForAnswers();
+        assertThat(service.partnerOf(op)).as("나현과의 동행 끝").isNull();
+        verify(island, times(2)).agentEmote(nahyun, "wave"); // 따라올 때 한 번 · 헤어질 때 한 번
+        verify(interactions).cancelOpen(eq(op), eq(nahyun), eq(AgentInteractions.FAREWELL));
+        verify(trio).leave(eq("hyunmin"), anyLong());
+        verify(trio).leave(eq("jongbin"), anyLong());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verify(trio, never()).say(any(), any());
+    }
+    @Test void nahyunSaysNothingButTheFixedAnswers() {
+        UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
+        for (String text : List.of("뭐해?", "안녕", "오늘 날씨 어때?", "차 타고 가자", "같이 낚시하자", "잘 지냈어?")) {
+            var r = say(op, s, text);
+            assertThat(r).as(text).containsEntry("reply", "").containsEntry("by", "silent");
+        }
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verifyNoInteractions(model);
+        assertThat(say(op, s, "이름이 뭐예요?")).containsEntry("reply", "나현입니다!");
+    }
     // 2026-11-20 시연: 나현은 더블클릭으로 따라오는 중일 때만 답한다
     @Test void nahyunIgnoresQuestionsUntilSheIsFollowingByDoubleClick() {
         for (String text : List.of("여러분 이름이 뭐예요?", "나현님 이름이 뭐예요?", "나현아 어제 뭐 먹었어?", "어제 뭐 드셨나요?"))
@@ -103,7 +193,7 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "어제 뭐 드셨나요")).containsEntry("reply", "마라탕 먹었어요!");
         assertThat(say(op, s, "어제 동글 서울에서 어떤 활동 하셨어요?")).containsEntry("reply", "어제는 대출받아서 집샀어요!");
         assertThat(say(op, s, "이제 어떤 컨텐츠 하시고 싶으신가요?")).containsEntry("reply", "전 낚시할래요!");
-        assertThat(say(op, s, "네 이제 마음껏 진행해주세요!")).containsEntry("reply", "네, 좋아요!");
+        assertThat(say(op, s, "네 이제 마음껏 진행해주세요!")).containsEntry("reply", "");
         verifyNoInteractions(model);
     }
     @Test void questionsForSomeoneElseOrOrdinaryWordsAreNotRoutedToNahyun() {
@@ -131,16 +221,16 @@ class AgentConversationDemoInterviewTest {
     @Test void anEmoteRequestPressesTheRealEmoteOncePerMessage() {
         UUID s = open(op, nahyun), request = UUID.randomUUID();
         var first = service.turn(op, new AgentConversation.Turn(s, request, "감정 표현해주세요"));
-        assertThat(first).containsEntry("silent", true).containsEntry("reply", "").containsEntry("emote", "laugh").containsEntry("emoted", true);
+        assertThat(first).containsEntry("silent", true).containsEntry("reply", "").containsEntry("emote", "sobad").containsEntry("emoted", true);
         assertThat(service.turn(op, new AgentConversation.Turn(s, request, "감정 표현해주세요"))).as("같은 메시지 재전달").isEqualTo(first);
-        verify(island, times(1)).agentEmote(nahyun, "laugh");
+        verify(island, times(1)).agentEmote(nahyun, "sobad");
         say(op, s, "감정 표현해주세요");
-        verify(island, times(2)).agentEmote(nahyun, "laugh");
-        say(op, s, "하트 보여줘");verify(island).agentEmote(nahyun, "heart");
+        verify(island, times(2)).agentEmote(nahyun, "sobad");
+        say(op, s, "하트 보여줘");verify(island, times(3)).agentEmote(nahyun, "sobad"); // 시연: 무엇을 말해도 sobad
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
         var both = say(op, s, "자기소개하고 감정 표현해주세요");
         assertThat(both).containsEntry("reply", "나현입니다!").containsEntry("emoted", true);
-        verify(island, times(3)).agentEmote(nahyun, "laugh");
+        verify(island, times(4)).agentEmote(nahyun, "sobad");
     }
     @Test void anEmoteThatCouldNotBeShownIsNotReportedAsDone() {
         when(island.agentEmote(any(), any())).thenReturn(false);
@@ -191,16 +281,15 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "자기소개해주세요")).containsEntry("reply", "나현입니다!");
         verifyNoInteractions(model);
     }
-    @Test void anOrdinaryFollowUpGoesToTheModelWithTheFixedLineInItsContext() {
-        when(model.answer(anyString(), anyString(), anyList(), anyBoolean())).thenReturn(new AgentConversationModel.Answer("네, 좀 매웠어요.", "CHAT", null));
+    // 2026-11-20: 정해진 질문 뒤의 다른 말("매웠어요?")에도 나현은 답하지 않는다 (모델도 부르지 않음)
+    @Test void anOrdinaryFollowUpGetsNoAnswerFromNahyun() {
         UUID s = open(op, nahyun);
         say(op, s, "어제 뭐 드셨어요?");
         var followUp = say(op, s, "매웠어요?");
-        assertThat(followUp).containsEntry("reply", "네, 좀 매웠어요.").containsEntry("by", "model-generated");
-        verify(model).answer(eq("매웠어요?"), anyString(), argThat(context -> context.contains("나: 마라탕 먹었어요!")), anyBoolean());
-        var order = inOrder(island);
-        order.verify(island).conversationSay(any(), any(), any(), eq(true), eq("마라탕 먹었어요!"), any());
-        order.verify(island).conversationSay(any(), any(), any(), eq(true), eq("네, 좀 매웠어요."), any());
+        assertThat(followUp).containsEntry("reply", "").containsEntry("by", "silent").containsEntry("silent", true);
+        verifyNoInteractions(model);
+        verify(island, times(1)).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verify(island).conversationSay(any(), any(), any(), eq(true), eq("마라탕 먹었어요!"), any());
     }
     Island.ConversationVehicle car(boolean driving) { return new Island.ConversationVehicle(op, "m" + op, "c-op", "world", 0, 0, 0, UUID.randomUUID(), null, false, driving, driving, null, op, List.of()); }
     @Test void theRideIsAskedOncePerDriveOnlyAfterDepartureAndLeftToTheDriversAcceptCard() throws Exception {
@@ -238,33 +327,42 @@ class AgentConversationDemoInterviewTest {
         Thread.sleep(AgentConversation.AUTO_RIDE_AFTER_MS + 200);
         assertThat(service.keepalive(op, new AgentConversation.Close(s))).doesNotContainKey("notice");
     }
-    @Test void theOperatorsBragMakesNahyunBragHerOwnLatestFishOnce() {
+    void follow() { service.startScriptedFollow(op, nahyun, true); }
+    @Test void theFollowedOperatorsBragMakesNahyunShowHerOwnLatestFishOnceWithoutAWord() {
         Map<String,Object> carp = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어", "lengthCm", 31));
         interview.fish = carp;
         UUID fish = UUID.randomUUID();
         service.reactToFishShow(op, fish);
+        waitForReplies();
+        verify(island, never()).showFish(any(), any()); // 따라오지 않으면 반응 없음
+        follow();
+        service.reactToFishShow(op, fish);
         service.reactToFishShow(op, fish); // 같은 자랑의 재전달
         waitForReplies();
-        verify(island, times(1)).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("저는 붕어 잡았어요!"), isNull());
         verify(island, times(1)).showFish(nahyun, carp);
-        verify(island, never()).conversationSay(any(), any(), any(), eq(true), eq("오 ㅋㅋ 귀엽다"), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any()); // 2026-11-20: 대사 없음
         service.reactToFishShow(op, UUID.randomUUID()); // 다른 물고기 자랑 = 새 자랑
         waitForReplies();
         verify(island, times(2)).showFish(nahyun, carp);
     }
+    @Test void anAutomaticCatchShowcaseNeverMakesNahyunReact() {
+        interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "누치"));
+        follow();
+        service.onFishShown(new com.ssafy.seoulisland.fishing.FishShown(op, UUID.randomUUID(), false));
+        service.onFishShown(new com.ssafy.seoulisland.fishing.FishShown(human, UUID.randomUUID(), false));
+        waitForReplies();
+        verify(island, never()).showFish(any(), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
     /** 자랑은 FISH_SHOW_REPLY_DELAY_MS 뒤 다른 스레드에서 한다 (mockito timeout 검증은 그동안 다른 스레드의 mock 호출을 막으므로 그냥 기다린다). */
     static void waitForReplies() { try { Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 800); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
-    @Test void withoutAFishNahyunOnlySaysSheWillShowLater() {
+    @Test void withoutAFishNahyunDoesNothing() {
+        follow();
         interview.fish = null;
         service.reactToFishShow(op, UUID.randomUUID());
         waitForReplies();
-        verify(island).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("저도 잡으면 보여드릴게요!"), isNull());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
         verify(island, never()).showFish(any(), any());
-        // 나중에 실제로 잡았으면 다음 자랑에서 보여 준다
-        interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "잉어"));
-        service.reactToFishShow(op, UUID.randomUUID());
-        waitForReplies();
-        verify(island).conversationSay(any(), any(), any(), eq(true), eq("저는 잉어 잡았어요!"), isNull());
     }
     @Test void nahyunsOwnOrOthersBragsDoNotTriggerHerBrag() throws Exception {
         interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
@@ -275,6 +373,7 @@ class AgentConversationDemoInterviewTest {
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }
     @Test void aShowThatTheIslandRefusesIsNotSaid() throws Exception {
+        follow();
         interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
         doThrow(new ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤")).when(island).showFish(any(), any());
         service.reactToFishShow(op, UUID.randomUUID());

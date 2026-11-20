@@ -1,0 +1,289 @@
+package com.ssafy.seoulisland.demo;
+
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+/**
+ * 발표 시연 NPC "종빈" · "현민" (2026-11-20, docs/agents/nahyun-demo-interview.md).
+ *
+ * <p>AI 주민(에이전트) 계정이 아니다. 게임 서버가 자리 · 동작을 정하고 섬 모두에게 {@code {t:'demo-npc', list}} 로 알린다.
+ * 화면은 이 둘을 다른 접속자처럼 그린다 (id {@code npc-<code>}): 이름표 · 말풍선 · 채팅 기록 · 감정표현이 다른 주민과 같은 길로 보인다.
+ * 모습은 정한 플레이어 닉네임의 외형(players.look_json)을 그대로 쓴다. 못 찾으면 기본 외형.
+ * 스위치 {@code DEMO_TRIO_ENABLED}(기본 켜짐)를 끄면 나타나지 않는다. 서버 메모리만 쓴다 (다시 켜면 평소 자리에서 시작).
+ */
+@Service
+public class DemoTrio {
+    private static final Logger log = LoggerFactory.getLogger(DemoTrio.class);
+
+    /** 한 명의 고정 설정. home: 평소 자리 (나현 낚시 자리 -15.5, 88.5 옆 걷기 땅) · homeAnim: 평소 동작 (화면의 원격 주민 동작 이름). */
+    public record Def(String code, String name, String lookNickname, double homeX, double homeZ, double homeYaw, String homeAnim) {
+        public String id() { return "npc-" + code; }
+    }
+    /** 대답 순서: 나현(에이전트) → 현민 → 종빈. 물은 순서도 이 목록 순서. */
+    public static final List<Def> DEFS = List.of(
+            new Def("hyunmin", "현민", "따서갚는다니까", -12.5, 90.5, Math.PI, "work"),
+            new Def("jongbin", "종빈", "사토루", -18.5, 90.5, Math.PI, "bench"));
+
+    static final long TICK_MS = 200;
+    /** 외형은 무거우니 이 간격마다 한 번 같이 보낸다 (새로 들어온 화면이 이때 그린다). */
+    static final int LOOK_EVERY_TICKS = 10;
+    static final long LOOK_REFRESH_MS = 60_000;
+
+    /** 걷기 · 뛰기 · 돌아가기 속도 (m/s), 따라가는 간격 (나현이 1.6m 에 서므로 그 뒤로 줄지어) */
+    static final double WALK = 3.6, RUN = 7.0, HOME_WALK = 2.4, GAP = 3.0, GAP_STEP = 1.4;
+    /** 진행자가 이만큼 넘게 멀어지면(차에서 내린 뒤 등) 화면 밖에서 진행자 뒤 SNAP_BEHIND 만큼으로 옮겨 온다 */
+    static final double SNAP = 40, SNAP_BEHIND = 14;
+    /** 진행자를 이만큼 못 찾으면(접속 끊김) 동행을 끝내고 돌아간다 */
+    static final long OWNER_LOST_MS = 30_000;
+    /** 걸어서 돌아가는 최대 시간. 넘으면 근처에 아무도 없을 때 평소 자리로 옮겨 선다 */
+    static final long RETURN_WALK_MS = 150_000;
+    /** 이 안에 사람이 있으면 눈앞이므로 옮겨 서지 않는다 */
+    static final double SEEN = 35;
+    static final int TRAIL_MAX = 20_000;
+    enum Mode { HOME, FOLLOW, RETURN }
+
+    /** 한 명의 지금 상태 (이 객체의 잠금 안에서만 바꾼다). */
+    static final class Npc {
+        final Def def;
+        double x, z, yaw;
+        String anim;
+        Object look;
+        Mode mode = Mode.HOME;
+        UUID owner;
+        long since, ownerSeenAt;
+        /** 지나온 길 (따라갈 때 진행자 발자국, 돌아갈 때 거꾸로 걷는다). cursor: 지금 향하는 점 */
+        final List<double[]> trail = new ArrayList<>();
+        int cursor;
+        Npc(Def def) { this.def = def; x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); }
+        void home() { x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); mode = Mode.HOME; owner = null; trail.clear(); cursor = 0; }
+    }
+
+    private final boolean enabled;
+    private final Island island;
+    private final JdbcClient db;
+    private final JsonMapper json = JsonMapper.builder().build();
+    final Map<String, Npc> npcs = new LinkedHashMap<>();
+    private ScheduledExecutorService clock;
+    private long ticks;
+    private long lookLoadedAt = Long.MIN_VALUE / 2;
+
+    public DemoTrio(@Value("${app.demo.trio.enabled:${DEMO_TRIO_ENABLED:true}}") boolean enabled, Island island, JdbcClient db) {
+        this.enabled = enabled;
+        this.island = island;
+        this.db = db;
+        for (Def d : DEFS) npcs.put(d.code(), new Npc(d));
+    }
+
+    public boolean enabled() { return enabled; }
+
+    @PostConstruct void start() {
+        if (!enabled) return;
+        clock = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "demo-trio"); t.setDaemon(true); return t; });
+        clock.scheduleAtFixedRate(() -> {
+            try { tick(System.currentTimeMillis()); } catch (RuntimeException e) { log.warn("시연 NPC 틱 실패: {}", e.toString()); }
+        }, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
+    }
+    @PreDestroy void stop() { if (clock != null) clock.shutdownNow(); }
+
+    /** 한 틱: 외형을 (가끔) 다시 읽고, 움직이고, 자리 · 동작을 섬 모두에게 알린다. */
+    synchronized void tick(long now) {
+        if (now - lookLoadedAt >= LOOK_REFRESH_MS) { lookLoadedAt = now; loadLooks(); }
+        if (npcs.values().stream().anyMatch(n -> n.mode != Mode.HOME)) move(now, TICK_MS / 1000.0, island.conversationResidents());
+        boolean withLook = ticks++ % LOOK_EVERY_TICKS == 0;
+        island.announce(Map.of("t", "demo-npc", "list", wire(now, withLook)));
+    }
+
+    synchronized List<Map<String, Object>> wire(long now, boolean withLook) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Npc n : npcs.values()) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("id", n.def.id()); e.put("name", n.def.name());
+            e.put("x", round(n.x)); e.put("z", round(n.z)); e.put("yaw", round(n.yaw));
+            e.put("a", n.anim); e.put("pl", "world"); e.put("ts", now);
+            if (withLook && n.look != null) e.put("look", n.look);
+            out.add(e);
+        }
+        return out;
+    }
+
+    /** 정한 닉네임 플레이어의 외형. 못 찾거나 읽지 못하면 빈 외형(화면 기본 모습) — 오류로 멈추지 않는다. */
+    void loadLooks() {
+        for (Npc n : npcs.values()) {
+            try {
+                String raw = db.sql("SELECT look_json FROM players WHERE nickname=? LIMIT 1").param(n.def.lookNickname())
+                        .query(String.class).optional().orElse(null);
+                n.look = raw == null || raw.isBlank() ? Map.of() : json.readValue(raw, Map.class);
+                if (raw == null) log.info("시연 NPC {}: 외형 플레이어 '{}' 를 찾지 못해 기본 외형", n.def.name(), n.def.lookNickname());
+            } catch (RuntimeException e) {
+                n.look = Map.of();
+                log.warn("시연 NPC {} 외형 읽기 실패: {}", n.def.name(), e.toString());
+            }
+        }
+    }
+
+    // ── 동행 ─────────────────────────────────────────────
+
+    public record Result(String code, String name, boolean following) {}
+
+    /** 코드로 찾기 (화면 id "npc-<code>" 도 받음). 없으면 null */
+    public Def def(String codeOrId) {
+        String code = codeOrId != null && codeOrId.startsWith("npc-") ? codeOrId.substring(4) : codeOrId;
+        Npc n = code == null ? null : npcs.get(code);
+        return n == null ? null : n.def;
+    }
+
+    /**
+     * 더블클릭: 따라오지 않으면 인사하고 따라온다, 이 사람을 따라오는 중이면 인사하고 평소 자리로 걸어간다.
+     * 다른 사람을 따라오는 중이면 AGENT_TAKEN. 진행자 권한은 부르는 쪽(컨트롤러)이 확인한다.
+     */
+    public synchronized Result toggle(UUID me, String code, long now) {
+        Npc n = code == null ? null : npcs.get(code);
+        if (!enabled || n == null) throw new ApiProblem(404, "NPC_NOT_FOUND", "그 주민을 찾지 못했어요.");
+        if (n.mode == Mode.FOLLOW && me.equals(n.owner)) { leave(n, now); return new Result(code, n.def.name(), false); }
+        if (n.mode == Mode.FOLLOW) throw new ApiProblem(409, "AGENT_TAKEN", n.def.name() + " 님은 지금 다른 친구와 다니고 있어요.");
+        var owner = island.conversationResidents().stream().filter(r -> r.playerId().equals(me)).findFirst()
+                .orElseThrow(() -> new ApiProblem(409, "NOT_ON_ISLAND", "섬에 들어와 있을 때 부를 수 있어요."));
+        if (!"world".equals(owner.place()) || Math.hypot(owner.x() - n.x, owner.z() - n.z) > 30)
+            throw new ApiProblem(409, "AGENT_NOT_NEAR", n.def.name() + " 님 가까이에서 불러 주세요.");
+        n.mode = Mode.FOLLOW; n.owner = me; n.since = now; n.ownerSeenAt = now;
+        n.trail.clear(); n.trail.add(new double[]{n.x, n.z}); n.trail.add(new double[]{owner.x(), owner.z()}); n.cursor = 1;
+        emote(n, "wave");
+        return new Result(code, n.def.name(), true);
+    }
+
+    /** 동행을 끝낸다: 말없이 인사하고 평소 자리로 걸어간다 (보내기 더블클릭 · "마음껏 진행해주세요"). */
+    public synchronized void leave(String code, long now) { Npc n = npcs.get(code); if (n != null && n.mode == Mode.FOLLOW) leave(n, now); }
+    private void leave(Npc n, long now) {
+        emote(n, "wave");
+        n.mode = Mode.RETURN; n.owner = null; n.since = now;
+        // 돌아갈 때는 지나온 길을 거꾸로: 지금 향하던 점의 앞 점부터
+        n.cursor = Math.max(0, Math.min(n.cursor, n.trail.size() - 1) - 1);
+    }
+
+    /** 이 사람을 따라오는 NPC 들 (DEFS 순서). */
+    public synchronized List<Def> followersOf(UUID me) {
+        return npcs.values().stream().filter(n -> n.mode == Mode.FOLLOW && me.equals(n.owner)).map(n -> n.def).toList();
+    }
+
+    /** 섬 모두에게 감정표현 (화면은 다른 주민의 감정표현과 같은 길로 그린다) */
+    public void emote(String code, String e) { Npc n = npcs.get(code); if (n != null) emote(n, e); }
+    private void emote(Npc n, String e) { island.announce(Map.of("t", "emote", "id", n.def.id(), "e", e)); }
+
+    /** 섬 모두에게 그 NPC 이름으로 한 줄 (채팅 기록 + 말풍선) */
+    public void say(String code, String text) {
+        Npc n = npcs.get(code);
+        if (n == null || text == null || text.isBlank()) return;
+        island.announce(Map.of("t", "chat", "id", n.def.id(), "name", n.def.name(), "text", text,
+                "at", System.currentTimeMillis(), "messageId", UUID.randomUUID().toString()));
+    }
+
+    void move(long now, double dt, List<Island.ConversationResident> live) {
+        for (Npc n : npcs.values()) {
+            if (n.mode == Mode.FOLLOW) follow(n, now, dt, live);
+            else if (n.mode == Mode.RETURN) walkHome(n, now, dt, live);
+        }
+    }
+
+    private void follow(Npc n, long now, double dt, List<Island.ConversationResident> live) {
+        var owner = live.stream().filter(r -> r.playerId().equals(n.owner)).findFirst().orElse(null);
+        if (owner == null) {
+            n.anim = "idle";
+            if (now - n.ownerSeenAt > OWNER_LOST_MS) leave(n, now);
+            return;
+        }
+        n.ownerSeenAt = now;
+        // 진행자가 집 · 게임 · 가게 안: 들어가지 않고 그 자리(입구 근처)에서 기다린다
+        if (!"world".equals(owner.place())) { n.anim = "idle"; return; }
+        double[] last = n.trail.getLast();
+        if (Math.hypot(owner.x() - last[0], owner.z() - last[1]) > 0.4) {
+            n.trail.add(new double[]{owner.x(), owner.z()});
+            int extra = n.trail.size() - TRAIL_MAX;
+            if (extra > 0) { n.trail.subList(0, extra).clear(); n.cursor = Math.max(0, n.cursor - extra); }
+        }
+        var v = island.conversationVehicle(n.owner);
+        boolean driving = v != null && v.on() && v.driving();
+        double toOwner = Math.hypot(owner.x() - n.x, owner.z() - n.z);
+        if (!driving && toOwner > SNAP) {
+            // 차에서 내렸는데 멀리 있음: 화면 밖(진행자 뒤 SNAP_BEHIND)에서 옮겨 와 다시 걸어온다
+            int i = indexBehind(n, SNAP_BEHIND);
+            n.x = n.trail.get(i)[0]; n.z = n.trail.get(i)[1]; n.cursor = Math.min(i + 1, n.trail.size() - 1);
+        }
+        double gap = GAP + GAP_STEP * slot(n);
+        double speed = driving || toOwner > gap + 6 ? RUN : WALK;
+        boolean moved = walkTrail(n, speed * dt, gap, true);
+        n.anim = moved ? (speed == RUN ? "run" : "walk") : "idle";
+        if (!moved && toOwner > 0.1) n.yaw = Math.atan2(owner.x() - n.x, owner.z() - n.z);
+    }
+
+    /** 같은 사람을 따라오는 NPC 중 몇 번째인지 (먼저 부른 순서) */
+    private int slot(Npc n) {
+        int k = 0;
+        for (Npc o : npcs.values())
+            if (o != n && o.mode == Mode.FOLLOW && n.owner.equals(o.owner) && (o.since < n.since || o.since == n.since && o.def.code().compareTo(n.def.code()) < 0)) k++;
+        return k;
+    }
+
+    /** 길 끝(진행자)에서 거꾸로 dist 만큼 떨어진 점의 번호 */
+    private static int indexBehind(Npc n, double dist) {
+        double left = dist;
+        for (int i = n.trail.size() - 1; i > 0; i--) {
+            left -= Math.hypot(n.trail.get(i)[0] - n.trail.get(i - 1)[0], n.trail.get(i)[1] - n.trail.get(i - 1)[1]);
+            if (left <= 0) return i - 1;
+        }
+        return 0;
+    }
+
+    /** 남은 길 (지금 자리 → cursor → … → 끝) */
+    private static double remaining(Npc n) {
+        double d = Math.hypot(n.trail.get(n.cursor)[0] - n.x, n.trail.get(n.cursor)[1] - n.z);
+        for (int i = n.cursor; i < n.trail.size() - 1; i++)
+            d += Math.hypot(n.trail.get(i + 1)[0] - n.trail.get(i)[0], n.trail.get(i + 1)[1] - n.trail.get(i)[1]);
+        return d;
+    }
+
+    /**
+     * 지나온 길을 따라 step 만큼 걷는다. forward: 길 끝(진행자)까지 gap 만큼 남기고 멈춤 · 아니면 거꾸로 길 처음까지.
+     * @return 움직였으면 true
+     */
+    static boolean walkTrail(Npc n, double step, double gap, boolean forward) {
+        boolean moved = false;
+        if (forward) step = Math.min(step, Math.max(0, remaining(n) - gap));
+        while (step > 1e-6) {
+            double[] t = n.trail.get(n.cursor);
+            double dx = t[0] - n.x, dz = t[1] - n.z, d = Math.hypot(dx, dz);
+            if (d <= step) {
+                n.x = t[0]; n.z = t[1]; step -= d;
+                if (d > 1e-6) { n.yaw = Math.atan2(dx, dz); moved = true; }
+                if (forward) { if (n.cursor >= n.trail.size() - 1) break; n.cursor++; }
+                else { if (n.cursor <= 0) break; n.cursor--; }
+            } else {
+                n.x += dx / d * step; n.z += dz / d * step; n.yaw = Math.atan2(dx, dz); moved = true; step = 0;
+            }
+        }
+        return moved;
+    }
+
+    private void walkHome(Npc n, long now, double dt, List<Island.ConversationResident> live) {
+        boolean atStart = n.cursor <= 0 && Math.hypot(n.trail.getFirst()[0] - n.x, n.trail.getFirst()[1] - n.z) < 0.05;
+        if (atStart || now - n.since > RETURN_WALK_MS) {
+            // 다 걸어왔거나 너무 오래 걸림: 다 왔으면 평소 자리 · 동작으로. 오래 걸렸으면 눈앞에 사람이 없을 때만 옮겨 선다
+            boolean seen = live.stream().anyMatch(r -> "world".equals(r.place()) && Math.hypot(r.x() - n.x, r.z() - n.z) < SEEN);
+            if (atStart || !seen) { n.home(); return; }
+        }
+        n.anim = walkTrail(n, HOME_WALK * dt, 0, false) ? "walk" : "idle";
+    }
+
+    static double round(double v) { return Math.round(v * 100) / 100.0; }
+}

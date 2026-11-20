@@ -901,7 +901,7 @@ class AgentInteractionsApiTest {
         asNahyun(n,()->{
             var r=post(first,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
             assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
-            assertThat(r.body()).containsEntry("quiet",false);
+            assertThat(r.body()).containsEntry("quiet",true); // 2026-11-20: 시연 동행도 섬 채팅 그대로
             var taken=post(second,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
             assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
         });
@@ -925,5 +925,16 @@ class AgentInteractionsApiTest {
             assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id())).status()).isEqualTo(200);
             verify(island,times(1)).agentEmote(n.id(),"wave");
         });
+    }
+    // 2026-11-20: 시연 NPC 종빈 · 현민 더블클릭도 관리자(시연 진행자)만
+    @Test void onlyPresentersMayCallTheDemoNpcs(){
+        User admin=create(false),plain=create(false);
+        live.set(List.of(resident(admin,0,0),resident(plain,1,0)));
+        makeAdmin(admin);
+        var denied=post(plain,"/api/v1/demo-trio/hyunmin/toggle",Map.of());
+        assertThat(denied.status()).isEqualTo(403);assertThat(denied.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
+        var far=post(admin,"/api/v1/demo-trio/hyunmin/toggle",Map.of());
+        assertThat(far.status()).as(far.body().toString()).isEqualTo(409);assertThat(far.body().toString()).contains("AGENT_NOT_NEAR");
+        assertThat(post(admin,"/api/v1/demo-trio/nobody/toggle",Map.of()).status()).isEqualTo(404);
     }
 }

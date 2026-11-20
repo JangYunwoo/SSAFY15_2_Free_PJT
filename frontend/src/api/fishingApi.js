@@ -16,7 +16,8 @@ export const fishingApi = {
   // 실시간 입질 (서버가 입질 순간에 알림): 처음 당기기 기록 · 신호를 놓쳤을 때 지금까지 일어난 일 확인
   hook: (castId) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/hook`),
   signal: (castId) => call('GET', `/fishing/casts/${encodeURIComponent(castId)}/signal`),
-  showcase: id => call('POST', `/fishing/catches/${encodeURIComponent(id)}/showcase`),
+  // auto: 낚은 직후 자동 보여 주기 (시연 주민이 자랑으로 받지 않음). 가방에서 누른 자랑은 auto 없이
+  showcase: (id, auto = false) => call('POST', `/fishing/catches/${encodeURIComponent(id)}/showcase${auto ? '?auto=true' : ''}`),
   inventory: () => call('GET', '/fishing/catches'),
   collection: () => call('GET', '/fishing/collection'),
   collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),
