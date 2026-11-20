@@ -1553,7 +1553,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     keys.clear(); stick=null; stopFollow();
     if(seaFishing.active) seaFishing.cancelInput();
     const started=await agentConversation.startScriptedFollow(targetId);
-    if(started) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
+    // 시연(나현): 안내 없이 손 흔들어 인사하고 따라온다 (인사는 서버가 감정표현으로 모든 화면에 보냄)
+    if(started && !started.demoCompanion) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
   }
   function bringScriptedCompanionIntoCar() {
     if(!agentConversation.state?.silent) return;

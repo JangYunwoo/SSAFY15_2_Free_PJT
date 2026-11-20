@@ -336,6 +336,7 @@ public class AgentConversation {
         if(invitedBy!=null && !invitedBy.equals(me))throw busy(pair[1],"지금 63빌딩 경기에 가는 중이에요.");
         Session previous;
         Session current;
+        boolean fresh;
         synchronized(this) {
             expire();
             // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자). 시연 진행자(관리자 여럿)끼리도 같다.
@@ -352,7 +353,9 @@ public class AgentConversation {
                 current(me,existing,pair);
                 current=existing;
                 previous=null;
+                fresh=false;
             } else {
+                fresh=true;
                 if(existing==null && sessions.size()>=1024) throw fail(429,"CHAT_BUSY","잠시 뒤 다시 시도해 주세요.");
                 current=new Session(); current.agent=target; current.userConnection=pair[0].connection();
                 current.agentConnection=pair[1].connection(); current.place=pair[0].place();
@@ -378,9 +381,14 @@ public class AgentConversation {
         result.put("name",pair[1].name()); result.put("visibility","nearby-public"); result.put("silent",true);
         result.put("quiet",quiet);
         result.put("interaction",interaction);
-        // 2026-11-19: 인사 없이 말없이 다가온다
+        // 2026-11-19: 말없이 다가온다. 2026-11-20 시연: 나현은 손 흔들어 인사(👋 wave 감정표현)하고 따라온다 (모든 화면에 보임)
+        if(!fresh || !Objects.equals(target,scriptedCompanionOrNull())) return result;
+        result.put("demoCompanion",true);
+        result.put("greeted",island.agentEmote(target,DEMO_GREETING_EMOTE));
         return result;
     }
+    /** 시연: 나현이 따라오기 시작할 때 · 동행을 끝내고 돌아갈 때 하는 감정표현 (감정표현 버튼의 "인사"). */
+    static final String DEMO_GREETING_EMOTE="wave";
     private UUID scriptedCompanionOrNull(){
         try{return scriptedCompanion();}catch(ApiProblem none){return null;}
     }

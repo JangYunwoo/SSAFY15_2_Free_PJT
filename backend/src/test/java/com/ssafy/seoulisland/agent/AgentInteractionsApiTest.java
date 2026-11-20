@@ -891,4 +891,24 @@ class AgentInteractionsApiTest {
             assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
         });
     }
+    @Test void nahyunWavesWhenTheFollowStartsAndOtherResidentsDoNot(){
+        User u=create(false),a=create(true),n=create(true);
+        live.set(List.of(resident(u,0,0),resident(a,2,0),resident(n,3,0)));
+        for(User agent:List.of(a,n)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        var other=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(other.status()).isEqualTo(200);assertThat(other.body()).doesNotContainKey("demoCompanion");
+        verify(island,never()).agentEmote(eq(a.id()),any());
+        asNahyun(n,()->{
+            var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
+            assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+            assertThat(r.body()).containsEntry("demoCompanion",true);
+            verify(island,times(1)).agentEmote(n.id(),"wave");
+            // 이미 따라오는 중에 같은 요청이 다시 와도 다시 인사하지 않는다
+            assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id())).status()).isEqualTo(200);
+            verify(island,times(1)).agentEmote(n.id(),"wave");
+        });
+    }
 }
