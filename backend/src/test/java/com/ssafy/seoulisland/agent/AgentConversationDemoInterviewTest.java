@@ -98,7 +98,7 @@ class AgentConversationDemoInterviewTest {
         service.heardIslandChat(op, "감정표현해주세요");
         waitForAnswers();
         verify(island).conversationSay(argThat(r -> r.playerId().equals(op)), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
-        verify(island).agentEmote(eq(nahyun), any());
+        verify(island).agentEmote(nahyun, "sobad");
         verify(island, never()).conversationSay(any(), any(), any(), eq(false), any(), any()); // 진행자 말은 다시 보내지 않음
     }
     @Test void islandChatIsIgnoredWhenNahyunIsNotFollowingOrTheWordsAreNotAQuestion() {
@@ -109,7 +109,65 @@ class AgentConversationDemoInterviewTest {
         service.heardIslandChat(human, "자기소개해주세요"); // 나현을 데리고 있지 않은 사람
         waitForAnswers();
         verify(island, never()).conversationSay(any(), any(), any(), anyBoolean(), any(), any());
-        verify(island, never()).agentEmote(any(), any());
+        verify(island, never()).agentEmote(any(), argThat(e -> !"wave".equals(e))); // 따라오기 시작 인사만
+    }
+    // 2026-11-20: 따라오는 세 명 (나현 → 현민 → 종빈) 차례 대답 · 이름 지목 · 진행 허락 · 감정표현
+    com.ssafy.seoulisland.demo.DemoTrio trioFollowing(String... names) {
+        var trio = mock(com.ssafy.seoulisland.demo.DemoTrio.class);
+        List<com.ssafy.seoulisland.demo.DemoTrio.Def> defs = new ArrayList<>();
+        for (var d : com.ssafy.seoulisland.demo.DemoTrio.DEFS) if (List.of(names).contains(d.name())) defs.add(d);
+        when(trio.followersOf(op)).thenReturn(defs);
+        service.trio(trio);
+        return trio;
+    }
+    @Test void everyoneFollowingAnswersInOrderWithTheirOwnLines() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "여러분 자기소개해주세요");
+        try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        var order = inOrder(island, trio);
+        order.verify(island).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
+        order.verify(trio).say("hyunmin", "현민입니다!");
+        order.verify(trio).say("jongbin", "종빈입니다!");
+    }
+    @Test void aNamedQuestionGetsOnlyThatPersonsAnswer() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "현민님은 어제 뭐 드셨어요?");
+        waitForAnswers();
+        verify(trio).say("hyunmin", "피자 먹었어요!");
+        verify(trio, never()).say(eq("jongbin"), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
+    @Test void theTrioAnswersEvenWithoutNahyun() {
+        var trio = trioFollowing("종빈");
+        service.heardIslandChat(op, "이제 뭐 하고 싶으세요?");
+        waitForAnswers();
+        verify(trio).say("jongbin", "전 좀 쉴래요!");
+    }
+    @Test void feelingsAreSheIsSoBadForEveryone() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "지금 기분이 어때요?");
+        try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        verify(island).agentEmote(nahyun, "sobad");
+        verify(trio).emote("hyunmin", "sobad");
+        verify(trio).emote("jongbin", "sobad");
+        verify(trio, never()).say(any(), any());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
+    @Test void goAheadSendsEveryoneOffWithAWaveAndNoWords() {
+        var trio = trioFollowing("현민", "종빈");
+        service.startScriptedFollow(op, nahyun, true);
+        service.heardIslandChat(op, "네 이제 마음껏 진행해주세요!");
+        waitForAnswers();
+        assertThat(service.partnerOf(op)).as("나현과의 동행 끝").isNull();
+        verify(island, times(2)).agentEmote(nahyun, "wave"); // 따라올 때 한 번 · 헤어질 때 한 번
+        verify(interactions).cancelOpen(eq(op), eq(nahyun), eq(AgentInteractions.FAREWELL));
+        verify(trio).leave(eq("hyunmin"), anyLong());
+        verify(trio).leave(eq("jongbin"), anyLong());
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verify(trio, never()).say(any(), any());
     }
     @Test void nahyunSaysNothingButTheFixedAnswers() {
         UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
@@ -135,7 +193,7 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "어제 뭐 드셨나요")).containsEntry("reply", "마라탕 먹었어요!");
         assertThat(say(op, s, "어제 동글 서울에서 어떤 활동 하셨어요?")).containsEntry("reply", "어제는 대출받아서 집샀어요!");
         assertThat(say(op, s, "이제 어떤 컨텐츠 하시고 싶으신가요?")).containsEntry("reply", "전 낚시할래요!");
-        assertThat(say(op, s, "네 이제 마음껏 진행해주세요!")).containsEntry("reply", "네, 좋아요!");
+        assertThat(say(op, s, "네 이제 마음껏 진행해주세요!")).containsEntry("reply", "");
         verifyNoInteractions(model);
     }
     @Test void questionsForSomeoneElseOrOrdinaryWordsAreNotRoutedToNahyun() {
@@ -163,16 +221,16 @@ class AgentConversationDemoInterviewTest {
     @Test void anEmoteRequestPressesTheRealEmoteOncePerMessage() {
         UUID s = open(op, nahyun), request = UUID.randomUUID();
         var first = service.turn(op, new AgentConversation.Turn(s, request, "감정 표현해주세요"));
-        assertThat(first).containsEntry("silent", true).containsEntry("reply", "").containsEntry("emote", "laugh").containsEntry("emoted", true);
+        assertThat(first).containsEntry("silent", true).containsEntry("reply", "").containsEntry("emote", "sobad").containsEntry("emoted", true);
         assertThat(service.turn(op, new AgentConversation.Turn(s, request, "감정 표현해주세요"))).as("같은 메시지 재전달").isEqualTo(first);
-        verify(island, times(1)).agentEmote(nahyun, "laugh");
+        verify(island, times(1)).agentEmote(nahyun, "sobad");
         say(op, s, "감정 표현해주세요");
-        verify(island, times(2)).agentEmote(nahyun, "laugh");
-        say(op, s, "하트 보여줘");verify(island).agentEmote(nahyun, "heart");
+        verify(island, times(2)).agentEmote(nahyun, "sobad");
+        say(op, s, "하트 보여줘");verify(island, times(3)).agentEmote(nahyun, "sobad"); // 시연: 무엇을 말해도 sobad
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
         var both = say(op, s, "자기소개하고 감정 표현해주세요");
         assertThat(both).containsEntry("reply", "나현입니다!").containsEntry("emoted", true);
-        verify(island, times(3)).agentEmote(nahyun, "laugh");
+        verify(island, times(4)).agentEmote(nahyun, "sobad");
     }
     @Test void anEmoteThatCouldNotBeShownIsNotReportedAsDone() {
         when(island.agentEmote(any(), any())).thenReturn(false);

@@ -63,7 +63,7 @@ class AgentDemoInterviewTest {
         assertThat(AgentDemoInterview.parse("어제 뭐 드셨나요", "나현").reply()).isEqualTo("마라탕 먹었어요!");
         assertThat(AgentDemoInterview.parse("어제 동글 서울에서 어떤 활동 하셨어요?", "나현").reply()).isEqualTo("어제는 대출받아서 집샀어요!");
         assertThat(AgentDemoInterview.parse("이제 어떤 컨텐츠 하시고 싶으신가요?", "나현").reply()).isEqualTo("전 낚시할래요!");
-        assertThat(AgentDemoInterview.parse("네 이제 마음껏 진행해주세요!", "나현").reply()).isEqualTo("네, 좋아요!");
+        assertThat(AgentDemoInterview.parse("네 이제 마음껏 진행해주세요!", "나현").reply()).as("2026-11-20: 대사 없이 인사하고 헤어짐").isEmpty();
     }
     @ParameterizedTest @ValueSource(strings = {"네 이제 마음껏 진행해주세요!", "이제 마음껏 진행해 주세요", "네, 진행해주세요", "자유롭게 진행하세요", "마음껏 즐겨주세요", "이제 시작해주세요", "네 맘껏 진행하셔도 돼요"})
     void proceedRequests(String text) { assertThat(single(text)).as(text).isEqualTo(Intent.PROCEED); }
@@ -119,7 +119,7 @@ class AgentDemoInterviewTest {
         assertThat(AgentDemoInterview.parse("이름이 뭐예요, 이름 알려주세요", "나현").reply()).as("같은 의도는 한 번").isEqualTo("나현입니다!");
         var withEmote = AgentDemoInterview.parse("자기소개하고 감정 표현해주세요", "나현");
         assertThat(withEmote.intents()).containsExactly(Intent.NAME, Intent.EMOTE);
-        assertThat(withEmote.reply()).isEqualTo("나현입니다!");assertThat(withEmote.emote()).isEqualTo("laugh");
+        assertThat(withEmote.reply()).isEqualTo("나현입니다!");assertThat(withEmote.emote()).isEqualTo("sobad");
     }
     @Test void negationOnlyRemovesItsOwnPart() {
         assertThat(AgentDemoInterview.parse("자기소개는 하지 말고 어제 먹은 것만 말해주세요", "나현").intents()).containsExactly(Intent.FOOD);
@@ -129,13 +129,25 @@ class AgentDemoInterviewTest {
         for (String t : List.of("이름이 뭐예요, 그리고 매웠어요?", "자기소개하고 물고기 이름도 알려줘", "같이 가자, 이름이 뭐예요", "감정표현 버튼 어디 있고 이름이 뭐예요"))
             assertThat(AgentDemoInterview.parse(t, "나현").recognized()).as(t).isFalse();
     }
-    @Test void aNamedEmotionPicksThatButtonOtherwiseJoy() {
-        assertThat(AgentDemoInterview.parse("감정 표현해주세요", "나현").emote()).isEqualTo("laugh");
-        assertThat(AgentDemoInterview.parse("기쁜 표정 보여주세요", "나현").emote()).isEqualTo("laugh");
-        assertThat(AgentDemoInterview.parse("반가운 마음을 표현해주세요", "나현").emote()).isEqualTo("wave");
-        assertThat(AgentDemoInterview.parse("하트 보여줘", "나현").emote()).isEqualTo("heart");
-        assertThat(AgentDemoInterview.parse("박수 쳐줘", "나현").emote()).isEqualTo("clap");
-        assertThat(List.of("laugh", "wave", "heart", "clap", "hooray", "dance", "wow", "sad")).as("기존 감정표현 버튼 id").allMatch(Island::isEmote);
+    // 2026-11-20 시연: 감정표현은 무엇을 말해도 she's so bad (sobad) 하나 · 기분을 물어도 감정표현
+    @Test void everyEmoteRequestAndAMoodQuestionIsSheIsSoBad() {
+        for (String t : List.of("감정 표현해주세요", "기쁜 표정 보여주세요", "하트 보여줘", "박수 쳐줘", "감정표현해달라", "지금 기분이 어때요?", "지금 기분이 어떤지", "기분 어떠세요?"))
+            assertThat(AgentDemoInterview.parse(t, "나현").emote()).as(t).isEqualTo("sobad");
+        assertThat(single("지금 기분이 어때요?")).isEqualTo(Intent.EMOTE);
+        assertThat(Island.isEmote("sobad")).isTrue();
+    }
+    @Test void eachOfTheThreeHasTheirOwnLines() {
+        var lines = AgentDemoInterview.LINES_BY_NAME;
+        assertThat(lines.keySet()).containsExactly("나현", "현민", "종빈");
+        assertThat(AgentDemoInterview.parse("자기소개해주세요", "현민").reply(lines.get("현민"))).isEqualTo("현민입니다!");
+        assertThat(AgentDemoInterview.parse("어제 뭐 드셨나요", "현민").reply(lines.get("현민"))).isEqualTo("피자 먹었어요!");
+        assertThat(AgentDemoInterview.parse("어제 동글 서울에서 어떤 활동 하셨어요?", "현민").reply(lines.get("현민"))).isEqualTo("어제는 레이싱했어요!");
+        assertThat(AgentDemoInterview.parse("이제 어떤 컨텐츠 하시고 싶으신가요?", "현민").reply(lines.get("현민"))).isEqualTo("전 농사할래요!");
+        assertThat(AgentDemoInterview.parse("종빈님은 어제 뭐 드셨어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("족발 먹었어요!");
+        assertThat(AgentDemoInterview.parse("어제 뭐 했어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("어제는 오리배 탔어요!");
+        assertThat(AgentDemoInterview.parse("뭐 하고 싶어요?", "종빈").reply(lines.get("종빈"))).isEqualTo("전 좀 쉴래요!");
+        assertThat(AgentDemoInterview.addressesSomeoneElse("현민님은 어제 뭐 드셨어요?", "종빈")).isTrue();
+        assertThat(AgentDemoInterview.addressesSomeoneElse("현민님은 어제 뭐 드셨어요?", "현민")).isFalse();
     }
 
     // ── 설정 · 식별 · 상태 ─────────────────────────────────

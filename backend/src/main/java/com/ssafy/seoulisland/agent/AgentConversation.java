@@ -145,35 +145,69 @@ public class AgentConversation {
     }
     /** 시연 주민이 섬 채팅의 정해진 질문에 답하기까지의 간격 (진행자 말이 먼저 보이게) */
     static final long DEMO_ANSWER_DELAY_MS=900;
+    /** 시연 NPC 종빈 · 현민 (서버 하드코딩 NPC, demo/DemoTrio). 없으면 나현만. */
+    private com.ssafy.seoulisland.demo.DemoTrio trio;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;}
+    /** 전체 질문에 여러 명이 답할 때 사이 간격 */
+    static final long DEMO_ANSWER_GAP_MS=1000;
+    /** 따라오는 시연 주민 한 명: 나현(에이전트, agent) 또는 종빈 · 현민(npc 코드) */
+    record DemoFollower(String name,UUID agent,Session session,String npc) {}
     /**
-     * 시연(2026-11-20): 진행자가 섬 채팅에 쓴 말. 진행자를 따라오는 시연 주민(나현)만, 정해진 질문일 때만 그 주민 이름으로 섬 채팅에 답한다.
+     * 시연(2026-11-20): 진행자가 섬 채팅에 쓴 말. 진행자를 따라오는 시연 주민(나현 → 현민 → 종빈)이, 정해진 질문일 때만 섬 채팅으로 답한다.
+     * 이름을 불러 물으면 그 사람만, 전체에게 물으면 차례로 1초 간격. 감정표현은 모두 sobad, "마음껏 진행해주세요"는 모두 말없이 인사하고 헤어진다.
      * 진행자의 말은 섬 채팅에 이미 한 번 보였다 (대화 API 로 다시 보내지 않음). 섬 잠금 안에서 불리므로 바로 다른 스레드로 넘긴다.
      */
     void heardIslandChat(UUID me,String text){
         if(interview==null || !interview.active() || text==null || text.isBlank())return;
         Session s;synchronized(this){s=sessions.get(me);}
-        if(s==null || !s.scripted || !silentDemo(s.agent))return;
-        try{turnWorkers.execute(()->answerDemoQuestion(me,s,text));}
+        boolean nahyun=s!=null && s.scripted && silentDemo(s.agent);
+        if(!nahyun && (trio==null || trio.followersOf(me).isEmpty()))return;
+        try{turnWorkers.execute(()->answerDemoQuestion(me,nahyun?s:null,text));}
         catch(java.util.concurrent.RejectedExecutionException busy){log.info("agent.conversation demo answer skipped user={} (busy)",me);}
     }
     void answerDemoQuestion(UUID me,Session s,String text){
         try{
-            synchronized(this){if(sessions.get(me)!=s)return;}
             var live=island.conversationResidents();
             var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
-            var a=live.stream().filter(r->r.playerId().equals(s.agent)).findFirst().orElse(null);
-            if(u==null || a==null || !u.place().equals(a.place()))return;
-            if(AgentNames.otherCall(text,a.name()) || AgentDemoInterview.addressesSomeoneElse(text,a.name()))return;
-            var parsed=AgentDemoInterview.parse(text,a.name());
-            if(!parsed.recognized() || parsed.has(AgentDemoInterview.Intent.DEPART))return;
-            String line=parsed.reply();
-            if(parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(s.agent);
-            replyClock.schedule(()->turnWorkers.execute(()->{
-                try{
-                    if(!line.isBlank())island.conversationSay(u,a,UUID.randomUUID(),true,line,null);
-                    if(parsed.emote()!=null)island.agentEmote(a.playerId(),parsed.emote());
-                }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
-            }),DEMO_ANSWER_DELAY_MS,TimeUnit.MILLISECONDS);
+            if(u==null)return;
+            List<DemoFollower> followers=new ArrayList<>();
+            synchronized(this){if(s!=null && sessions.get(me)==s)followers.add(new DemoFollower(null,s.agent,s,null));}
+            if(trio!=null)for(var d:trio.followersOf(me))followers.add(new DemoFollower(d.name(),null,null,d.code()));
+            int order=0;
+            for(var f:followers){
+                ConversationResident a=null;String name=f.name();
+                if(f.agent()!=null){
+                    a=live.stream().filter(r->r.playerId().equals(f.agent())).findFirst().orElse(null);
+                    if(a==null || !u.place().equals(a.place()))continue;
+                    name=a.name();
+                }
+                if(AgentNames.otherCall(text,name) || AgentDemoInterview.addressesSomeoneElse(text,name))continue;
+                var parsed=AgentDemoInterview.parse(text,name);
+                if(!parsed.recognized() || parsed.has(AgentDemoInterview.Intent.DEPART))continue;
+                if(parsed.has(AgentDemoInterview.Intent.PROCEED)){
+                    // 말없이 인사하고 헤어져 각자 하러 감 (나현: 낚시 자리 · 현민: 농사 · 종빈: 쉬기) — 보내기 더블클릭과 같음
+                    if(f.agent()!=null)close(me,new Close(f.session().id,true,true));
+                    else trio.leave(f.npc(),System.currentTimeMillis());
+                    continue;
+                }
+                var lines=AgentDemoInterview.LINES_BY_NAME.getOrDefault(f.agent()!=null?"나현":name,AgentDemoInterview.LINES);
+                String line=parsed.reply(lines);
+                if(f.agent()!=null && parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(f.agent());
+                if(line.isBlank() && parsed.emote()==null)continue;
+                var agentResident=a;
+                long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++;
+                replyClock.schedule(()->turnWorkers.execute(()->{
+                    try{
+                        if(agentResident!=null){
+                            if(!line.isBlank())island.conversationSay(u,agentResident,UUID.randomUUID(),true,line,null);
+                            if(parsed.emote()!=null)island.agentEmote(agentResident.playerId(),parsed.emote());
+                        }else{
+                            if(!line.isBlank())trio.say(f.npc(),line);
+                            if(parsed.emote()!=null)trio.emote(f.npc(),parsed.emote());
+                        }
+                    }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
+                }),delay,TimeUnit.MILLISECONDS);
+            }
         }catch(RuntimeException apart){log.debug("agent.conversation demo answer skipped user={} reason={}",me,apart.getMessage());}
     }
     public record Open(UUID targetId) {}
@@ -416,7 +450,7 @@ public class AgentConversation {
         result.put("quiet",quiet);
         result.put("interaction",interaction);
         // 2026-11-19: 말없이 다가온다. 2026-11-20 시연: 나현은 손 흔들어 인사(👋 wave 감정표현)하고 따라온다 (모든 화면에 보임)
-        if(!fresh || !Objects.equals(target,scriptedCompanionOrNull())) return result;
+        if(!fresh || !(silentDemo(target) || Objects.equals(target,scriptedCompanionOrNull()))) return result;
         result.put("demoCompanion",true);
         result.put("greeted",island.agentEmote(target,DEMO_GREETING_EMOTE));
         return result;
@@ -606,7 +640,7 @@ public class AgentConversation {
         }
         if(removed!=null && interactions.enabled()){
             // 나현(고정 낚시 주민)은 동행을 끝내면 바로 원래 낚시 자리로 (끝인사와 같은 FAREWELL → 실행기 releasedHold 0)
-            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull())){
+            if((request.stays() || request.released()) && (silentDemo(agent) || agent.equals(scriptedCompanionOrNull()))){
                 // 2026-11-20 시연: 알림 없이 손 흔들어 인사하고, 실행기가 걸어서 낚시 자리로 돌아간다
                 island.agentEmote(agent,DEMO_GREETING_EMOTE);
                 interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
