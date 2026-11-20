@@ -4447,12 +4447,10 @@ export class Avatar {
   //  앉을 땐 힘이 빠지듯 빨라지며 내려앉고 바닥에서 한 번 튕김, 일어날 땐 천천히 폄
   //  → 몸을 내릴 높이 (root 크기 곱하기 전) · 'seat' 은 0
   dozePose(dt, t, on, mode = 'ground') {
-    const J = this.joints, d = (this.doze ||= { p: 0, land: 0, mode, hip: null });
+    const J = this.joints, d = (this.doze ||= { p: 0, mode, hip: null });
     if (!J?.legL) return 0;
     if (on && d.p === 0) d.mode = mode; // 일어설 때는 앉을 때 모양 그대로 되돌림
-    const was = d.p;
     d.p = THREE.MathUtils.clamp(d.p + (on ? dt / 0.5 : -dt / 0.9), 0, 1);
-    if (d.p === 1 && was < 1) d.land = 0; else d.land += dt;
     this.eyesShut = on && d.p > 0.35;
     if (d.p === 0) return 0;
     const w = on ? d.p * d.p : d.p * d.p * (3 - 2 * d.p);
@@ -4472,8 +4470,7 @@ export class Avatar {
       mixTo(J.elbowL, 'z', -0.1); mixTo(J.elbowR, 'z', 0.1);
     }
     if (d.hip === null) d.hip = this.dozeDrop();
-    const bounce = on && d.p === 1 ? Math.sin(d.land * Math.PI * 3) * Math.exp(-d.land * 7) * 0.06 : 0;
-    return d.hip * (w - bounce);
+    return d.hip * w;
   }
   // 바닥에 주저앉을 때 내릴 높이 (root 크기 곱하기 전): 다리 · 몸통을 앉은 자세로 잠깐 돌려서
   //  몸통(바지 · 치마 · 코스튬 껍질 포함) · 다리 · 신발 중 가장 낮은 점이 바닥에 막 닿는 만큼 (팔 · 머리 · 그림자는 뺌)
@@ -4537,11 +4534,13 @@ export class Avatar {
       this.idleT = 0;
     } else {
       this.idleT += dt;
-      bob = Math.sin(t * 2.4) * 0.15 * s;
-      armZ = 0.12 + this.armOut + Math.sin(t * 2.4) * 0.03;
-      // 크게 둘러보다 살짝만 보는 쪽으로 천천히 넘어감 (한 번에 바꾸면 13초쯤마다 고개가 툭 꺾여 몸이 흔들려 보임)
-      headY = Math.sin(t * 0.6) * 0.25 * (0.2 + 0.8 * THREE.MathUtils.smoothstep(Math.sin(t * 0.23), -0.4, 0.4));
-      headZ = Math.sin(t * 1.4) * 0.05;
+      if (!st.dozing) {
+        bob = Math.sin(t * 2.4) * 0.15 * s;
+        armZ = 0.12 + this.armOut + Math.sin(t * 2.4) * 0.03;
+        // 크게 둘러보다 살짝만 보는 쪽으로 천천히 넘어감 (한 번에 바꾸면 13초쯤마다 고개가 툭 꺾여 몸이 흔들려 보임)
+        headY = Math.sin(t * 0.6) * 0.25 * (0.2 + 0.8 * THREE.MathUtils.smoothstep(Math.sin(t * 0.23), -0.4, 0.4));
+        headZ = Math.sin(t * 1.4) * 0.05;
+      }
     }
     // 사람 손 흔들기: 위팔은 옆으로 들고 팔꿈치를 굽혀 아래팔만 좌우로 (동물은 팔 전체를 머리 위로)
     const H = !!J.elbowL;

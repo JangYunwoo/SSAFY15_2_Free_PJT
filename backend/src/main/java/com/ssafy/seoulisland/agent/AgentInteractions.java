@@ -394,7 +394,7 @@ public class AgentInteractions {
                 SELECT id FROM agent_social_plans WHERE creator_player_id=? AND status='ACTIVE'
                   AND interaction->>'agentId'=? AND interaction->>'mode'='follow'
                 ORDER BY updated_at DESC,id DESC LIMIT 1 FOR UPDATE
-                """).params(user,companion.id()).query(UUID.class).optional().orElse(null);
+                """).params(user,companion.id().toString()).query(UUID.class).optional().orElse(null);
         if(id==null)return false;
         Row r=row(id,true);Set<String> phases=Set.of("ready","charge","fly","wait","bite","reel","claim","retrieve","caught");
         if(phases.contains(phase))r.meta().put("followAction",Map.of("kind","fishing","phase",phase,"until",clock.instant().plusSeconds(5).toString()));

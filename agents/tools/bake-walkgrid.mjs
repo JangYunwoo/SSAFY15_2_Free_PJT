@@ -21,7 +21,7 @@ const { bridgeDeckSpans } = await import(pathToFileURL(join(FRONT, 'game', 'brid
 const { seaFishingSpot } = await import(pathToFileURL(join(FRONT, 'game', 'seaFishingShore.js')).href);
 
 const WALK_TILES = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
-const HAN_BRIDGE = 1; // map.bkind: 한강 다리 (city.js groundY 와 같은 기준). 다른 다리(철교 등)는 안 걸음
+const HAN_BRIDGE = 1;
 const LANDMARK_PAD = 0.5; // 명소 건물 둘레에서 이만큼 더 떨어져 걷게
 
 const map = new SeoulMap();
@@ -31,6 +31,13 @@ const deck = bridgeDeckSpans(map).heightAt;
 const groundY = (i, x, z) => (map.tile[i] === T.BRIDGE ? deck(i, x, z) : ter.heightAt(x, z));
 const center = (i) => ({ x: (i % NX) - HX + 0.5, z: Math.floor(i / NX) - HZ + 0.5 });
 const inLandmark = (x, z) => LANDMARKS.some((l) => Math.abs(x - l.x) < l.hw + LANDMARK_PAD && Math.abs(z - l.z) < l.hd + LANDMARK_PAD);
+// 63빌딩 동쪽 작은 도로 다리. 전체 하천 다리를 넣으면 고립된 다리 덩어리까지
+// 주 이동망에 합쳐져 시장·집 경로가 달라진다. 실제 도로 다리인 이 칸만 더한다.
+const isB63RoadBridge = (i) => {
+  if (map.bkind[i] !== 2 || map.roadClass[i] <= 0 || map.footOnly[i]) return false;
+  const { x, z } = center(i);
+  return x >= -29.5 && x <= -28.5 && z >= 74.5 && z <= 78.5;
+};
 
 const ok = new Uint8Array(NX * NZ);
 for (let i = 0; i < ok.length; i++) {
@@ -61,6 +68,10 @@ for (let s = 0; s < ok.length; s++) {
   sizes.push(n);
 }
 const main = sizes.indexOf(Math.max(...sizes));
+
+// 주 이동 덩어리를 정한 뒤 63빌딩 다리만 이어 붙인다. 앞 단계에서 작은 다리를
+// 먼저 섞으면 서로 고립된 구역이 연결돼 '가장 큰 덩어리' 자체가 바뀔 수 있다.
+for (let i = 0; i < ok.length; i++) if (isB63RoadBridge(i)) comp[i] = main;
 
 const bits = new Uint8Array(Math.ceil(ok.length / 8));
 const heights = {};

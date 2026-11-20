@@ -790,6 +790,18 @@ class AgentInteractionsApiTest {
         // 같은 동행에서 차 · 집 요청도 시연 계정이 아니어도 된다 (권한 거절 403 이 아님)
         assertThat(post(u,"/api/v1/agent-conversations/scripted-ride",Map.of()).status()).isNotEqualTo(403);
     }
+    @Test void anyFollowedAgentJoinsTheRelayAndLeavesSeatsForHumanGuests(){
+        User u=create(false),a=create(true),guest=create(false);ready(u,a);
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id())).status()).isEqualTo(200);
+        var room=post(u,"/api/v1/stairs/rooms",Map.of("name","동행 계단", "size",2));
+        assertThat(room.status()).as(room.body().toString()).isEqualTo(200);String id=room.body().get("id").toString();
+        var joined=post(u,"/api/v1/agent-conversations/follow-stairs",Map.of());
+        assertThat(joined.status()).as(joined.body().toString()).isEqualTo(200);
+        assertThat(joined.body().get("players").toString()).contains(a.id().toString());
+        var human=post(guest,"/api/v1/stairs/rooms/"+id+"/join",Map.of("team",1));
+        assertThat(human.status()).as(human.body().toString()).isEqualTo(200);
+        assertThat(human.body().get("players").toString()).contains(a.id().toString(),guest.id().toString());
+    }
     @Test void aFollowedResidentIsNotTakenByAnotherUserAndTheIslandCapHolds(){
         User u=create(false),v=create(false),a=create(true),b=create(true);
         live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0),resident(b,3,0)));
@@ -833,7 +845,10 @@ class AgentInteractionsApiTest {
         jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",nahyun,n.login());
         try{
             assertThat(reasonAfterDismiss(u,a)).isEqualTo("RELEASED");
+            verify(island,never()).agentEmote(eq(a.id()),any());
             assertThat(reasonAfterDismiss(u,n)).isEqualTo("FAREWELL");
+            // 2026-11-20: 나현은 따라올 때 한 번 · 보낼 때 한 번 손 흔들어 인사
+            verify(island,times(2)).agentEmote(n.id(),"wave");
         }finally{
             jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",n.login(),nahyun);
             jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",n.login(),nahyun);
@@ -845,5 +860,81 @@ class AgentInteractionsApiTest {
         String id=r.child("interaction").get("id").toString(),session=r.body().get("sessionId").toString();
         assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",session,"release",true,"stay",true)).status()).isBetween(200,299);
         return String.valueOf(get(agent,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body().get("reason"));
+    }
+
+    // 2026-11-20 시연: 관리자 계정이면 모두 시연 진행자 (닉네임 흉내로는 안 됨) · 나현은 한 번에 한 사람만
+    void makeAdmin(User u){jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)",u.id());}
+    void asNahyun(User n,Runnable body){
+        String nahyun=ScriptedCompanionPolicy.NAHYUN_LOGIN_ID;
+        jdbc.update("UPDATE agent_cards SET enabled=false,login_id=login_id||'-old'||floor(random()*1e9)::text WHERE login_id=?",nahyun);
+        jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",nahyun,n.login());
+        jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",nahyun,n.login());
+        try{body.run();}
+        finally{
+            jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",n.login(),nahyun);
+            jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",n.login(),nahyun);
+        }
+    }
+    @Test void adminAccountsArePresentersButOrdinaryUsersAreNot(){
+        User admin=create(false),plain=create(false),a=create(true);
+        live.set(List.of(resident(admin,0,0),resident(plain,1,0),resident(a,2,0)));
+        assertThat(post(a,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+        assertThat(post(a,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        makeAdmin(admin);
+        boolean before=conversations.followEnabled;
+        try{
+            conversations.followEnabled=false;
+            var denied=post(plain,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+            assertThat(denied.status()).isEqualTo(403);assertThat(denied.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
+            var allowed=post(admin,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+            assertThat(allowed.status()).as(allowed.body().toString()).isEqualTo(200);
+            assertThat(post(plain,"/api/v1/agent-conversations/scripted-stairs",Map.of()).status()).isEqualTo(403);
+            assertThat(post(admin,"/api/v1/agent-conversations/scripted-stairs",Map.of()).status()).isNotEqualTo(403);
+        }finally{conversations.followEnabled=before;}
+    }
+    @Test void nahyunFollowsOnlyOnePresenterAtATime(){
+        User first=create(false),second=create(false),n=create(true);
+        live.set(List.of(resident(first,0,0),resident(second,1,0),resident(n,2,0)));
+        assertThat(post(n,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+        assertThat(post(n,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        makeAdmin(first);makeAdmin(second);
+        asNahyun(n,()->{
+            var r=post(first,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
+            assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+            assertThat(r.body()).containsEntry("quiet",true); // 2026-11-20: 시연 동행도 섬 채팅 그대로
+            var taken=post(second,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
+            assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
+        });
+    }
+    @Test void nahyunWavesWhenTheFollowStartsAndOtherResidentsDoNot(){
+        User u=create(false),a=create(true),n=create(true);
+        live.set(List.of(resident(u,0,0),resident(a,2,0),resident(n,3,0)));
+        for(User agent:List.of(a,n)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        var other=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(other.status()).isEqualTo(200);assertThat(other.body()).doesNotContainKey("demoCompanion");
+        verify(island,never()).agentEmote(eq(a.id()),any());
+        asNahyun(n,()->{
+            var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id()));
+            assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+            assertThat(r.body()).containsEntry("demoCompanion",true);
+            verify(island,times(1)).agentEmote(n.id(),"wave");
+            // 이미 따라오는 중에 같은 요청이 다시 와도 다시 인사하지 않는다
+            assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",n.id())).status()).isEqualTo(200);
+            verify(island,times(1)).agentEmote(n.id(),"wave");
+        });
+    }
+    // 2026-11-20: 시연 NPC 종빈 · 현민 더블클릭도 관리자(시연 진행자)만
+    @Test void onlyPresentersMayCallTheDemoNpcs(){
+        User admin=create(false),plain=create(false);
+        live.set(List.of(resident(admin,0,0),resident(plain,1,0)));
+        makeAdmin(admin);
+        var denied=post(plain,"/api/v1/demo-trio/hyunmin/toggle",Map.of());
+        assertThat(denied.status()).isEqualTo(403);assertThat(denied.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
+        var far=post(admin,"/api/v1/demo-trio/hyunmin/toggle",Map.of());
+        assertThat(far.status()).as(far.body().toString()).isEqualTo(409);assertThat(far.body().toString()).contains("AGENT_NOT_NEAR");
+        assertThat(post(admin,"/api/v1/demo-trio/nobody/toggle",Map.of()).status()).isEqualTo(404);
     }
 }

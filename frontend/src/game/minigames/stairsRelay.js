@@ -64,16 +64,21 @@ export class StairsRelayGame extends StairsGame {
       this.rooms = await this.client.list(); if (epoch === this.epoch) this.paintLobby(true);
     } catch (e) { if (epoch === this.epoch) { this.error = e.message; this.rooms ??= []; this.paintLobby(true); } }
   }
-  async enter(action) {
+  async enter(action, { followingCompanion = false } = {}) {
     if (this.busy) return; this.busy = true; this.error = ''; sfx.click();
     const epoch=this.epoch;
     try {
       await action({ look: this.ctx.save.look });
-      // 시연 동행은 같은 방의 자동 주자로만 한 번 합류한다. 실패해도 일반 방 입장은 유지한다.
+      // 동행 중인 AI 주민은 방을 만든 직후 같은 방의 자동 주자로만 한 번 합류한다.
+      // 일반 AI 주민 초대(cohort)와 동시에 실행하지 않아, 뒤에 들어올 유저 자리를 막지 않는다.
       const room=this.client?.room;
-      if(room?.id && this.scriptedRoom!==room.id) {
-        this.scriptedRoom=room.id;
-        await this.ctx.scriptedStairs?.().catch(()=>null);
+      const companion=this.ctx?.followingCompanion?.();
+      if(followingCompanion && room?.id && this.scriptedRoom!==room.id && companion?.kind==='agent') {
+        const updated=await this.ctx.followingStairs?.();
+        if(updated?.id===room.id) {
+          this.scriptedRoom=room.id;
+          this.client?.accept({ t: 'roster', room: updated });
+        }
       }
     } catch (e) { if(epoch===this.epoch)this.error=e.message; } finally { if(epoch===this.epoch){this.busy=false;this.paintLobby(true);} }
   }
@@ -97,8 +102,8 @@ export class StairsRelayGame extends StairsGame {
     panel.append(node('p', t('miniStairsRelayRule'), 'sr-note'));
     const row = node('div', '', 'btn-row');
     const quick = node('button', t('miniStairsRelayQuick'), 'btn big green'); quick.onclick = () => this.enter((p) => c.quick(p));
-    const two = node('button', t('miniStairsRelayCreate', { size: 2 }), 'btn big'); two.onclick = () => this.enter((p) => c.create({ ...p, size: 2 }));
-    const three = node('button', t('miniStairsRelayCreate', { size: 3 }), 'btn big'); three.onclick = () => this.enter((p) => c.create({ ...p, size: 3 }));
+    const two = node('button', t('miniStairsRelayCreate', { size: 2 }), 'btn big'); two.onclick = () => this.enter((p) => c.create({ ...p, size: 2 }), { followingCompanion: true });
+    const three = node('button', t('miniStairsRelayCreate', { size: 3 }), 'btn big'); three.onclick = () => this.enter((p) => c.create({ ...p, size: 3 }), { followingCompanion: true });
     row.append(quick, two, three); panel.append(row);
     const list = node('ul', '', 'sr-rooms');
     if (this.rooms == null) list.append(node('li', t('miniStairsRelayLoading'), 'sr-empty'));
@@ -148,8 +153,11 @@ export class StairsRelayGame extends StairsGame {
   // 일반 지도 NPC는 서버 경기 참가 계정이 아니므로 기존 선택 화면을 그대로 보여 준다.
   autoInviteCompanion(room) {
     const companion = this.ctx?.followingCompanion?.();
+    // 동행 중인 AI는 create() 직후 전용 자동 주자로 넣는다. cohort 초대를 함께 하면
+    // 같은 주민을 두 번 예약해 이후 유저 참가가 막힐 수 있다.
+    if (companion?.kind === 'agent') return false;
     const alone = room.host === room.you && room.size === 2 && room.players.filter((player) => !player.left).length === 1;
-    if (!alone || room.cohort || companion?.kind !== 'agent' || !companion.publicId) return false;
+    if (!alone || room.cohort || !companion?.publicId) return false;
     if (this.autoInvite?.roomId === room.id) return this.autoInvite.pending;
     const attempt = { roomId: room.id, pending: true };
     this.autoInvite = attempt;

@@ -433,3 +433,31 @@ test('quiet follow: chat goes to the public island chat and never to the residen
   const said=[];assert.equal(await f.client.say('연우야 안녕',text=>said.push(text)),true);
   assert.deepEqual(said,['연우야 안녕']);assert.equal(f.requests.length,0);
 });
+test('demo (2026-11-20): Nahyun ride wish is the driver accept card, not a keepalive toast',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const k=f.client.keepalive();f.requests[0].resolve({sessionId:'s',notice:'나현이 함께 타고 싶어 해요!'});await k;
+  assert.deepEqual(f.notifications,[],'keepalive no longer turns into a toast');
+  assert.deepEqual(f.notices,[]);
+});
+test('demo interview: calling another participant keeps the partner and never sends the words to them as a turn',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const pending=f.client.send('주현아 이름이 뭐야?');await tick();
+  assert.equal(f.requests[0].path,'/agent-conversations/address');
+  f.requests[0].resolve({handled:true,spoken:true,sessionId:'s'});
+  assert.equal(await pending,true);assert.equal(f.client.state.sessionId,'s');assert.equal(f.client.state.playerId,'a');
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));assert.ok(!f.requests.some(r=>r.path.endsWith('/close')));
+});
+test('demo interview: when the server could not show that aside it goes to the public chat instead',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const said=[];const pending=f.client.say('주현아 이름이 뭐야?',text=>said.push(text));await tick();
+  f.requests[0].resolve({handled:true,publicSay:true,sessionId:'s'});
+  assert.equal(await pending,true);assert.deepEqual(said,['주현아 이름이 뭐야?']);
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));assert.equal(f.client.state.sessionId,'s');
+});
+test('demo (2026-11-20): after a minigame the server ends Nahyun’s follow and the client clears it without any notice',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const k=f.client.keepalive();const e=new Error('');e.code='DEMO_ENDED';f.requests[0].reject(e);await k;
+  assert.equal(f.client.state,null);
+  assert.deepEqual(f.notifications,[]);
+  assert.deepEqual(f.notices,[]);
+});

@@ -16,8 +16,6 @@ import { preloadRosePathBake } from './roseGarden.js';
 import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
 import { precompileOtherSunShadow } from './worldShadow.js';
-import { SnowField } from './snowField.js';
-import { snowWeatherAt } from './snowWeather.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
 import { OwnBoat } from './ownBoat.js';
@@ -42,7 +40,7 @@ import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
 import { companionCard } from './companionGameView.js';
-import { companionGameReturnSpot } from './companionGameReturn.js';
+import { companionGameReturnSpot, shouldKeepCompanionSession } from './companionGameReturn.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
 import { CompanionCar } from './companionCar.js';
@@ -72,6 +70,7 @@ import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
+import { applyDemoNpcs, isDemoNpc } from './demoTrio.js';
 import { RideAlong, friendCarNear, conversationRideIds, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
@@ -311,9 +310,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     finally { homeSitesPending = false; }
   };
   const dayNight = new DayNight(world);
-  const snow = new SnowField(world.scene, { groundY: (x, z) => world.groundY(x, z), curveUniform: U.uCurve });
-  distanceCullExemptMeshes.add(snow.points);
-  let snowIntensity = 0;
   buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
   buildPiers(world);
@@ -551,7 +547,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, followingCompanion: () => { const c = companion.current(); return c ? { ...c, look: companionLook(c) } : null; }, scriptedStairs: () => agentConversation?.startScriptedStairs(), world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, followingCompanion: () => { const c = companion.current(); return c ? { ...c, look: companionLook(c) } : null; }, followingStairs: () => agentConversation?.startFollowingStairs(), world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
   const openBattlePage = () => enterDedicatedBattle({
@@ -625,7 +621,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const claim = seaFishing.showcaseClaim;
     seaFishing.showcaseClaim = null;
     if (claim?.id === caught.id && save.playerId === claim.owner && seaFishing.castToken === claim.castToken) {
-      void fishingApi.showcase(caught.id).catch(() => {});
+      void fishingApi.showcase(caught.id, true).catch(() => {});
     }
   };
   const fishShowcase = new FishShowcase(world.scene);
@@ -811,9 +807,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
-      chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
+      // nb: 시연 3인을 뺀 AI 주민의 말 — 말풍선 없이 채팅 기록에만 (서버가 표시, 2026-11-20)
+      chat: (id, text, m) => { if (m?.nb) return; others.chat(id, text); if (id !== net.me) sfx.talk(); },
       agentChat: (m) => agentConversation.observe(m),
       emote: (id, e) => others.emote(id, e),
+      demoNpc: (m) => applyDemoNpcs(others, m, (x, z) => world.groundY(x, z)), // 시연 NPC 종빈 · 현민
+      demoRide: (m) => ride.demoOffer(m), // 시연 NPC 가 내 차에 타도 되는지 물음 (동승 카드)
       fishShowcase: message => others.fishShowcase(message),
       fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),
@@ -943,7 +942,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   // 🚗 친구 차 같이 타기 (동승). 시연: "같이 타자" 라고 한 동행 AI 주민이 타러 오면 묻지 않고 태움
-  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId });
+  // 시연(나현, 2026-11-20): 나현의 동승은 자동으로 받지 않는다 → 운전자 화면에 기존 동승 요청 카드(수락 · 거절)가 뜬다
+  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId && !agentConversation.state?.demoCompanion,
+    // 시연 NPC 종빈 · 현민 동승 카드의 수락 · 거절 → 서버 (DemoTrio)
+    demoAnswer: (r, ok) => void call('POST', `/demo-trio/${encodeURIComponent(r.code)}/ride`, { ok }).catch(() => {}) });
   function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
@@ -1370,7 +1372,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const c = companion.current(), sim = companionBoatSim;
     if (sim && (!b || !c || c.version !== sim.version)) {
       sim.boat.dispose(); hideCompanion(sim.who, false); companionBoatSim = null;
-      if (companion.same(sim.version)) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 배에서 내려 다시 따라와요`); }
+      if (companion.same(sim.version)) companion.activity('walk', 'world'); // 2026-11-20: 안내 없이 내려서 다시 따라옴
     }
     if (!b || !c) return;
     if (!companionBoatSim) {
@@ -1378,8 +1380,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         nav: (x, z) => world.boatNav(x, z), scale: ACTOR });
       if (!boat.boat) return;
       companionBoatSim = { boat, who: c, version: c.version };
-      hideCompanion(c, true); companion.activity('boat', 'world');
-      toast(`${c.name} 님은 다른 배를 타고 따라와요`);
+      hideCompanion(c, true); companion.activity('boat', 'world'); // 2026-11-20: 안내 없이 다른 배를 타고 따라옴
     }
     companionBoatSim.boat.update(dt, t, { x: b.x, z: b.z, heading: b.heading, speed: b.speed }, seaFishing.active);
   }
@@ -1513,8 +1514,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!kind && active && !active.mini) companionGames.stop();
       else if (kind) companionGames.tick(1, 0, 'play');
     }, 1000),
-    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다 (나오면 같은 주민이 따라옴)
-    setInterval(() => { if (companion.enabled && agentConversation.state?.sessionId && !['world','interior'].includes(mode) && net.online) void agentConversation.keepalive(); }, 2000),
+    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다.
+    // 시연용 나현은 게임을 끝내고 63빌딩 앞 섬으로 돌아온 직후에도 한 번 더 확인해 기존 따라가기를 이어 준다.
+    setInterval(() => { if (shouldKeepCompanionSession({ enabled: companion.enabled, session: agentConversation.state, mode, online: net.online })) void agentConversation.keepalive(); }, 2000),
   ];
   const agentConversation = new AgentConversationClient({
     notify: message => toast(message),
@@ -1547,20 +1549,24 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if(current?.silent && current.playerId===targetId) {
       // 다시 더블클릭: 동행 끝. 나현(고정 낚시 주민)은 서버가 끝인사로 처리해 바로 원래 낚시 자리로, 다른 주민은 그 자리에 멈춤
       await agentConversation.dismiss();
-      toast(current.name==='나현' ? `${companionName(current.name)}이 낚시하러 돌아가요.` : `${companionName(current.name)}과 동행을 마쳤어요.`);
+      // 시연(나현): 알림 없이 손 흔들어 인사하고(서버 감정표현) 걸어서 낚시 자리로 돌아간다
+      if(!current.demoCompanion) toast(`${companionName(current.name)}과 동행을 마쳤어요.`);
       return;
     }
     keys.clear(); stick=null; stopFollow();
     if(seaFishing.active) seaFishing.cancelInput();
     const started=await agentConversation.startScriptedFollow(targetId);
-    if(started) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
+    // 시연(나현): 안내 없이 손 흔들어 인사하고 따라온다 (인사는 서버가 감정표현으로 모든 화면에 보냄)
+    if(started && !started.demoCompanion) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
   }
   function bringScriptedCompanionIntoCar() {
     if(!agentConversation.state?.silent) return;
     const name=agentConversation.state.name;
     // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
+    // 시연(나현): 나현이 차 옆으로 와서 타도 되는지 묻는다 (동승 요청 카드). 아직 타지 않았으니 "타고 있어요" 안내는 없다
+    const asks=!!agentConversation.state.demoCompanion;
     setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
-      if(result) toast(`${companionName(name)}이 차에 타고 있어요.`);
+      if(result && !asks) toast(`${companionName(name)}이 차에 타고 있어요.`);
     }).catch(()=>{}),350);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
@@ -1580,7 +1586,17 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
           if(p) points.push({id:target.playerId,sx:p.sx+rc.left,sy:p.sy+rc.top});
         }
       }
+      // 시연 NPC 종빈 · 현민 (관리자 화면에서만 고를 수 있음 · 서버가 권한을 다시 확인)
+      if (ui.get().account?.role === 'ADMIN') for (const r of others.list.values()) {
+        if (!isDemoNpc(r.id) || !r.av.root.visible) continue;
+        for (const h of [0.5,1.2,2]) {
+          const p = screenOf(r.av.root.position,h*PERSON,camera,U.uCurve.value,rc.width,rc.height);
+          if(p) points.push({id:r.id,sx:p.sx+rc.left,sy:p.sy+rc.top});
+        }
+      }
       const targetId=pickNearest(points,e.clientX,e.clientY);
+      // 시연 NPC: 더블클릭 = 인사하고 따라오기 ↔ 인사하고 돌아가기 (안내 없음, 서버가 감정표현을 모두에게)
+      if(isDemoNpc(targetId)) { await call('POST',`/demo-trio/${encodeURIComponent(targetId)}/toggle`); return; }
       if(targetId) {
         const target=candidates.find(c=>c.playerId===targetId);
         // 더블클릭 = 말 없는 동행 (모든 유저 · 모든 주민). 서버에서 동행이 꺼져 있으면 예전 AI 대화로 돌아간다.
@@ -4068,7 +4084,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 감정 표현 몸 동작: 서 있을 때만 · 걷기 · 점프 · 앉기 · 차 · 낚시 · 공사 일을 하면 바로 그침 (말풍선은 그대로)
     const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
     if (!em) myEmote = null;
-    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
+    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em, dozing: devDoze });
     const fishNight = dayNight.sample(gameMinutes / 60).night;
     if (seaFishing.active) seaFishing.setNight(fishNight); // 밤엔 찌 케미가 형광
     others.night = fishNight; // 다른 주민 찌도 같이
@@ -5433,9 +5449,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 한 박자: draw=false 면 섬을 그리지 않음 (숨은 탭 자동이동, hiddenStep)
   function stepFrame(dt, t, draw) {
-    snowIntensity = snowWeatherAt(serverNow());
-    snow.setIntensity(snowIntensity);
-    snow.setEnabled(snowIntensity > 0 && mode === 'world');
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
@@ -5489,9 +5502,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (firstTut) hideSharedGuide();
       syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
-      dayNight.update(gameMinutes / 60, t, camera, snowIntensity);
+      dayNight.update(gameMinutes / 60, t, camera);
       world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : homePlacing?.focus || player.position);
-      if (draw) snow.update(dt, camera.position);
       if (draw) renderWorldFrame();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
@@ -7250,7 +7262,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       seaFishing.dispose();
       agentExamView.dispose();
       dayNight.dispose();
-      snow.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();

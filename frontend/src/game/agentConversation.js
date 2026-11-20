@@ -112,6 +112,7 @@ export class AgentConversationClient {
   startScriptedRide() { return this.scriptedAction('/agent-conversations/scripted-ride'); }
   startScriptedHome(spaceId) { return this.scriptedAction('/agent-conversations/scripted-home',{spaceId}); }
   startScriptedStairs() { return this.scriptedAction('/agent-conversations/scripted-stairs'); }
+  startFollowingStairs() { return this.scriptedAction('/agent-conversations/follow-stairs'); }
   startScriptedRace() { return this.scriptedAction('/agent-conversations/scripted-race'); }
   async address(text) {
     this.lastAddressFailure=null;
@@ -121,6 +122,9 @@ export class AgentConversationClient {
     try {
       const r = await this.mutate(() => this.call('POST', '/agent-conversations/address', { text }));
       if (!r.handled) return false;
+      // 시연 인터뷰: 나현과 이야기하다 다른 참가자를 부른 말 — 그 말만 보이고(서버가 이미 보냄) 나현과의 대화는 그대로
+      if (r.spoken) return true;
+      if (r.publicSay) { this.publicSay?.(text); return true; }
       if (token !== this.epoch || owner !== this.account()) {
         if(r.sessionId)await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
       }
@@ -138,6 +142,7 @@ export class AgentConversationClient {
   }
   // Once a target is selected, failures never fall through to public WebSocket chat.
   async say(text, publicSay) {
+    this.publicSay = publicSay;
     // 더블클릭 동행(quiet): 주민은 대답하지 않는다. 말은 그냥 섬 전체 채팅으로.
     if (this.state?.quiet) { publicSay(text); return true; }
     if (this.state) return this.send(text);
@@ -218,6 +223,8 @@ export class AgentConversationClient {
       this.update({...this.state,interaction,pauseError:result.pauseError??null});this.announceStatus();
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
+        // 시연: 미니게임이 끝나 나현이 인사하고 돌아감 (서버가 동행을 닫음) → 안내 없이 끝
+        if(e.code==='DEMO_ENDED'){this.epoch++;this.update(null);return;}
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
         else {this.update({...this.state,error:e.message});diagnose('연결 확인', e);}
       }

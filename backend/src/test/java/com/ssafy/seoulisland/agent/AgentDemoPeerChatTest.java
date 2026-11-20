@@ -35,6 +35,15 @@ class AgentDemoPeerChatTest {
             assertThat(count).isEqualTo(1);
         }
     }
+    @Test void theDemoResidentNeverJoinsPeerSmallTalk(){
+        var interview=mock(AgentDemoInterview.class);when(interview.active()).thenReturn(true);when(interview.agent()).thenReturn(b);
+        service.interview(interview);
+        assertThat((List<?>)service.script(a,"김은혜").get("script")).as("나현이 대답하는 쪽").isEmpty();
+        when(interview.agent()).thenReturn(a);
+        assertThat((List<?>)service.script(a,"김은혜").get("script")).as("나현이 말을 거는 쪽").isEmpty();
+        when(interview.agent()).thenReturn(UUID.randomUUID());
+        assertThat((List<?>)service.script(a,"김은혜").get("script")).as("다른 주민끼리는 그대로").hasSize(3);
+    }
     @Test void missingDistantOrHumanPartnersAndUserOwnedAgentsStayQuiet(){
         when(island.conversationResidents()).thenReturn(List.of(resident(a,0,"world"),resident(b,100,"world")));
         assertThat((List<?>)service.script(a,"김은혜").get("script")).isEmpty();

@@ -376,7 +376,9 @@ export class IslandNet {
       case 'lotto': this.on.lotto?.(m); break;
       case 'notice': this.on.notice?.(m); break; // 📢 게임 공지 (로또 추첨 · 상점 새 물건)
       case 'home': this.on.home?.(m); break;   // 배치형 단독주택 짓기 · 옮기기(op put) · 팔림(op del) — 섬 모두에게
-      case 'npc': this.on.npc?.(m); break;     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
+      case 'npc': this.on.npc?.(m); break;
+      case 'demo-npc': this.on.demoNpc?.(m); break; // 시연 NPC 종빈 · 현민 자리 (서버 DemoTrio)
+      case 'demo-ride': this.on.demoRide?.(m); break; // 시연 NPC 동승 요청 (나에게만)     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
       case 'casino-jackpot': this.on.casinoJackpot?.(m); break;
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
@@ -386,7 +388,7 @@ export class IslandNet {
       case 'chat': {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });
-        this.on.chat?.(m.id, m.text);
+        this.on.chat?.(m.id, m.text, m);
         if (m.t === 'agent-chat') this.on.agentChat?.(m); // AI 답이 모두에게 보이는 그 순간 내 "입력 중…" 도 끝남
         break;
       }

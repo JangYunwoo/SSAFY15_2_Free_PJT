@@ -50,7 +50,7 @@ test('caught fish follows the midpoint of both posed hands for every viewer',()=
 test('showcase API sends only the owned catch identifier with session CSRF',async()=>{
   const old=globalThis.fetch,calls=[];invalidateSession();
   globalThis.fetch=async(url,options)=>{calls.push({url,...options});return {ok:true,status:200,text:async()=>JSON.stringify(url.endsWith('/csrf')?{headerName:'X-CSRF-TOKEN',token:'test-csrf'}:small)};};
-  try {await fishingApi.showcase('owned-id');const request=calls.at(-1);assert.equal(request.method,'POST');assert.ok(request.url.endsWith('/fishing/catches/owned-id/showcase'));assert.equal(request.headers['X-CSRF-TOKEN'],'test-csrf');assert.equal(request.credentials,'include');assert.ok(!request.body);}
+  try {await fishingApi.showcase('owned-id');const request=calls.at(-1);assert.equal(request.method,'POST');assert.ok(request.url.endsWith('/fishing/catches/owned-id/showcase'));assert.equal(request.headers['X-CSRF-TOKEN'],'test-csrf');assert.equal(request.credentials,'include');assert.ok(!request.body);await fishingApi.showcase('owned-id',true);assert.ok(calls.at(-1).url.endsWith('/fishing/catches/owned-id/showcase?auto=true'),'낚은 직후 자동 보여 주기는 auto 표시');}
   finally{globalThis.fetch=old;invalidateSession();}
 });
 // @covers ../src/game/engine.js
@@ -62,7 +62,7 @@ test('catch, bag action and remote event use the same showcase path and dispose 
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
   const engine=read('../src/game/engine.js'),others=read('../src/game/others.js');
   assert.match(engine,/seaFishing\.onShowcase = caught =>/);
-  assert.match(engine,/fishingApi\.showcase\(caught\.id\)/);
+  assert.match(engine,/fishingApi\.showcase\(caught\.id, true\)/);
   assert.match(engine,/async showFish\(id\)/);
   assert.match(engine,/request !== fishShowRequest \|\| save\.playerId !== owner/);
   assert.match(read('../src/game/net.js'),/case 'fish-showcase': this\.on\.fishShowcase\?\.\(m\)/);

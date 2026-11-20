@@ -98,6 +98,14 @@ class StairsRelayMatchTest {
         assertThat(rows.get(a).get("won")).isEqualTo(true);assertThat(rows.get(a).get("coins")).isEqualTo(StairsRelayMatch.REWARDS.path("win").asLong());
         assertThat(rows.get(b).get("coins")).isEqualTo(StairsRelayMatch.REWARDS.path("lose").asLong());
     }
+    @Test void firstTeamCrossingTheFinishLineEndsTheRelayImmediately(){
+        StairsRelayMatch r=room(2);UUID first=add(r,"첫 주자",0),second=add(r,"마지막 주자",0);add(r,"상대",1);toPlaying(r);
+        long seq=0;for(int i=0;i<32;i++){now+=100;assertThat(r.step(first,++seq,now)).isTrue();}
+        now=r.teams[0].batonUntil;
+        for(int i=0;i<31;i++){now+=100;assertThat(r.step(second,i+1,now)).isTrue();}
+        assertThat(r.phase).as("다음 틱이나 유예 시간 없이 결승선 통과로 종료").isEqualTo("finished");
+        assertThat(r.winner).isZero();assertThat(r.finishedAt).isEqualTo(now);assertThat(r.teams[1].floor).isZero();
+    }
     @Test void soloWithBotsIsPracticeWithoutCoins(){
         StairsRelayMatch r=room(3);UUID me=add(r,"혼자",0);toPlaying(r);run(r,Map.of(me,100L),now+300_000);
         assertThat(r.phase).isEqualTo("finished");assertThat(r.results).allSatisfy(row->assertThat(row.get("coins")).isEqualTo(0L));
@@ -121,5 +129,19 @@ class StairsRelayMatchTest {
         assertThat(r.view(host,now,true).toString()).contains("나현");
         toPlaying(r);run(r,Map.of(host,150L),now+3_000);
         assertThat(r.teams[r.players.get(nahyun).team].floor).isPositive();
+    }
+    // 2026-11-20 시연: 고정 3인은 외형을 입고 서버가 대신 뛰며, 사람 수 · 초대 주민 기다리기에 들지 않는다
+    @Test void demoCastRunnersCarryTheirLookAndDoNotCountAsHumansOrBlockACohort(){
+        StairsRelayMatch r=room(2);UUID host=add(r,"발표자",0),npc=UUID.randomUUID();
+        var look=tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode().put("top","hoodie");
+        r.joinScriptedAgent(npc,"현민",look,now);
+        assertThat(r.players.get(npc).look).isEqualTo(look);
+        UUID invited=UUID.randomUUID();add(r,"초대주민",1);
+        r.cohort=new StairsRelayMatch.Cohort(host,UUID.randomUUID(),Map.of(invited,1L),"session",now+60_000);
+        assertThat(r.cohortReady()).as("초대 주민이 아직 안 옴").isFalse();
+        r.join(invited,"초대주민2",null,1,now);r.attach(invited,"s-"+invited,now);r.players.get(invited).agent=true;
+        assertThat(r.cohortReady()).as("서버가 대신 뛰는 시연 선수는 기다리지 않음").isTrue();
+        r.start(r.host,now);
+        assertThat(r.humansAtStart).isEqualTo(3);
     }
 }

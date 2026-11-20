@@ -59,8 +59,10 @@ export function lifeHabits(card) {
 /** 활동 id → 장소 목록의 콘텐츠 활동 이름 (AgentPlaces.REGISTRY activities) */
 const CONTENT_ACTIVITY = { minigame: 'minigame', casino: 'casino', farming: 'farming' };
 
-/** 시연 고정 낚시 주민이 자리에서 이만큼(m) 넘게 떨어져 있으면 걸어가지 않고 그 자리로 옮겨 선다 */
+/** 시연 고정 낚시 주민이 자리에서 이만큼(m) 넘게 떨어져 있으면 낚시 자리로 돌아간다 (먼저 걷고, 못 가면 옮겨 선다) */
 export const FIXED_FISHER_SNAP_M = 3;
+/** 시연(2026-11-20): 동행을 끝낸 나현이 걸어서 돌아가는 최대 시간. 길이 막히거나 이보다 오래 걸리면 그때만 자리로 옮겨 선다 */
+export const FIXED_FISHER_WALK_MS = 5 * 60_000;
 
 export class Life {
   constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null, locks = null }) {
@@ -532,7 +534,7 @@ export class Life {
 
   /**
    * 시연 고정 낚시 주민(나현): 동행(interaction) · 63빌딩 초대만 그대로 하고, 다른 할 일(스토리 · 산책 · 같이 놀기 등)은 버리고
-   * 늘 정해진 자리에서 낚시한다. 자리에서 멀리 있으면(재시작 · 동행이 끝난 뒤) 걸어가지 않고 그 자리로 옮겨 선다.
+   * 늘 정해진 자리에서 낚시한다. 자리에서 멀리 있으면(재시작 · 걸어서 못 돌아왔을 때) 그 자리로 옮겨 선다 (먼저 walkBackToFixedSpot 로 걷는다).
    */
   fixedFisherTask(task) {
     if (task && (task.kind === 'interaction' || task.args?.stairsRoom)) return task;
@@ -551,8 +553,29 @@ export class Life {
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
 
+  /**
+   * 시연 고정 낚시 주민(나현): 동행이 끝나 낚시 자리에서 멀리 있으면 순간이동하지 않고 천천히(뛰지 않고) 걸어서 돌아간다.
+   * 그사이 다시 불리면(동행 · 63빌딩 할 일이 줄에 들어옴) 바로 멈춘다. 길이 없거나 FIXED_FISHER_WALK_MS 를 넘기면
+   * 그대로 두고 fixedFisherTask 가 자리로 옮겨 세운다.
+   */
+  async walkBackToFixedSpot() {
+    const w = this.wander, spot = this.fixedFishSpot, why = 'demo-fixed-fisher-return';
+    const called = () => (this.agenda?.queue ?? []).some((t) => t.kind === 'interaction' || t.args?.stairsRoom);
+    if (!spot || w.place !== 'world' || Math.hypot(w.x - spot.x, w.z - spot.z) <= FIXED_FISHER_SNAP_M || called()) return false;
+    if (!w.walkTo(spot, { why, run: false, drive: false, offGrid: true }) && !w.walkNear([spot.x, spot.z], FINAL_APPROACH_M, { why, drive: false })) return false;
+    this.log(`고정 낚시 주민: 낚시 자리(${spot.x}, ${spot.z})로 걸어서 돌아감`);
+    const deadline = this.now() + FIXED_FISHER_WALK_MS;
+    while (!this.stopped && w.arrived !== why && this.now() < deadline && !called()) {
+      if (!w.path && w.destination !== why) break;
+      await this.sleep(300);
+    }
+    if (w.arrived !== why && w.destination === why) { w.path = null; w.destination = null; w.endTrip?.(); }
+    return w.arrived === why;
+  }
+
   /** 다음 할 일 하나를 고르고 끝까지 한다: 줄에 급한 일이 있으면 그것, 없으면 계획 · 규칙 선택 */
   async next() {
+    if (this.fixedFishSpot) await this.walkBackToFixedSpot();
     let task = this.agenda.take();
     if (this.fixedFishSpot) task = this.fixedFisherTask(task);
     if (!task) {
@@ -972,7 +995,10 @@ export class Life {
     try { return await this.runSkill(fishingSkill, resume?.castsLeft ? { castsLeft: resume.castsLeft } : {}); }
     finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
-      this.wander.rest = this.rand(3, 12);
+      // 시연 고정 낚시 주민(나현)은 한 번 낚시를 마칠 때마다 일반 생활 일정으로
+      // 넘어가지 않는다. 다음 루프에서 같은 자리의 fishing 작업을 바로 다시 받아
+      // 계속 낚시하는 모습으로 남는다. 동행·미니게임 이후의 별도 대기는 그대로 둔다.
+      this.wander.rest = this.fixedFishSpot ? 0 : this.rand(3, 12);
     }
   }
 

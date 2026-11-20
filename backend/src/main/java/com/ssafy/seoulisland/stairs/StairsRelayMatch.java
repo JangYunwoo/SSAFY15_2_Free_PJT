@@ -9,7 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
  *  두 팀(0 · 1)이 같은 계단(seed)으로 63층까지 이어달리기 — 팀당 2명이면 32 + 31층, 3명이면 21층씩 바통.
  *  화면은 "한 칸 올랐음"(step) 만 보냄 (방향 맞추기 · 미끄러짐은 화면이 판정 · 서버는 차례 · 빠르기만 확인).
  *  빈 구간은 봇이 달림 · 끊긴 사람은 reconnectSeconds 뒤 봇이 이어 달림 · 나가면 바로 봇.
- *  먼저 63층에 닿은 팀이 이김 · 진 팀은 graceSeconds 더 달리고 끝 · duration 이 지나면 높이 오른 팀이 이김.
+ *  먼저 63층에 닿은 팀이 이기며, 결승선을 통과한 즉시 경기를 끝낸다 · duration 이 지나면 높이 오른 팀이 이김.
  *  보상: 사람 minHumans 명 이상으로 시작한 판에서 끝까지 직접 달린 사람만 (이긴 팀 win · 진 팀 lose).
  */
 final class StairsRelayMatch {
@@ -22,7 +22,7 @@ final class StairsRelayMatch {
     final Map<UUID,Player> players=new LinkedHashMap<>();
     final int[] legEnds; // 구간 끝 층 (누적) · 3명: 21 · 42 · 63
     final Team[] teams={new Team(),new Team()};
-    UUID host; String phase="waiting"; long startsAt,endsAt,finishedAt,firstDoneAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
+    UUID host; String phase="waiting"; long startsAt,endsAt,finishedAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
     /** 초대한 AI 주민이 경기방에 도착할 때까지 기다리는 시간 (4-1 사용자 결정: 3분). 못 오면 이유를 보이고 다른 주민을 고를 수 있다. */
     static final long INVITE_WAIT_MS=180_000;
     /** 초대한 AI 주민 한 자리: 오는 중(COMING) → 도착(방 안) / 못 옴(FAILED + 이유). withOwner: 초대한 사람과 대화(동행) 중이던 주민. */
@@ -53,7 +53,7 @@ final class StairsRelayMatch {
         if(cohort==null)return true;
         var open=cohort.agents().keySet();
         return cohortFailure==null && !open.isEmpty() && open.stream().allMatch(this::arrived)
-                && active().stream().allMatch(p->p.socket!=null && !p.bot && (!p.agent || open.contains(p.id)));
+                && active().stream().filter(p->!"scripted".equals(p.socket)).allMatch(p->p.socket!=null && !p.bot && (!p.agent || open.contains(p.id))); // 서버가 대신 뛰는 시연 선수는 기다리지 않는다
     }
     /** 한 주민이 못 옴: 이유를 남기고 (방은 그대로) 사람이 다른 주민을 고를 수 있게 */
     synchronized void failSeat(UUID agent,String reason){
@@ -92,10 +92,12 @@ final class StairsRelayMatch {
         players.put(id,new Player(id,name,look,pickTeam(team),now));if(host==null)host=id;roster();
     }
     /** A scripted companion is visible in the lobby but uses the same server bot pacing as an empty seat. */
-    synchronized void joinScriptedAgent(UUID id,String name,long now){
+    synchronized void joinScriptedAgent(UUID id,String name,long now){joinScriptedAgent(id,name,null,now);}
+    /** look: 화면에 보일 외형 (시연 NPC 종빈 · 현민). null 이면 게임 기본 모습 */
+    synchronized void joinScriptedAgent(UUID id,String name,JsonNode look,long now){
         if(players.containsKey(id) && !players.get(id).left)return;
         require(phase.equals("waiting"),"이미 출발한 방이에요");require(active().size()<capacity,"방이 가득 찼어요");
-        Player p=new Player(id,name,null,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
+        Player p=new Player(id,name,look,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
         players.put(id,p);roster();
     }
     int pickTeam(int want){
@@ -118,7 +120,8 @@ final class StairsRelayMatch {
         require(cohortReady(),"초대한 주민이 도착하면 출발해요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
-        humansAtStart=list.size();seed=random.nextInt(1_000_000);
+        // 서버가 대신 뛰는 시연 선수는 사람 수에 넣지 않는다 (보상 기준)
+        humansAtStart=(int)list.stream().filter(p->!"scripted".equals(p.socket)).count();seed=random.nextInt(1_000_000);
         phase="countdown";startsAt=now+RULES.path("countdown").asLong()*1000;endsAt=startsAt+RULES.path("duration").asLong()*1000;lastTick=startsAt;eventId++;
         for(Team tm:teams){tm.nextBotAt=startsAt+botDelay();}
     }
@@ -155,7 +158,7 @@ final class StairsRelayMatch {
     }
     void advance(int t,long now){
         Team tm=teams[t];if(tm.done)return;tm.floor++;
-        if(tm.floor>=TOP){tm.floor=TOP;tm.done=true;tm.doneAt=now;tm.finishT=(now-startsAt)/1000.0;if(firstDoneAt==0){firstDoneAt=now;winner=t;}eventId++;return;}
+        if(tm.floor>=TOP){tm.floor=TOP;tm.done=true;tm.doneAt=now;tm.finishT=(now-startsAt)/1000.0;winner=t;finish(now);return;}
         if(tm.floor>=legEnds[tm.leg]){tm.leg++;tm.batonUntil=now+(long)(RULES.path("batonSeconds").asDouble()*1000);tm.nextBotAt=tm.batonUntil+botDelay();eventId++;}
     }
     long botDelay(){double a=BOT.path("stepMin").asDouble(),b=BOT.path("stepMax").asDouble();return (long)((a+random.nextDouble()*(b-a))*1000);}
@@ -182,11 +185,10 @@ final class StairsRelayMatch {
             for(int guard=0;guard<8&&!tm.done&&runner(t)==null&&now>=tm.batonUntil&&now>=tm.nextBotAt;guard++){
                 long at=tm.nextBotAt;
                 if(random.nextDouble()<BOT.path("slipChance").asDouble()){tm.slips++;tm.nextBotAt=at+(long)(BOT.path("slipSeconds").asDouble()*1000)+botDelay();continue;}
-                advance(t,at);if(!tm.done&&now<tm.batonUntil)break;tm.nextBotAt=Math.max(tm.nextBotAt,at+botDelay());
+                advance(t,at);if(phase.equals("finished"))return;if(!tm.done&&now<tm.batonUntil)break;tm.nextBotAt=Math.max(tm.nextBotAt,at+botDelay());
             }
         }
-        boolean bothDone=teams[0].done&&teams[1].done;
-        if(bothDone||firstDoneAt>0&&now-firstDoneAt>=RULES.path("graceSeconds").asLong()*1000||now>=endsAt)finish(now);
+        if(now>=endsAt)finish(now);
     }
     void finish(long now){
         if(phase.equals("finished"))return;
