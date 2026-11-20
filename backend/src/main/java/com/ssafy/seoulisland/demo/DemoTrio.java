@@ -74,11 +74,21 @@ public class DemoTrio {
         /** 진행자 차에 탄 중 (on = 진행자 섬 id) · 이번 운전에 이미 물어봄 */
         boolean riding, rideAsked;
         String ownerPublicId;
+        /** 지금 있는 곳: world 또는 진행자를 따라 들어간 집 (space:<id>) */
+        String place = "world";
+        /** 집 안: 진행자가 마지막으로 움직인 때 · 둘러보러 가는 점 · 거기서 쉬는 끝 */
+        long ownerMovedAt, pauseUntil;
+        double[] roam;
+        /** 집 안에서 진행자가 지나간 자리 (걸을 수 있는 곳). 섬의 길(trail)은 돌아갈 때 쓰도록 그대로 둔다 */
+        final List<double[]> room = new ArrayList<>();
+        int roomCursor;
         /** 지나온 길 (따라갈 때 진행자 발자국, 돌아갈 때 거꾸로 걷는다). cursor: 지금 향하는 점 */
         final List<double[]> trail = new ArrayList<>();
         int cursor;
         Npc(Def def) { this.def = def; x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); }
-        void home() { x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); mode = Mode.HOME; owner = null; trail.clear(); cursor = 0; riding = false; rideAsked = false; }
+        void home() { x = def.homeX(); z = def.homeZ(); yaw = def.homeYaw(); anim = def.homeAnim(); mode = Mode.HOME; owner = null; trail.clear(); cursor = 0; riding = false; rideAsked = false; place = "world"; roam = null; room.clear(); }
+        /** 집 안 길을 지금 자리 → 그 점으로 새로 */
+        void restartRoom(double tx, double tz) { room.clear(); room.add(new double[]{x, z}); room.add(new double[]{tx, tz}); roomCursor = 1; roam = null; }
     }
 
     private final boolean enabled;
@@ -122,7 +132,7 @@ public class DemoTrio {
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("id", n.def.id()); e.put("name", n.def.name());
             e.put("x", round(n.x)); e.put("z", round(n.z)); e.put("yaw", round(n.yaw));
-            e.put("a", n.anim); e.put("pl", "world"); e.put("ts", now);
+            e.put("a", n.anim); e.put("pl", n.place); e.put("ts", now);
             // 진행자 차에 탐: 화면은 그 차의 좌석에 앉힌다 (사람 동승자와 같은 on · st). 내리면 null
             e.put("on", n.riding ? n.ownerPublicId : null);
             if (n.riding) e.put("st", seat(n));
@@ -182,6 +192,12 @@ public class DemoTrio {
     private void leave(Npc n, long now) {
         emote(n, "wave");
         n.riding = false; n.rideAsked = false;
+        if (!"world".equals(n.place) && !n.trail.isEmpty()) {
+            // 집 안에서 헤어짐: 문 앞(들어온 자리)으로 나와서 섬의 길을 거꾸로 걸어간다
+            double[] door = n.trail.getLast();
+            n.place = "world"; n.x = door[0]; n.z = door[1]; n.room.clear(); n.roam = null;
+            n.cursor = n.trail.size() - 1;
+        }
         n.mode = Mode.RETURN; n.owner = null; n.since = now;
         // 돌아갈 때는 지나온 길을 거꾸로: 지금 향하던 점의 앞 점부터
         n.cursor = Math.max(0, Math.min(n.cursor, n.trail.size() - 1) - 1);
@@ -226,8 +242,15 @@ public class DemoTrio {
             return;
         }
         n.ownerSeenAt = now;
-        // 진행자가 집 · 게임 · 가게 안: 들어가지 않고 그 자리(입구 근처)에서 기다린다
+        // 2026-11-20 3차: 진행자가 집에 들어가면 같이 들어가 집 안을 둘러보고, 나오면 같이 나온다
+        if (owner.place().startsWith("space:")) { inside(n, owner, now, dt); return; }
+        // 진행자가 게임 · 가게 안: 들어가지 않고 그 자리(입구 근처)에서 기다린다
         if (!"world".equals(owner.place())) { n.anim = "idle"; return; }
+        if (!"world".equals(n.place)) {
+            // 집에서 같이 나옴: 진행자 옆(문 앞)에 서서 다시 따라온다
+            n.place = "world"; n.x = owner.x() + 0.8 * (slot(n) == 0 ? 1 : -1); n.z = owner.z() + 0.6;
+            n.trail.add(new double[]{owner.x(), owner.z()}); n.cursor = n.trail.size() - 1; n.room.clear(); n.roam = null;
+        }
         double[] last = n.trail.getLast();
         if (Math.hypot(owner.x() - last[0], owner.z() - last[1]) > 0.4) {
             n.trail.add(new double[]{owner.x(), owner.z()});
@@ -265,6 +288,57 @@ public class DemoTrio {
         boolean moved = walkTrail(n, speed * dt, gap, true);
         n.anim = moved ? (speed == RUN ? "run" : "walk") : "idle";
         if (!moved && toOwner > 0.1) n.yaw = Math.atan2(owner.x() - n.x, owner.z() - n.z);
+    }
+
+    /** 집 안 걷기 속도 · 진행자가 이만큼 가만히 있으면 둘러보기 · 둘러본 점에서 쉬는 시간 */
+    static final double ROOM_WALK = 1.6;
+    static final long ROAM_AFTER_MS = 2_500, ROAM_PAUSE_MS = 2_500;
+
+    /** 집 안: 진행자가 움직이면 따라가고, 가만히 있으면 진행자가 지나간 자리 중 하나로 천천히 걸어가 둘러본다. */
+    private void inside(Npc n, Island.ConversationResident owner, long now, double dt) {
+        n.riding = false;
+        if (!owner.place().equals(n.place)) {
+            // 진행자를 따라 집에 들어옴: 들어온 자리(진행자 옆)에서 시작
+            n.place = owner.place(); n.x = owner.x() + 0.7 * (slot(n) == 0 ? 1 : -1); n.z = owner.z() + 0.5;
+            n.restartRoom(owner.x(), owner.z()); n.ownerMovedAt = now;
+        }
+        double[] last = n.room.getLast();
+        if (Math.hypot(owner.x() - last[0], owner.z() - last[1]) > 0.4) {
+            n.room.add(new double[]{owner.x(), owner.z()});
+            if (n.room.size() > 2000) { n.room.removeFirst(); n.roomCursor = Math.max(0, n.roomCursor - 1); }
+            n.ownerMovedAt = now;
+            if (n.roam != null) n.restartRoom(owner.x(), owner.z()); // 둘러보다가 진행자가 움직이면 다시 진행자 쪽으로
+        }
+        if (now - n.ownerMovedAt < ROAM_AFTER_MS) {
+            double gap = 1.4 + 0.8 * slot(n);
+            double[] t = n.room.get(n.roomCursor);
+            double togo = Math.hypot(owner.x() - n.x, owner.z() - n.z);
+            if (togo <= gap) { n.anim = "idle"; return; }
+            double step = Math.min(WALK * dt, togo - gap);
+            double dx = t[0] - n.x, dz = t[1] - n.z, d = Math.hypot(dx, dz);
+            if (d <= step) { n.x = t[0]; n.z = t[1]; if (n.roomCursor < n.room.size() - 1) n.roomCursor++; }
+            else { n.x += dx / d * step; n.z += dz / d * step; }
+            if (d > 1e-6) n.yaw = Math.atan2(dx, dz);
+            n.anim = "walk";
+            return;
+        }
+        if (n.roam == null) {
+            if (now < n.pauseUntil) { n.anim = "idle"; return; }
+            n.roam = roamPoint(n);
+            if (n.roam == null) { n.anim = "idle"; return; }
+        }
+        double dx = n.roam[0] - n.x, dz = n.roam[1] - n.z, d = Math.hypot(dx, dz), step = ROOM_WALK * dt;
+        if (d <= step) { n.x = n.roam[0]; n.z = n.roam[1]; n.roam = null; n.pauseUntil = now + ROAM_PAUSE_MS; n.anim = "idle"; return; }
+        n.x += dx / d * step; n.z += dz / d * step; n.yaw = Math.atan2(dx, dz); n.anim = "walk";
+    }
+
+    /** 둘러볼 점: 진행자가 이 집에서 지나간 자리 중 하나 (걸을 수 있는 곳), 지금 자리에서 1.5m 넘게 떨어진 곳 */
+    private double[] roamPoint(Npc n) {
+        List<double[]> far = n.room.stream().filter(p -> Math.hypot(p[0] - n.x, p[1] - n.z) > 1.5).toList();
+        if (far.isEmpty()) return null;
+        double[] p = far.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(far.size()));
+        // 두 사람이 같은 점에 겹치지 않게 조금 비켜 선다
+        return new double[]{p[0] + 0.4 * (slot(n) == 0 ? 1 : -1), p[1]};
     }
 
     /** 동승 카드가 떠 있는 시간 (초) */

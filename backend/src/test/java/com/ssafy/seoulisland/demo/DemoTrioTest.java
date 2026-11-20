@@ -72,7 +72,7 @@ class DemoTrioTest {
         var start = live.getFirst();
         for (int k = 1; k <= ticks; k++) {
             double f = (double) k / ticks;
-            live.set(0, at(me, start.x() + (toX - start.x()) * f, start.z() + (toZ - start.z()) * f, "world"));
+            live.set(0, at(me, start.x() + (toX - start.x()) * f, start.z() + (toZ - start.z()) * f, start.place()));
             clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
         }
     }
@@ -107,13 +107,13 @@ class DemoTrioTest {
         assertThat(pos(t, "hyunmin")[0]).isCloseTo(-15, within(0.6));
         assertThat(t.npcs.get("hyunmin").anim).isEqualTo("idle");
     }
-    @Test void theyWaitOutsideWhileThePresenterIsIndoors() {
+    @Test void theyWaitOutsideWhileThePresenterIsInAGameOrShop() {
         var t = live(-15, 93);
         long[] clock = {0};
         t.toggle(me, "hyunmin", 0);
         walk(t, -15, 100, 20, clock);
         double[] before = pos(t, "hyunmin");
-        live.set(0, at(me, 0, 0, "space:" + UUID.randomUUID()));
+        live.set(0, at(me, 0, 0, "game:stairs"));
         for (int k = 0; k < 10; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
         assertThat(pos(t, "hyunmin")).containsExactly(before);
         assertThat(t.followersOf(me)).hasSize(1);
@@ -191,5 +191,45 @@ class DemoTrioTest {
         assertThat(t.ride(me, "hyunmin", true)).as("나중에라도 수락하면 탐").isTrue();
         when(island.conversationVehicle(me)).thenReturn(null);
         assertThat(t.ride(me, "hyunmin", true)).as("차를 몰지 않을 때 늦게 온 수락은 무시").isFalse();
+    }
+    // ── 집 (3차) ──
+    @Test void theyComeIntoTheHomeLookAroundAndLeaveWithThePresenter() {
+        var t = live(-15, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0); t.toggle(me, "jongbin", 1);
+        walk(t, -15, 110, 20, clock);
+        String home = "space:" + UUID.randomUUID();
+        live.set(0, at(me, 0, 4, home));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        var w = t.wire(clock[0], false);
+        assertThat(w).allSatisfy(e -> assertThat(e).containsEntry("pl", home));
+        assertThat(Math.hypot((double) w.get(0).get("x"), (double) w.get(0).get("z") - 4)).isLessThan(2);
+        // 진행자가 집 안을 걸어 다님 → 따라감
+        walk(t, 3, 0, 15, clock);
+        walk(t, -3, -2, 15, clock);
+        double[] following = pos(t, "hyunmin");
+        assertThat(Math.hypot(following[0] + 3, following[1] + 2)).isLessThan(4);
+        // 진행자가 가만히 있음 → 진행자가 지나간 자리로 둘러보러 간다
+        boolean roamed = false;
+        for (int k = 0; k < 60; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); if ("walk".equals(t.npcs.get("hyunmin").anim)) roamed = true; }
+        assertThat(roamed).isTrue();
+        // 진행자가 나감 → 같이 섬으로, 진행자 옆에
+        live.set(0, at(me, -15, 110.5, "world"));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        w = t.wire(clock[0], false);
+        assertThat(w).allSatisfy(e -> assertThat(e).containsEntry("pl", "world"));
+        assertThat(Math.hypot((double) w.get(0).get("x") + 15, (double) w.get(0).get("z") - 110.5)).isLessThan(3);
+    }
+    @Test void sentHomeFromInsideAHouseTheyStepOutAndWalkBack() {
+        var t = live(-12.5, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        walk(t, -12.5, 105, 20, clock);
+        live.set(0, at(me, 0, 4, "space:" + UUID.randomUUID()));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        t.toggle(me, "hyunmin", clock[0]);
+        assertThat(t.npcs.get("hyunmin").place).isEqualTo("world");
+        for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        assertThat(pos(t, "hyunmin")).containsExactly(-12.5, 90.5);
     }
 }

@@ -70,3 +70,10 @@ test('demo-ride messages open the ride card and its answer goes to the demo-trio
   assert.match(engine, /demoRide: \(m\) => ride\.demoOffer\(m\)/);
   assert.match(engine, /demoAnswer: \(r, ok\) => void call\('POST', `\/demo-trio\/\$\{encodeURIComponent\(r\.code\)\}\/ride`, \{ ok \}\)/);
 });
+
+test('inside a home the demo NPC stands on the room floor, not the island ground', () => {
+  const o = fakeOthers();
+  applyDemoNpcs(o, { list: [{ id: 'npc-hyunmin', name: '현민', x: 1, z: 2, yaw: 0, a: 'walk', pl: 'space:abc', ts: 1, look: {} }] }, () => 7);
+  assert.equal(o.calls[0][1].y, 0);
+  assert.equal(o.calls[0][1].pl, 'space:abc');
+});
