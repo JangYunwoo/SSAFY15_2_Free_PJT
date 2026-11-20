@@ -304,11 +304,12 @@ class Agent {
         correlationId: act?.correlationId ?? null,
       }),
       context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
-      send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
+      // 2026-11-20 시연: 고정 낚시 주민(나현)은 스스로 채팅하지 않는다 (물어본 정해진 질문은 서버가 대신 답함)
+      send: (msg) => { if (this.fixedFishSpot && msg?.t === 'chat') return; if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     dialogues?.register(this.who, {
       card,
       api: (method, path, body) => this.http(method, path, body),
-      available: () => this.online && !this.stopped && !this.away && !this.paused && !this.leaseLost && this.lease.usable()
+      available: () => !this.fixedFishSpot && this.online && !this.stopped && !this.away && !this.paused && !this.leaseLost && this.lease.usable()
         && Date.now()>=(this.conversationCallUntil??0) && !this.interactions?.activePlan && !this.interactions?.blockedInteraction
         && this.ws?.readyState === WebSocket.OPEN && (dialogues?.templateMode
           ? this.wander.place==='world' && [...(this.social?.others?.values()??[])].some(p=>p.pl==='world' && !this.agentNames.has(p.name) && Math.hypot(p.x-this.wander.x,p.z-this.wander.z)<=60)
@@ -346,6 +347,7 @@ class Agent {
         && this.ws?.readyState === WebSocket.OPEN,
       randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
       say: (text) => {
+        if (this.fixedFishSpot) return;
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
         this.chat.rememberOutgoing(text);
         this.chat.sentToday++;

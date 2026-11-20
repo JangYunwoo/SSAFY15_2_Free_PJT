@@ -903,10 +903,12 @@ public class AgentConversation {
             if(interviewDepart)meaning=new AgentConversationIntent.Meaning("ACTIVITY","companion",interview.choseFishing(s.agent)?"fishing":"follow","REQUESTED");
             else if(interviewLine)meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
             boolean interviewing=interviewDepart || interviewLine;
+            // 2026-11-20 시연: 나현은 정해진 질문 말고는 아무 말도 하지 않는다 (대본 · 준비 대사 · 이름 대답 · 행동 요청 모두 없음)
+            boolean muted=!interviewing && silentDemo(s.agent);
             // "같이 타지 마" · "그만" 같은 말은 기다리던 동승 요청을 지운다 (반대로 처리하지 않음)
             if("CANCEL".equals(meaning.intent()))synchronized(this){s.rideWanted=0;s.rideRefused=true;}
             // 시연 대본: 대본이 있는 주민(예: 나현)은 정해진 말에 정해진 행동 · 답만 한다.
-            var scripted=demo() && !interviewing?AgentDemoScript.match(pair[1].name(),body):null;
+            var scripted=demo() && !interviewing && !muted?AgentDemoScript.match(pair[1].name(),body):null;
             if(scripted!=null)meaning=switch(scripted.action()){
                 case "follow"->new AgentConversationIntent.Meaning("ACTIVITY","companion",scripted.activity(),"REQUESTED");
                 case "ride"->new AgentConversationIntent.Meaning("VEHICLE","agent_passenger","ride","REQUESTED");
@@ -933,10 +935,10 @@ public class AgentConversation {
             boolean call=scripted==null && !interviewLine && (AgentConversationIntent.call(body) || demo() && body.isBlank());
             // "낚시하자" / "게임 같이 하자": the resident comes along and keeps following (it joins the activity where the user does it).
             String together=meaning.intent().equals("ACTIVITY")?meaning.activity():null;
-            boolean followRequest=commandsEnabled && !interviewLine && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
+            boolean followRequest=!muted && commandsEnabled && !interviewLine && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
                     && (call || !grounded && ((!demo() && meaning.intent().equals("FOLLOW")) || together!=null || scripted==null && AgentConversationIntent.explicitFollow(body)));
             if(followRequest){meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");grounded=false;}
-            boolean command=nameAsk==null && !interviewLine && commandsEnabled && (meaning.intent().equals("DESTINATION")
+            boolean command=!muted && nameAsk==null && !interviewLine && commandsEnabled && (meaning.intent().equals("DESTINATION")
                     || meaning.intent().equals("FOLLOW") && (confirmed || followRequest)
                     || meaning.intent().equals("VEHICLE") && (answeredRole!=null || vehicleFollowup || scripted!=null || AgentConversationIntent.explicitVehicle(body))
                     || scripted==null && meaning.intent().equals("CANCEL") && AgentConversationIntent.physicalCancel(body));
@@ -951,6 +953,10 @@ public class AgentConversation {
                 if(interviewed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(s.agent);
                 meaning=new AgentConversationIntent.Meaning(interviewAside?"DEMO_ASIDE":"DEMO_INTERVIEW","none","none","UNDERSTOOD");
                 by=interviewAside?"demo-interview-aside":"demo-interview";source="demo_script";trust="simulation";
+            }
+            else if(muted){
+                reply="";meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
+                by="silent";source="demo_script";trust="simulation";
             }
             else if(nameAsk!=null){
                 boolean self=nameAsk.equals("SELF");

@@ -89,6 +89,16 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "이름이 뭐예요?").get("by")).isNotEqualTo("demo-interview");
         assertThat(service.address(op, new AgentConversation.Address("여러분 이름이 뭐예요?"))).doesNotContainEntry("playerId", nahyun);
     }
+    @Test void nahyunSaysNothingButTheFixedAnswers() {
+        UUID s = (UUID) service.startScriptedFollow(op, nahyun, true).get("sessionId");
+        for (String text : List.of("뭐해?", "안녕", "오늘 날씨 어때?", "차 타고 가자", "같이 낚시하자", "잘 지냈어?")) {
+            var r = say(op, s, text);
+            assertThat(r).as(text).containsEntry("reply", "").containsEntry("by", "silent");
+        }
+        verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verifyNoInteractions(model);
+        assertThat(say(op, s, "이름이 뭐예요?")).containsEntry("reply", "나현입니다!");
+    }
     // 2026-11-20 시연: 나현은 더블클릭으로 따라오는 중일 때만 답한다
     @Test void nahyunIgnoresQuestionsUntilSheIsFollowingByDoubleClick() {
         for (String text : List.of("여러분 이름이 뭐예요?", "나현님 이름이 뭐예요?", "나현아 어제 뭐 먹었어?", "어제 뭐 드셨나요?"))
@@ -191,16 +201,15 @@ class AgentConversationDemoInterviewTest {
         assertThat(say(op, s, "자기소개해주세요")).containsEntry("reply", "나현입니다!");
         verifyNoInteractions(model);
     }
-    @Test void anOrdinaryFollowUpGoesToTheModelWithTheFixedLineInItsContext() {
-        when(model.answer(anyString(), anyString(), anyList(), anyBoolean())).thenReturn(new AgentConversationModel.Answer("네, 좀 매웠어요.", "CHAT", null));
+    // 2026-11-20: 정해진 질문 뒤의 다른 말("매웠어요?")에도 나현은 답하지 않는다 (모델도 부르지 않음)
+    @Test void anOrdinaryFollowUpGetsNoAnswerFromNahyun() {
         UUID s = open(op, nahyun);
         say(op, s, "어제 뭐 드셨어요?");
         var followUp = say(op, s, "매웠어요?");
-        assertThat(followUp).containsEntry("reply", "네, 좀 매웠어요.").containsEntry("by", "model-generated");
-        verify(model).answer(eq("매웠어요?"), anyString(), argThat(context -> context.contains("나: 마라탕 먹었어요!")), anyBoolean());
-        var order = inOrder(island);
-        order.verify(island).conversationSay(any(), any(), any(), eq(true), eq("마라탕 먹었어요!"), any());
-        order.verify(island).conversationSay(any(), any(), any(), eq(true), eq("네, 좀 매웠어요."), any());
+        assertThat(followUp).containsEntry("reply", "").containsEntry("by", "silent").containsEntry("silent", true);
+        verifyNoInteractions(model);
+        verify(island, times(1)).conversationSay(any(), any(), any(), eq(true), any(), any());
+        verify(island).conversationSay(any(), any(), any(), eq(true), eq("마라탕 먹었어요!"), any());
     }
     Island.ConversationVehicle car(boolean driving) { return new Island.ConversationVehicle(op, "m" + op, "c-op", "world", 0, 0, 0, UUID.randomUUID(), null, false, driving, driving, null, op, List.of()); }
     @Test void theRideIsAskedOncePerDriveOnlyAfterDepartureAndLeftToTheDriversAcceptCard() throws Exception {
