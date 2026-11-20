@@ -72,7 +72,7 @@ import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
-import { applyDemoNpcs } from './demoTrio.js';
+import { applyDemoNpcs, isDemoNpc } from './demoTrio.js';
 import { RideAlong, friendCarNear, conversationRideIds, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
@@ -1587,7 +1587,17 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
           if(p) points.push({id:target.playerId,sx:p.sx+rc.left,sy:p.sy+rc.top});
         }
       }
+      // 시연 NPC 종빈 · 현민 (관리자 화면에서만 고를 수 있음 · 서버가 권한을 다시 확인)
+      if (ui.get().account?.role === 'ADMIN') for (const r of others.list.values()) {
+        if (!isDemoNpc(r.id) || !r.av.root.visible) continue;
+        for (const h of [0.5,1.2,2]) {
+          const p = screenOf(r.av.root.position,h*PERSON,camera,U.uCurve.value,rc.width,rc.height);
+          if(p) points.push({id:r.id,sx:p.sx+rc.left,sy:p.sy+rc.top});
+        }
+      }
       const targetId=pickNearest(points,e.clientX,e.clientY);
+      // 시연 NPC: 더블클릭 = 인사하고 따라오기 ↔ 인사하고 돌아가기 (안내 없음, 서버가 감정표현을 모두에게)
+      if(isDemoNpc(targetId)) { await call('POST',`/demo-trio/${encodeURIComponent(targetId)}/toggle`); return; }
       if(targetId) {
         const target=candidates.find(c=>c.playerId===targetId);
         // 더블클릭 = 말 없는 동행 (모든 유저 · 모든 주민). 서버에서 동행이 꺼져 있으면 예전 AI 대화로 돌아간다.

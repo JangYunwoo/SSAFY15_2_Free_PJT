@@ -44,3 +44,10 @@ test('engine and net route demo-npc messages to the others list', () => {
   assert.match(net, /case 'demo-npc': this\.on\.demoNpc\?\.\(m\); break;/);
   assert.match(engine, /demoNpc: \(m\) => applyDemoNpcs\(others, m, \(x, z\) => world\.groundY\(x, z\)\)/);
 });
+
+test('admins can double-click the demo NPCs: it toggles follow on the server without any notice', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const fn = engine.slice(engine.indexOf('async function agentAtPointer'), engine.indexOf("canvas.addEventListener('dblclick',agentAtPointer)"));
+  assert.match(fn, /if \(ui\.get\(\)\.account\?\.role === 'ADMIN'\) for \(const r of others\.list\.values\(\)\)/);
+  assert.match(fn, /if\(isDemoNpc\(targetId\)\) \{ await call\('POST',`\/demo-trio\/\$\{encodeURIComponent\(targetId\)\}\/toggle`\); return; \}/);
+});
