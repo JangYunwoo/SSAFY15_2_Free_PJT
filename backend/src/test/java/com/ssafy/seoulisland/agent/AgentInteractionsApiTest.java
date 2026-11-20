@@ -833,7 +833,10 @@ class AgentInteractionsApiTest {
         jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",nahyun,n.login());
         try{
             assertThat(reasonAfterDismiss(u,a)).isEqualTo("RELEASED");
+            verify(island,never()).agentEmote(eq(a.id()),any());
             assertThat(reasonAfterDismiss(u,n)).isEqualTo("FAREWELL");
+            // 2026-11-20: 나현은 따라올 때 한 번 · 보낼 때 한 번 손 흔들어 인사
+            verify(island,times(2)).agentEmote(n.id(),"wave");
         }finally{
             jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",n.login(),nahyun);
             jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",n.login(),nahyun);

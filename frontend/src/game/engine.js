@@ -1547,7 +1547,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if(current?.silent && current.playerId===targetId) {
       // 다시 더블클릭: 동행 끝. 나현(고정 낚시 주민)은 서버가 끝인사로 처리해 바로 원래 낚시 자리로, 다른 주민은 그 자리에 멈춤
       await agentConversation.dismiss();
-      toast(current.name==='나현' ? `${companionName(current.name)}이 낚시하러 돌아가요.` : `${companionName(current.name)}과 동행을 마쳤어요.`);
+      // 시연(나현): 알림 없이 손 흔들어 인사하고(서버 감정표현) 걸어서 낚시 자리로 돌아간다
+      if(!current.demoCompanion) toast(`${companionName(current.name)}과 동행을 마쳤어요.`);
       return;
     }
     keys.clear(); stick=null; stopFollow();

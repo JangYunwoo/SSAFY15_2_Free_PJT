@@ -9,3 +9,8 @@ const followFn = engine.slice(engine.indexOf('async function startScriptedFollow
 test('double-clicking Nahyun shows no "함께 갈게요" notice: she waves (server emote) and follows', () => {
   assert.match(followFn, /if\(started && !started\.demoCompanion\) toast\(/);
 });
+
+test('double-clicking Nahyun again ends the follow without a notice (she waves and walks back)', () => {
+  assert.match(followFn, /if\(!current\.demoCompanion\) toast\(/);
+  assert.doesNotMatch(followFn, /낚시하러 돌아가요/);
+});

@@ -100,5 +100,6 @@ test('quiet follow: the resident never answers, chat stays public and the placeh
 
 test('quiet follow: double-clicking the same resident again lets it stop where it stands',()=>{
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
-  assert.match(engine,/await agentConversation\.dismiss\(\);\s*toast\(current\.name==='나현' \? `\$\{companionName\(current\.name\)\}이 낚시하러 돌아가요\.`/);
+  // 2026-11-20: 나현은 알림 없이 인사하고 걸어서 돌아간다. 다른 주민은 "동행을 마쳤어요" 그대로
+  assert.match(engine,/await agentConversation\.dismiss\(\);[\s\S]{0,120}if\(!current\.demoCompanion\) toast\(`\$\{companionName\(current\.name\)\}과 동행을 마쳤어요\.`\)/);
 });

@@ -109,3 +109,54 @@ test('겹쳐도 됨(avoidBodies=false): 서 있는 주민은 비켜 서지 않�
   w.avoidBodies = true; w.bodyCheckIn = 0;
   assert.equal(w.blockStep(0.1), true, '켜면 예전처럼 막힘');
 });
+
+const { Life } = await import('../life.mjs');
+// 2026-11-20 시연: 동행을 끝낸 나현은 순간이동하지 않고 천천히 걸어서 낚시 자리로 돌아간다
+function walker(x, z, { route = true, steps = 3 } = {}) {
+  const walks = [], warps = [];
+  const wander = {
+    place: 'world', x, z, path: null, destination: null, arrived: null,
+    walkTo(t, opts) { walks.push(opts); if (!route) return false; this.path = [1, 2]; this.destination = opts.why; this.arrived = null; this.target = t; this.left = steps; return true; },
+    walkNear() { return false; },
+    teleport(t, why) { warps.push(why); this.x = t.x; this.z = t.z; },
+    endTrip() {},
+  };
+  let clock = 0;
+  const me = {
+    fixedFishSpot: { ...DEMO_FIXED_FISHERS.나현 }, wander, agenda: { queue: [] }, log() {}, stopped: false,
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; if (wander.left !== undefined && --wander.left <= 0 && wander.path) { wander.x = wander.target.x; wander.z = wander.target.z; wander.path = null; wander.arrived = wander.destination; } },
+  };
+  return { me, walks, warps };
+}
+
+test('a far Nahyun walks (not runs) back to her fishing spot instead of teleporting', async () => {
+  const { me, walks, warps } = walker(-60, 20);
+  assert.equal(await Life.prototype.walkBackToFixedSpot.call(me), true);
+  assert.equal(walks.length, 1);
+  assert.equal(walks[0].run, false);
+  assert.equal(walks[0].drive, false);
+  assert.deepEqual([me.wander.x, me.wander.z], [DEMO_FIXED_FISHERS.나현.x, DEMO_FIXED_FISHERS.나현.z]);
+  assert.deepEqual(warps, []);
+  // 도착했으니 낚시 할 일이 순간이동 없이 그대로 시작된다
+  assert.equal(Life.prototype.fixedFisherTask.call(me, null).kind, 'fishing');
+  assert.deepEqual(warps, []);
+});
+
+test('walking back stops at once when Nahyun is called again', async () => {
+  const { me } = walker(-60, 20, { steps: 1000 });
+  const walking = Life.prototype.walkBackToFixedSpot.call(me);
+  me.agenda.queue.push({ kind: 'interaction', args: {} });
+  assert.equal(await walking, false);
+  assert.equal(me.wander.path, null, '걷던 길을 멈춤');
+});
+
+test('no walking route (or near the spot already): she does not walk and the old snap stays the fallback', async () => {
+  const blocked = walker(-60, 20, { route: false });
+  assert.equal(await Life.prototype.walkBackToFixedSpot.call(blocked.me), false);
+  assert.equal(Life.prototype.fixedFisherTask.call(blocked.me, null).kind, 'fishing');
+  assert.equal(blocked.warps.length, 1);
+  const near = walker(DEMO_FIXED_FISHERS.나현.x + 1, DEMO_FIXED_FISHERS.나현.z);
+  assert.equal(await Life.prototype.walkBackToFixedSpot.call(near.me), false);
+  assert.equal(near.walks.length, 0);
+});

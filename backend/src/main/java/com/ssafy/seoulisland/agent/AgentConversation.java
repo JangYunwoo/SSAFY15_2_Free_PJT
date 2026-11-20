@@ -556,7 +556,11 @@ public class AgentConversation {
         }
         if(removed!=null && interactions.enabled()){
             // 나현(고정 낚시 주민)은 동행을 끝내면 바로 원래 낚시 자리로 (끝인사와 같은 FAREWELL → 실행기 releasedHold 0)
-            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull()))interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
+            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull())){
+                // 2026-11-20 시연: 알림 없이 손 흔들어 인사하고, 실행기가 걸어서 낚시 자리로 돌아간다
+                island.agentEmote(agent,DEMO_GREETING_EMOTE);
+                interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
+            }
             // 시연 "그 자리에 멈춤": 멈춤 이유(RELEASED)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 가 먼저 닫지 않게)
             else if(request.stays() && (interactions.demo() || quiet))interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
             interactions.cancelPending(me,removed);
