@@ -21,6 +21,10 @@ class DemoTrioTest {
         assertThat(list).extracting(e -> e.get("a")).containsExactly("work", "bench");
         assertThat(list.getFirst()).containsEntry("x", -12.5).containsEntry("z", 90.5).containsEntry("pl", "world").doesNotContainKey("look");
     }
+    @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
+        assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
+                .containsExactly(tuple("현민", "사토루"), tuple("종빈", "따서갚는다니까"));
+    }
     @Test void theLookIsThePlayersLookOrTheDefaultWhenMissing() {
         when(db.sql(anyString()).param(any()).query(String.class).optional())
                 .thenReturn(Optional.of("{\"top\":\"hoodie\",\"hair\":3}"), Optional.empty());
