@@ -144,12 +144,16 @@ public class AgentConversation {
         island.onChatHeard(this::heardIslandChat);
     }
     /** 시연 주민이 섬 채팅의 정해진 질문에 답하기까지의 간격 (진행자 말이 먼저 보이게) */
-    static final long DEMO_ANSWER_DELAY_MS=900;
+    static final long DEMO_ANSWER_DELAY_MS=1300;
     /** 시연 NPC 종빈 · 현민 (서버 하드코딩 NPC, demo/DemoTrio). 없으면 나현만. */
     private com.ssafy.seoulisland.demo.DemoTrio trio;
     @org.springframework.beans.factory.annotation.Autowired(required=false) void trio(com.ssafy.seoulisland.demo.DemoTrio value){trio=value;}
     /** 전체 질문에 여러 명이 답할 때 사이 간격 */
-    static final long DEMO_ANSWER_GAP_MS=1000;
+    static final long DEMO_ANSWER_GAP_MS=1600;
+    /** 2026-11-20 3차: 사람마다 대답 빠르기가 다르게 (진행자 말 뒤 더하는 시간 · 앞사람 뒤 간격에 더함) */
+    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"종빈",900L);
+    /** 매번 똑같은 박자가 아니게 더하는 0 ~ 이 값(ms) */
+    static final long DEMO_ANSWER_JITTER_MS=500;
     /** 따라오는 시연 주민 한 명: 나현(에이전트, agent) 또는 종빈 · 현민(npc 코드) */
     record DemoFollower(String name,UUID agent,Session session,String npc) {}
     /**
@@ -195,7 +199,8 @@ public class AgentConversation {
                 if(f.agent()!=null && parsed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(f.agent());
                 if(line.isBlank() && parsed.emote()==null)continue;
                 var agentResident=a;
-                long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++;
+                long pace=DEMO_ANSWER_PACE_MS.getOrDefault(f.agent()!=null?"나현":name,0L);
+                long delay=DEMO_ANSWER_DELAY_MS+DEMO_ANSWER_GAP_MS*order++ +pace+java.util.concurrent.ThreadLocalRandom.current().nextLong(DEMO_ANSWER_JITTER_MS+1);
                 replyClock.schedule(()->turnWorkers.execute(()->{
                     try{
                         if(agentResident!=null){
