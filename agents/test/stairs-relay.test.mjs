@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StairsInput, stairLayout, stairsRandom, STAIRS_INPUT } from '../core/stairs-layout.mjs';
+import { StairsInput, stairLayout, stairsRandom, initialStairDirection, STAIRS_INPUT } from '../core/stairs-layout.mjs';
 import { StairsRelayResident } from '../stairs-relay.mjs';
 const id='00000000-0000-4000-8000-000000000001';
 const state=()=>({id,you:'ai',phase:'playing',seed:4,players:[{id:'ai',team:0,leg:0,connected:true,acceptedSteps:2}],race:[{floor:0,leg:0,baton:0,done:false}]});
@@ -15,6 +15,11 @@ test('visible layout stays bounded and deterministic; only legal acknowledged st
     const r=state();mutate(r);now+=1000;assert.equal(new StairsInput({now:()=>now-1000}).observe(r),null);
   }
   assert.ok(1000/STAIRS_INPUT.maxPerSecond>=250);
+});
+test('opening climb faces the first generated stair so it needs no turn first',()=>{
+  assert.equal(initialStairDirection([{dir:0},{dir:1}]),1);
+  assert.equal(initialStairDirection([{dir:0},{dir:-1}]),-1);
+  assert.equal(initialStairDirection(null),1);
 });
 test('lost input reconnect retries the same sequence; missing ACK has a finite failure',()=>{
   let now=0;const r=state(),input=new StairsInput({now:()=>now,random:()=>.5});now=300;

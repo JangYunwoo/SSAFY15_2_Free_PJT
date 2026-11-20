@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { stairLayout, TOP, SX, SY } from '../src/game/minigames/stairsLayout.js';
+import { stairLayout, initialStairDirection, TOP, SX, SY } from '../src/game/minigames/stairsLayout.js';
 import { StairsRelayClient, stairsSocketUrl, companionRelayInviteOrder } from '../src/game/minigames/stairsRelayClient.js';
 import { rng } from '../src/game/textures.js';
 import RULES from '../../shared/stairs-relay.json' with { type: 'json' };
@@ -30,6 +30,14 @@ test('same seed → the same stairs for both teams · narrower towers stay insid
   }
   const solo = stairLayout(rng(5));
   assert.ok(solo.every((s) => Math.abs(s.x) <= 5), 'solo keeps its wider zigzag');
+});
+
+test('solo stairs begin facing the first generated stair, so Space climbs immediately', () => {
+  assert.equal(initialStairDirection([{ dir: 0 }, { dir: 1 }]), 1);
+  assert.equal(initialStairDirection([{ dir: 0 }, { dir: -1 }]), -1);
+  assert.equal(initialStairDirection(null), 1, 'invalid layout retains the safe default');
+  const stairs = read('../src/game/minigames/stairs.js');
+  assert.match(stairs, /this\.facing = initialStairDirection\(this\.stairs\)/);
 });
 
 test('client talks to /stairs and only sends step · start · team', () => {

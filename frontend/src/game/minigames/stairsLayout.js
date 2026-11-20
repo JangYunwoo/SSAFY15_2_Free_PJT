@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rbox, toonMat } from '../toon.js';
 import { signTexture } from '../textures.js';
-export { stairLayout } from '../../../../agents/core/stairs-layout.mjs';
+export { stairLayout, initialStairDirection } from '../../../../agents/core/stairs-layout.mjs';
 
 // 63빌딩 무한의 계단: 계단 배치 · 계단 메시 (혼자 하기 stairs.js · 팀 이어달리기 stairsRelay.js 가 같이 씀)
 //  이어달리기는 서버가 준 seed 로 두 팀이 똑같은 계단을 오름 (rand = textures.rng(seed))
