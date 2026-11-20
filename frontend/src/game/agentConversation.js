@@ -112,6 +112,7 @@ export class AgentConversationClient {
   startScriptedRide() { return this.scriptedAction('/agent-conversations/scripted-ride'); }
   startScriptedHome(spaceId) { return this.scriptedAction('/agent-conversations/scripted-home',{spaceId}); }
   startScriptedStairs() { return this.scriptedAction('/agent-conversations/scripted-stairs'); }
+  startFollowingStairs() { return this.scriptedAction('/agent-conversations/follow-stairs'); }
   startScriptedRace() { return this.scriptedAction('/agent-conversations/scripted-race'); }
   async address(text) {
     this.lastAddressFailure=null;

@@ -84,10 +84,10 @@ test('silent scripted companion can join the 63-building and arcade racing rooms
   const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
   const stairs=readFileSync(new URL('../src/game/minigames/stairsRelay.js',import.meta.url),'utf8');
   const racing=readFileSync(new URL('../src/racing/center/RacingCenter.ts',import.meta.url),'utf8');
-  assert.match(engine,/scriptedStairs: \(\) => agentConversation\?\.startScriptedStairs\(\)/);
+  assert.match(engine,/followingStairs: \(\) => agentConversation\?\.startFollowingStairs\(\)/);
   assert.match(engine,/scriptedRace: \(\) => agentConversation\?\.startScriptedRace\(\)/);
-  assert.match(client,/scripted-stairs/);assert.match(client,/scripted-race/);
-  assert.match(stairs,/ctx\.scriptedStairs\?\.\(\)\.catch/);
+  assert.match(client,/follow-stairs/);assert.match(client,/scripted-stairs/);assert.match(client,/scripted-race/);
+  assert.match(stairs,/const updated=await this\.ctx\.followingStairs\?\.\(\)/);
   assert.match(racing,/opts\.scriptedRace\?\.\(\)\.catch/);
 });
 

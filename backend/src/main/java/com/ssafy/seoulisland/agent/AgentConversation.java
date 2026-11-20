@@ -398,20 +398,33 @@ public class AgentConversation {
      * The silent companion may cross into a game even though the player is no longer in the same island place.
      * It deliberately does not re-run {@link #validate}: the normal conversation cleanup owns the session lifetime.
      */
-    private UUID scriptedAgentInSession(UUID me){
+    private UUID followingAgentInSession(UUID me){
         synchronized(this){
             Session session=sessions.get(me);long now=System.currentTimeMillis();
-            if(session==null || !session.scripted || !session.agent.equals(scriptedCompanion()) || now-session.touched>TTL)
-                throw fail(409,"SESSION_EXPIRED","나현을 먼저 더블클릭해 동행을 시작해 주세요.");
+            if(session==null || !session.scripted || now-session.touched>TTL)
+                throw fail(409,"SESSION_EXPIRED","동행 중인 AI 주민을 먼저 더블클릭해 주세요.");
             session.touched=now;session.activeAt=now;
             return session.agent;
         }
+    }
+    private UUID scriptedAgentInSession(UUID me){
+        UUID agent=followingAgentInSession(me);
+        if(!agent.equals(scriptedCompanion()))throw fail(409,"SESSION_EXPIRED","나현을 먼저 더블클릭해 동행을 시작해 주세요.");
+        return agent;
     }
     /** Put only the presentation companion into the present 63-building room as a server-controlled runner. */
     public Map<String,Object> startScriptedStairs(UUID me){
         StairsRelayService service=stairs==null?null:stairs.getIfAvailable();
         if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 63빌딩 방에 함께 들어가기 어려워요.");
         return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
+    }
+    /** 현재 나를 따라오는 AI 주민을 이름과 무관하게 63빌딩 방의 자동 주자로 넣는다. */
+    public Map<String,Object> startFollowingStairs(UUID me){
+        StairsRelayService service=stairs==null?null:stairs.getIfAvailable();
+        if(service==null || interactions==null || !interactions.enabled())throw fail(409,"INTERACTION_UNAVAILABLE","지금은 63빌딩 방에 함께 들어가기 어려워요.");
+        UUID agent=followingAgentInSession(me);
+        String name=island.conversationResidents().stream().filter(r->agent.equals(r.playerId())).map(Island.ConversationResident::name).findFirst().orElse("동행 주민");
+        return service.joinScriptedCompanion(me,agent,name);
     }
     /** Put only the presentation companion into the present arcade racing room as a server-controlled driver. */
     public Map<String,Object> startScriptedRace(UUID me){
