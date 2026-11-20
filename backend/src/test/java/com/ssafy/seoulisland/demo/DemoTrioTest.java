@@ -25,6 +25,14 @@ class DemoTrioTest {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
                 .containsExactly(tuple("현민", "사토루"), tuple("종빈", "따서갚는다니까"));
     }
+    @Test void eachHasABigFishToShowSilently() {
+        var t = trio(true);
+        t.showFish("hyunmin");
+        verify(island).announce(argThat(m -> "fish-showcase".equals(m.get("t")) && "npc-hyunmin".equals(m.get("id"))
+                && "참다랑어".equals(((Map<?, ?>) m.get("fish")).get("name")) && !m.containsKey("text")));
+        assertThat(DemoTrio.DEFS).allSatisfy(d -> assertThat(d.fish()).containsKeys("id", "speciesCode", "name", "lengthCm", "color", "shape"));
+        verify(island, never()).announce(argThat(m -> "chat".equals(m.get("t"))));
+    }
     @Test void theLookIsThePlayersLookOrTheDefaultWhenMissing() {
         when(db.sql(anyString()).param(any()).query(String.class).optional())
                 .thenReturn(Optional.of("{\"top\":\"hoodie\",\"hair\":3}"), Optional.empty());

@@ -156,6 +156,15 @@ class AgentConversationDemoInterviewTest {
         verify(trio, never()).say(any(), any());
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }
+    @Test void theFollowingNpcsBragTheirOwnFishWithoutAWordEvenWithoutNahyun() {
+        var trio = trioFollowing("현민", "종빈");
+        service.reactToFishShow(op, UUID.randomUUID());
+        try { Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 2 * AgentConversation.DEMO_BRAG_GAP_MS + 800); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        verify(trio).showFish("hyunmin");
+        verify(trio).showFish("jongbin");
+        verify(trio, never()).say(any(), any());
+        verify(island, never()).showFish(any(), any()); // 나현은 따라오지 않음
+    }
     @Test void goAheadSendsEveryoneOffWithAWaveAndNoWords() {
         var trio = trioFollowing("현민", "종빈");
         service.startScriptedFollow(op, nahyun, true);

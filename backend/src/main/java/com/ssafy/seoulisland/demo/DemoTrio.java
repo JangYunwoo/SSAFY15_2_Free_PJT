@@ -28,14 +28,21 @@ public class DemoTrio {
     private static final Logger log = LoggerFactory.getLogger(DemoTrio.class);
 
     /** 한 명의 고정 설정. home: 평소 자리 (나현 낚시 자리 -15.5, 88.5 옆 걷기 땅) · homeAnim: 평소 동작 (화면의 원격 주민 동작 이름). */
-    public record Def(String code, String name, String lookNickname, double homeX, double homeZ, double homeYaw, String homeAnim) {
+    public record Def(String code, String name, String lookNickname, double homeX, double homeZ, double homeYaw, String homeAnim, Map<String, Object> fish) {
         public String id() { return "npc-" + code; }
+    }
+    /** 자랑용 물고기 (계정이 없어 가방 · 기록에는 없다. 화면의 자랑 표시에만 쓴다). 물고기 도감(fish_species)의 큰 물고기. */
+    static Map<String, Object> fish(String code, String speciesCode, String name, int lengthCm, String color, String shape, String grade) {
+        return Map.of("id", UUID.nameUUIDFromBytes(("demo-npc-fish:" + code).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                "speciesCode", speciesCode, "name", name, "lengthCm", lengthCm, "color", color, "shape", shape, "grade", grade);
     }
     /** 대답 순서: 나현(에이전트) → 현민 → 종빈. 물은 순서도 이 목록 순서. */
     public static final List<Def> DEFS = List.of(
             // 2026-11-20 3차: 현민 = 플레이어 "사토루", 종빈 = 플레이어 "따서갚는다니까" 의 외형 그대로
-            new Def("hyunmin", "현민", "사토루", -12.5, 90.5, Math.PI, "work"),
-            new Def("jongbin", "종빈", "따서갚는다니까", -18.5, 90.5, Math.PI, "bench"));
+            new Def("hyunmin", "현민", "사토루", -12.5, 90.5, Math.PI, "work",
+                    fish("hyunmin", "BLUEFIN_TUNA", "참다랑어", 182, "#2f4f7a", "tuna", "S+")),
+            new Def("jongbin", "종빈", "따서갚는다니까", -18.5, 90.5, Math.PI, "bench",
+                    fish("jongbin", "LONGTOOTH_GROUPER", "자바리(제주 다금바리)", 94, "#6b5440", "grouper", "S+")));
 
     static final long TICK_MS = 200;
     /** 외형은 무거우니 이 간격마다 한 번 같이 보낸다 (새로 들어온 화면이 이때 그린다). */
@@ -181,6 +188,13 @@ public class DemoTrio {
     /** 섬 모두에게 감정표현 (화면은 다른 주민의 감정표현과 같은 길로 그린다) */
     public void emote(String code, String e) { Npc n = npcs.get(code); if (n != null) emote(n, e); }
     private void emote(Npc n, String e) { island.announce(Map.of("t", "emote", "id", n.def.id(), "e", e)); }
+
+    /** 물고기 자랑: 섬 모두에게 기존 자랑 표시와 같은 {t:'fish-showcase'} (말은 하지 않음) */
+    public void showFish(String code) {
+        Npc n = npcs.get(code);
+        if (n == null || n.def.fish() == null) return;
+        island.announce(Map.of("t", "fish-showcase", "id", n.def.id(), "fish", n.def.fish(), "durationMs", 8000));
+    }
 
     /** 섬 모두에게 그 NPC 이름으로 한 줄 (채팅 기록 + 말풍선) */
     public void say(String code, String text) {

@@ -636,10 +636,13 @@ public class AgentConversation {
      */
     void interviewBrag(UUID me,UUID fish){
         UUID agent=interview.agent();
-        if(agent==null || agent.equals(me))return;
-        synchronized(this){Session s=sessions.get(me);if(s==null || !s.scripted || !agent.equals(s.agent))return;}
+        boolean nahyun=agent!=null && !agent.equals(me);
+        if(nahyun)synchronized(this){Session s=sessions.get(me);nahyun=s!=null && s.scripted && agent.equals(s.agent);}
+        // 2026-11-20 3차: 따라오는 종빈 · 현민도 자기 물고기를 말없이 자랑한다 (계정이 없어 정해 둔 물고기)
+        var npcs=trio==null?List.<com.ssafy.seoulisland.demo.DemoTrio.Def>of():trio.followersOf(me);
+        if(!nahyun && npcs.isEmpty())return;
         if(!interview.firstBrag(me,fish))return;
-        replyClock.schedule(()->turnWorkers.execute(()->{
+        if(nahyun)replyClock.schedule(()->turnWorkers.execute(()->{
             try{
                 var live=island.conversationResidents();
                 var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
@@ -648,7 +651,17 @@ public class AgentConversation {
                 if(!interview.brag(agent))log.info("agent.conversation demo brag skipped user={} (no fish or show refused)",me);
             }catch(RuntimeException apart){log.debug("agent.conversation demo brag skipped user={} reason={}",me,apart.getMessage());}
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
+        int k=1;
+        for(var d:npcs){
+            long delay=FISH_SHOW_REPLY_DELAY_MS+DEMO_BRAG_GAP_MS*k++;
+            replyClock.schedule(()->turnWorkers.execute(()->{
+                try{trio.showFish(d.code());}
+                catch(RuntimeException apart){log.debug("agent.conversation demo npc brag skipped user={} reason={}",me,apart.getMessage());}
+            }),delay,TimeUnit.MILLISECONDS);
+        }
     }
+    /** 여러 명이 자랑할 때 사이 간격 */
+    static final long DEMO_BRAG_GAP_MS=900;
     /** 물고기 자랑이 보이는 거리 (Island.showFish 와 같음) */
     static final double FISH_SHOW_RANGE=70;
     public void close(UUID me,Close request) {
