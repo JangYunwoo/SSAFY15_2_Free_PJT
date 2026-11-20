@@ -219,6 +219,10 @@ public class DemoTrio {
     public synchronized List<Def> followersOf(UUID me) {
         return npcs.values().stream().filter(n -> n.mode == Mode.FOLLOW && me.equals(n.owner)).map(n -> n.def).toList();
     }
+    /** since 이전부터 따라오던 NPC 들만 (그 뒤에 부른 NPC 는 그 전에 한 말에 답하지 않음) */
+    public synchronized List<Def> followersOf(UUID me, long since) {
+        return npcs.values().stream().filter(n -> n.mode == Mode.FOLLOW && me.equals(n.owner) && n.since <= since).map(n -> n.def).toList();
+    }
 
     /** 섬 모두에게 감정표현 (화면은 다른 주민의 감정표현과 같은 길로 그린다) */
     public void emote(String code, String e) { Npc n = npcs.get(code); if (n != null) emote(n, e); }

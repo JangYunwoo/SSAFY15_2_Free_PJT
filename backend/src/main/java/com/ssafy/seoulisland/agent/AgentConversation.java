@@ -94,6 +94,8 @@ public class AgentConversation {
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(AgentConversation.class);
     static final class Session {
         UUID id=UUID.randomUUID();
+        /** 만든 때 (시연: 이 뒤에 들은 말에만 답한다 — 따라오기 전에 한 말에 늦게 답하지 않게) */
+        final long born=System.currentTimeMillis();
         UUID agent;
         String userConnection, agentConnection, place;
         long touched=System.currentTimeMillis();
@@ -190,21 +192,24 @@ public class AgentConversation {
         if(interview==null || !interview.active() || text==null || text.isBlank())return;
         // 섬 잠금 안에서 불린다: 여기서는 어떤 잠금도 잡지 않고 바로 다른 스레드로 넘긴다.
         // (이 객체 · DemoTrio 잠금은 잡은 채로 섬을 부르는 곳이 있어, 여기서 잡으면 서로 기다리며 멈출 수 있다)
+        long heardAt=System.currentTimeMillis();
         try{turnWorkers.execute(()->{
             Session s;synchronized(this){s=sessions.get(me);}
-            boolean nahyun=s!=null && s.scripted && silentDemo(s.agent);
-            if(nahyun || trio!=null)answerDemoQuestion(me,nahyun?s:null,text);
+            // 들은 뒤에 시작한 동행은 이 말에 답하지 않는다 (따라오기 전에 한 말)
+            boolean nahyun=s!=null && s.scripted && s.born<=heardAt && silentDemo(s.agent);
+            if(nahyun || trio!=null)answerDemoQuestion(me,nahyun?s:null,text,heardAt);
         });}
         catch(java.util.concurrent.RejectedExecutionException busy){log.info("agent.conversation demo answer skipped user={} (busy)",me);}
     }
-    void answerDemoQuestion(UUID me,Session s,String text){
+    void answerDemoQuestion(UUID me,Session s,String text){answerDemoQuestion(me,s,text,Long.MAX_VALUE);}
+    void answerDemoQuestion(UUID me,Session s,String text,long heardAt){
         try{
             var live=island.conversationResidents();
             var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
             if(u==null)return;
             List<DemoFollower> followers=new ArrayList<>();
             synchronized(this){if(s!=null && sessions.get(me)==s)followers.add(new DemoFollower(null,s.agent,s,null));}
-            if(trio!=null)for(var d:trio.followersOf(me))followers.add(new DemoFollower(d.name(),null,null,d.code()));
+            if(trio!=null)for(var d:trio.followersOf(me,heardAt))followers.add(new DemoFollower(d.name(),null,null,d.code()));
             int order=0;
             for(var f:followers){
                 ConversationResident a=null;String name=f.name();

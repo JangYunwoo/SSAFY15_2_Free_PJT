@@ -117,6 +117,7 @@ class AgentConversationDemoInterviewTest {
         List<com.ssafy.seoulisland.demo.DemoTrio.Def> defs = new ArrayList<>();
         for (var d : com.ssafy.seoulisland.demo.DemoTrio.DEFS) if (List.of(names).contains(d.name())) defs.add(d);
         when(trio.followersOf(op)).thenReturn(defs);
+        when(trio.followersOf(eq(op), anyLong())).thenReturn(defs);
         service.trio(trio);
         return trio;
     }
