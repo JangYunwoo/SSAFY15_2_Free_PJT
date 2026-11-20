@@ -4088,7 +4088,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 감정 표현 몸 동작: 서 있을 때만 · 걷기 · 점프 · 앉기 · 차 · 낚시 · 공사 일을 하면 바로 그침 (말풍선은 그대로)
     const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
     if (!em) myEmote = null;
-    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
+    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em, dozing: devDoze });
     const fishNight = dayNight.sample(gameMinutes / 60).night;
     if (seaFishing.active) seaFishing.setNight(fishNight); // 밤엔 찌 케미가 형광
     others.night = fishNight; // 다른 주민 찌도 같이
