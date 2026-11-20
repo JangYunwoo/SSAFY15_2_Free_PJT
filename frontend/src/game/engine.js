@@ -1372,7 +1372,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const c = companion.current(), sim = companionBoatSim;
     if (sim && (!b || !c || c.version !== sim.version)) {
       sim.boat.dispose(); hideCompanion(sim.who, false); companionBoatSim = null;
-      if (companion.same(sim.version)) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 배에서 내려 다시 따라와요`); }
+      if (companion.same(sim.version)) companion.activity('walk', 'world'); // 2026-11-20: 안내 없이 내려서 다시 따라옴
     }
     if (!b || !c) return;
     if (!companionBoatSim) {
@@ -1380,8 +1380,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         nav: (x, z) => world.boatNav(x, z), scale: ACTOR });
       if (!boat.boat) return;
       companionBoatSim = { boat, who: c, version: c.version };
-      hideCompanion(c, true); companion.activity('boat', 'world');
-      toast(`${c.name} 님은 다른 배를 타고 따라와요`);
+      hideCompanion(c, true); companion.activity('boat', 'world'); // 2026-11-20: 안내 없이 다른 배를 타고 따라옴
     }
     companionBoatSim.boat.update(dt, t, { x: b.x, z: b.z, heading: b.heading, speed: b.speed }, seaFishing.active);
   }
