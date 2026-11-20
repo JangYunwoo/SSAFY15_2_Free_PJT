@@ -995,7 +995,10 @@ export class Life {
     try { return await this.runSkill(fishingSkill, resume?.castsLeft ? { castsLeft: resume.castsLeft } : {}); }
     finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
-      this.wander.rest = this.rand(3, 12);
+      // 시연 고정 낚시 주민(나현)은 한 번 낚시를 마칠 때마다 일반 생활 일정으로
+      // 넘어가지 않는다. 다음 루프에서 같은 자리의 fishing 작업을 바로 다시 받아
+      // 계속 낚시하는 모습으로 남는다. 동행·미니게임 이후의 별도 대기는 그대로 둔다.
+      this.wander.rest = this.fixedFishSpot ? 0 : this.rand(3, 12);
     }
   }
 
