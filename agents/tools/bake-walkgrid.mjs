@@ -3,7 +3,7 @@
 //  에이전트 걷기 지도 굽기 → agents/data/walkgrid.json
 //
 //  게임의 "걸을 수 있나" 판정(world.canWalk)은 3D 건물 충돌체로 만들어져 화면 없이 못 쓴다.
-//  그래서 지도 칸(seoulMap) 중 건물이 서지 않는 칸만 쓴다: 차도 · 산책로 · 광장 · 한강/도로 보행교 상판 (명소 건물 자리는 뺌).
+//  그래서 지도 칸(seoulMap) 중 건물이 서지 않는 칸만 쓴다: 차도 · 산책로 · 광장 · 한강 다리 상판 (명소 건물 자리는 뺌).
 //  그중 가장 큰 이어진 덩어리 하나만 남긴다 (에이전트가 강 건너 끊긴 곳에 갇히지 않게).
 //  운영 서버에는 agents/ 폴더만 가므로 프론트 코드를 실행 중에 읽지 않고, 여기서 한 번 구워 둔다.
 //
@@ -22,7 +22,6 @@ const { seaFishingSpot } = await import(pathToFileURL(join(FRONT, 'game', 'seaFi
 
 const WALK_TILES = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
 const HAN_BRIDGE = 1;
-const STREAM_BRIDGE = 2;
 const LANDMARK_PAD = 0.5; // 명소 건물 둘레에서 이만큼 더 떨어져 걷게
 
 const map = new SeoulMap();
@@ -32,15 +31,18 @@ const deck = bridgeDeckSpans(map).heightAt;
 const groundY = (i, x, z) => (map.tile[i] === T.BRIDGE ? deck(i, x, z) : ter.heightAt(x, z));
 const center = (i) => ({ x: (i % NX) - HX + 0.5, z: Math.floor(i / NX) - HZ + 0.5 });
 const inLandmark = (x, z) => LANDMARKS.some((l) => Math.abs(x - l.x) < l.hw + LANDMARK_PAD && Math.abs(z - l.z) < l.hd + LANDMARK_PAD);
-// 한강 다리는 모두, 하천 다리 중에는 실제 도로로 이어진 다리만 이동 경로로 쓴다.
-// 철교·보행 전용 다리를 열면 NPC가 플레이어가 갈 수 없는 곳으로 갈 수 있다.
-const isWalkBridge = (i) => map.bkind[i] === HAN_BRIDGE
-  || (map.bkind[i] === STREAM_BRIDGE && map.roadClass[i] > 0 && !map.footOnly[i]);
+// 63빌딩 동쪽 작은 도로 다리. 전체 하천 다리를 넣으면 고립된 다리 덩어리까지
+// 주 이동망에 합쳐져 시장·집 경로가 달라진다. 실제 도로 다리인 이 칸만 더한다.
+const isB63RoadBridge = (i) => {
+  if (map.bkind[i] !== 2 || map.roadClass[i] <= 0 || map.footOnly[i]) return false;
+  const { x, z } = center(i);
+  return x >= -29.5 && x <= -28.5 && z >= 74.5 && z <= 78.5;
+};
 
 const ok = new Uint8Array(NX * NZ);
 for (let i = 0; i < ok.length; i++) {
   if (!WALK_TILES.has(map.tile[i])) continue;
-  if (map.tile[i] === T.BRIDGE && !isWalkBridge(i)) continue;
+  if (map.tile[i] === T.BRIDGE && map.bkind[i] !== HAN_BRIDGE) continue;
   const { x, z } = center(i);
   if (!inLandmark(x, z)) ok[i] = 1;
 }
@@ -66,6 +68,10 @@ for (let s = 0; s < ok.length; s++) {
   sizes.push(n);
 }
 const main = sizes.indexOf(Math.max(...sizes));
+
+// 주 이동 덩어리를 정한 뒤 63빌딩 다리만 이어 붙인다. 앞 단계에서 작은 다리를
+// 먼저 섞으면 서로 고립된 구역이 연결돼 '가장 큰 덩어리' 자체가 바뀔 수 있다.
+for (let i = 0; i < ok.length; i++) if (isB63RoadBridge(i)) comp[i] = main;
 
 const bits = new Uint8Array(Math.ceil(ok.length / 8));
 const heights = {};
