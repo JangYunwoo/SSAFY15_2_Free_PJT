@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { companionGameReturnSpot } from '../src/game/companionGameReturn.js';
+import { companionGameReturnSpot, shouldKeepCompanionSession } from '../src/game/companionGameReturn.js';
 
 test('game return places the companion beside, never on top of, the player', () => {
   const spot = companionGameReturnSpot({ x: 10, z: 20 }, point => point);
@@ -16,4 +16,12 @@ test('blocked first return point tries the next safe entrance-side position', ()
 test('invalid player or unavailable safe positions leave the NPC where it is', () => {
   assert.equal(companionGameReturnSpot(null, point => point), null);
   assert.equal(companionGameReturnSpot({ x: 0, z: 0 }, () => null), null);
+});
+
+test('silent companion keeps checking after returning from a game so following resumes on the island', () => {
+  const silent = { sessionId: 'nahyun', silent: true };
+  assert.equal(shouldKeepCompanionSession({ enabled: true, session: silent, mode: 'mini', online: true }), true);
+  assert.equal(shouldKeepCompanionSession({ enabled: true, session: silent, mode: 'world', online: true }), true);
+  assert.equal(shouldKeepCompanionSession({ enabled: true, session: { sessionId: 'normal' }, mode: 'world', online: true }), false);
+  assert.equal(shouldKeepCompanionSession({ enabled: true, session: silent, mode: 'world', online: false }), false);
 });
