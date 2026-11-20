@@ -26,3 +26,9 @@ test('the automatic showcase right after a catch is marked auto, so demo residen
   assert.match(engine, /void fishingApi\.showcase\(caught\.id, true\)\.catch/);
   assert.match(engine, /const fish = await fishingApi\.showcase\(id\);/);
 });
+
+test('2026-11-20: a companion boarding or leaving its own boat shows no notice', () => {
+  const afloat = engine.slice(engine.indexOf('function companionAfloat'), engine.indexOf('companion.onDisable(() => companionAfloat(0, 0, null));'));
+  assert.doesNotMatch(afloat, /toast\(/);
+  assert.match(afloat, /companion\.activity\('boat', 'world'\)/);
+});
