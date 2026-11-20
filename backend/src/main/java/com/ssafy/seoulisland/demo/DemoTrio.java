@@ -73,6 +73,8 @@ public class DemoTrio {
         long since, ownerSeenAt;
         /** 진행자 차에 탄 중 (on = 진행자 섬 id) · 이번 운전에 이미 물어봄 */
         boolean riding, rideAsked;
+        /** 진행자가 미니게임에 들어갔음 → 섬으로 돌아오면 인사하고 평소 자리로 (3차) */
+        boolean sawGame;
         String ownerPublicId;
         /** 지금 있는 곳: world 또는 진행자를 따라 들어간 집 (space:<id>) */
         String place = "world";
@@ -118,10 +120,20 @@ public class DemoTrio {
     }
     @PreDestroy void stop() { if (clock != null) clock.shutdownNow(); }
 
+    /** 틱마다 섬 주민 목록을 받는 쪽 (나현 동행의 "게임이 끝나면 돌아가기"). 이 객체 잠금 밖에서 부른다 */
+    private volatile java.util.function.Consumer<List<Island.ConversationResident>> watcher;
+    public void watch(java.util.function.Consumer<List<Island.ConversationResident>> value) { watcher = value; }
+
     /** 한 틱: 외형을 (가끔) 다시 읽고, 움직이고, 자리 · 동작을 섬 모두에게 알린다. */
-    synchronized void tick(long now) {
+    void tick(long now) {
+        var live = island.conversationResidents();
+        tick(now, live);
+        var w = watcher;
+        if (w != null) try { w.accept(live); } catch (RuntimeException e) { log.warn("시연 게임 끝 확인 실패: {}", e.toString()); }
+    }
+    private synchronized void tick(long now, List<Island.ConversationResident> live) {
         if (now - lookLoadedAt >= LOOK_REFRESH_MS) { lookLoadedAt = now; loadLooks(); }
-        if (npcs.values().stream().anyMatch(n -> n.mode != Mode.HOME)) move(now, TICK_MS / 1000.0, island.conversationResidents());
+        if (npcs.values().stream().anyMatch(n -> n.mode != Mode.HOME)) move(now, TICK_MS / 1000.0, live);
         boolean withLook = ticks++ % LOOK_EVERY_TICKS == 0;
         island.announce(Map.of("t", "demo-npc", "list", wire(now, withLook)));
     }
@@ -191,7 +203,7 @@ public class DemoTrio {
     public synchronized void leave(String code, long now) { Npc n = npcs.get(code); if (n != null && n.mode == Mode.FOLLOW) leave(n, now); }
     private void leave(Npc n, long now) {
         emote(n, "wave");
-        n.riding = false; n.rideAsked = false;
+        n.riding = false; n.rideAsked = false; n.sawGame = false;
         if (!"world".equals(n.place) && !n.trail.isEmpty()) {
             // 집 안에서 헤어짐: 문 앞(들어온 자리)으로 나와서 섬의 길을 거꾸로 걸어간다
             double[] door = n.trail.getLast();
@@ -245,7 +257,9 @@ public class DemoTrio {
         // 2026-11-20 3차: 진행자가 집에 들어가면 같이 들어가 집 안을 둘러보고, 나오면 같이 나온다
         if (owner.place().startsWith("space:")) { inside(n, owner, now, dt); return; }
         // 진행자가 게임 · 가게 안: 들어가지 않고 그 자리(입구 근처)에서 기다린다
-        if (!"world".equals(owner.place())) { n.anim = "idle"; return; }
+        if (!"world".equals(owner.place())) { if (owner.place().startsWith("mini:")) n.sawGame = true; n.anim = "idle"; return; }
+        // 3차: 미니게임이 끝나고 진행자가 섬으로 돌아오면 인사하고 각자 평소 자리로
+        if (n.sawGame) { leave(n, now); return; }
         if (!"world".equals(n.place)) {
             // 집에서 같이 나옴: 진행자 옆(문 앞)에 서서 다시 따라온다
             n.place = "world"; n.x = owner.x() + 0.8 * (slot(n) == 0 ? 1 : -1); n.z = owner.z() + 0.6;

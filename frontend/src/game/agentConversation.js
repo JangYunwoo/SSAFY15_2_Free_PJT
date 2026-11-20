@@ -223,6 +223,8 @@ export class AgentConversationClient {
       this.update({...this.state,interaction,pauseError:result.pauseError??null});this.announceStatus();
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
+        // 시연: 미니게임이 끝나 나현이 인사하고 돌아감 (서버가 동행을 닫음) → 안내 없이 끝
+        if(e.code==='DEMO_ENDED'){this.epoch++;this.update(null);return;}
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
         else {this.update({...this.state,error:e.message});diagnose('연결 확인', e);}
       }

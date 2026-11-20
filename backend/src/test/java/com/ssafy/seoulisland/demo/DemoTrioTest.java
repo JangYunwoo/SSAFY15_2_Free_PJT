@@ -232,4 +232,25 @@ class DemoTrioTest {
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
         assertThat(pos(t, "hyunmin")).containsExactly(-12.5, 90.5);
     }
+    // ── 게임이 끝나면 각자 자리로 (3차) ──
+    @Test void afterAMinigameTheyWaveAndGoHome() {
+        var t = live(-12.5, 93);
+        long[] clock = {0};
+        t.toggle(me, "hyunmin", 0);
+        live.set(0, at(me, 0, 0, "mini:stairsrelay"));
+        for (int k = 0; k < 5; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
+        assertThat(t.followersOf(me)).as("게임 중에는 기다림").hasSize(1);
+        live.set(0, at(me, -12.5, 94, "world"));
+        clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]);
+        assertThat(t.followersOf(me)).isEmpty();
+        assertThat(t.npcs.get("hyunmin").mode).isIn(DemoTrio.Mode.RETURN, DemoTrio.Mode.HOME);
+        verify(island, times(2)).announce(argThat(m -> "emote".equals(m.get("t")) && "wave".equals(m.get("e"))));
+    }
+    @Test void theWatcherSeesTheResidentsEachTickOutsideTheLock() {
+        var t = live(-12.5, 93);
+        List<Integer> seen = new ArrayList<>();
+        t.watch(list -> { assertThat(Thread.holdsLock(t)).isFalse(); seen.add(list.size()); });
+        t.tick(200);
+        assertThat(seen).containsExactly(2);
+    }
 }
