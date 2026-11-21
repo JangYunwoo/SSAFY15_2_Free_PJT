@@ -9,7 +9,8 @@ import { vcMat } from './city.js';
 import { benchGeo, benchSpot } from './props.js';
 
 /** 벤치 가운데 · 앞(+z)이 ry 쪽 = 길 쪽 */
-export const DEMO_NPC_BENCH = Object.freeze({ x: -24.5, z: 89.6, ry: 2.36 });
+// 11-22: 단풍나무(-21.5, 91.1)와 초록나무(-23.56, 88.37) 가운데 · 올림픽대로 가장자리에서 1.4m (예전 -24.5, 89.6 은 초록나무 뒤에 가려짐) · 그 구간 도로를 봄
+export const DEMO_NPC_BENCH = Object.freeze({ x: -22.53, z: 89.74, ry: 2.54 });
 /** 벤치 두 자리 [x, z] (props.benchSpot 의 seats): [0] 현민 · [1] 다영 */
 export const DEMO_NPC_BENCH_SEATS = Object.freeze(benchSpot(DEMO_NPC_BENCH.x, DEMO_NPC_BENCH.z, DEMO_NPC_BENCH.ry).seats.map((s) => Object.freeze(s)));
 const FLOWER_CLEAR = 1.3;

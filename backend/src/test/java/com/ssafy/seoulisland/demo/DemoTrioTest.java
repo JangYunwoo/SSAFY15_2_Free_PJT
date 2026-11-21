@@ -19,7 +19,7 @@ class DemoTrioTest {
         assertThat(list).extracting(e -> e.get("id")).containsExactly("npc-hyunmin", "npc-jongbin");
         assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "다영");
         assertThat(list).extracting(e -> e.get("a")).containsExactly("bench", "bench"); // 2026-11-22: 둘 다 길가 벤치에 앉아 있음
-        assertThat(list.getFirst()).containsEntry("x", -24.22).containsEntry("z", 89.92).containsEntry("yaw", 2.36).containsEntry("pl", "world").doesNotContainKey("look");
+        assertThat(list.getFirst()).containsEntry("x", -22.2).containsEntry("z", 90.0).containsEntry("yaw", 2.54).containsEntry("pl", "world").doesNotContainKey("look");
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
@@ -151,7 +151,7 @@ class DemoTrioTest {
         var n = t.npcs.get("hyunmin");
         assertThat(n.mode).isEqualTo(DemoTrio.Mode.HOME);
         assertThat(n.anim).isEqualTo("bench");
-        assertThat(new double[]{n.x, n.z}).containsExactly(-24.22, 89.92);
+        assertThat(new double[]{n.x, n.z}).containsExactly(-22.2, 90.0);
     }
     @Test void aLostPresenterEndsTheFollow() {
         var t = live(-12.5, 93);
@@ -238,7 +238,7 @@ class DemoTrioTest {
         t.toggle(me, "hyunmin", clock[0]);
         assertThat(t.npcs.get("hyunmin").place).isEqualTo("world");
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
-        assertThat(pos(t, "hyunmin")).containsExactly(-24.22, 89.92);
+        assertThat(pos(t, "hyunmin")).containsExactly(-22.2, 90.0);
     }
     // ── 게임이 끝나면 각자 자리로 (3차) ──
     @Test void afterAMinigameTheyComeOutAndKeepFollowingWithoutAWave() {

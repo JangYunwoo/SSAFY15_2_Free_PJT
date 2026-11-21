@@ -6,7 +6,7 @@ import { DEMO_NPC_BENCH, DEMO_NPC_BENCH_SEATS, buildDemoNpcBench } from '../src/
 // 서버 DemoTrio.DEFS 의 평소 자리 (code → [x, z, yaw, anim])
 const java = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/demo/DemoTrio.java', import.meta.url), 'utf8');
 const home = (code) => {
-  const m = java.match(new RegExp(`new Def\\("${code}",\\s*"[^"]*",\\s*"[^"]*",\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*"(\\w+)"`));
+  const m = java.match(new RegExp(`new Def\\("${code}",\\s*"[^"]*",\\s*(?:"[^"]*"|[\\w.]+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*"(\\w+)"`));
   assert.ok(m, `DemoTrio.DEFS 에 ${code}`);
   return { x: Number(m[1]), z: Number(m[2]), yaw: Number(m[3]), anim: m[4] };
 };
