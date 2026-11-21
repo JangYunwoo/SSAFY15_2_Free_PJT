@@ -159,7 +159,7 @@ const topHem = (it) => it?.len ?? -0.12;
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood', 'raincoat']);
 // 머리 전체를 감싸는 탈 · 털 후드: 양갈래도 모자 속으로 (그리지 않음)
 const FULL_HOODS = new Set(['fishhood', 'ramhood', 'bearfurhood']);
-const COVER_HATS = new Set(['fishhood', 'ramhood', 'bearfurhood', 'bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+const COVER_HATS = new Set(['propcap', 'fishhood', 'ramhood', 'bearfurhood', 'bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -167,6 +167,8 @@ const sph = (w = 16, h = 12) => (GC[`s${w}`] ||= new THREE.SphereGeometry(1, w, 
 const cyl = (t, b, seg = 12) => (GC[`c${t}_${b}_${seg}`] ||= new THREE.CylinderGeometry(t, b, 1, seg));
 const cone = (seg = 10) => (GC[`k${seg}`] ||= new THREE.ConeGeometry(1, 1, seg));
 const halfSph = () => (GC.half ||= new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2));
+// 볼캡 크라운 한 쪽 (6쪽 중 i번째 · 반구를 60° 씩) — 0번은 정면 이음선 바로 왼쪽(-x) · 프로펠러 캡 패널 색을 쪽마다 다르게
+const capPanel = (i) => (GC[`capPanel${i}`] ||= new THREE.SphereGeometry(1, 6, 10, Math.PI / 6 + (i * Math.PI) / 3, Math.PI / 3, 0, Math.PI / 2));
 const torus = (arc = Math.PI * 2, tube = 0.22) => (GC[`t${arc.toFixed(2)}_${tube}`] ||= new THREE.TorusGeometry(1, tube, 8, 20, arc));
 const box = () => (GC.box ||= new THREE.BoxGeometry(1, 1, 1));
 const blushM = () => (GC.blush ||= basic({ color: '#ff8fa3', transparent: true, opacity: 0.55 }));
@@ -502,7 +504,7 @@ const HAT_POSE = {
   brim: hatPose('brim', 1.15, -0.025, [1.18, 1.15, 1.2]),
   newsboy: hatPose('newsboy', 1.0, HAT_TILT),
 };
-const hatWearingPose = (it) => it?.style === 'cap' ? HAT_POSE.cap
+const hatWearingPose = (it) => it?.style === 'cap' || it?.style === 'propcap' ? HAT_POSE.cap
   : ['straw', 'boater'].includes(it?.style) ? HAT_POSE.brim
   : it?.style === 'beret' && it.brim ? HAT_POSE.newsboy : HAT_POSE.base;
 // 원반 대신 크라운 앞면을 감싸는 얇은 챙. 가운데는 둥글고 끝은 살짝 아래로 휜다.
@@ -3948,6 +3950,24 @@ export class Avatar {
       const visor = add(h, capVisorGeo(), shade(c[0], -0.06), 0, lift, 0, 1); visor.userData.capVisor = true;
       if (c[2]) { const under = add(h, capVisorGeo(), c[2], 0, lift - 0.17, 0, 1); under.userData.capVisor = true; }
       add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 2.6 + ch + lift, -0.2, 0.6);
+    } else if (it.style === 'propcap') {
+      // 프로펠러 볼캡 (발표자 등장 모자): 볼캡과 같은 크라운 · 챙 · 쓰는 자리, 6쪽 패널을 노랑 · 빨강 · 파랑으로 번갈아 · 초록 챙
+      //  정수리에 파란 프로펠러: 짧은 막대 · 노란 구슬 · 가늘고 긴 날개 둘 (살짝 비틀림) · 꼭대기 작은 구슬
+      //  colors: [패널1 노랑, 패널2 빨강, 패널3 파랑, 챙 초록, 프로펠러 파랑, 구슬 노랑]
+      const [p0, p1, p2, brimC = '#2f6b45', blade = '#3a5fd9', bead = '#f2c84b'] = c, ch = 4.2, panels = [p0, p1, p2];
+      for (let i = 0; i < 6; i++) add(h, capPanel(i), panels[i % 3], 0, 2.6 + lift, -0.2, 5.6, ch, 5.6);
+      const band = add(h, torus(Math.PI * 2, 0.018), shade(p2, -0.12), 0, 2.63 + lift, -0.2, 5.55, 5.55, 5.55);
+      band.rotation.x = Math.PI / 2;
+      const visor = add(h, capVisorGeo(), brimC, 0, lift, 0, 1); visor.userData.capVisor = true;
+      const under = add(h, capVisorGeo(), shade(brimC, -0.12), 0, lift - 0.17, 0, 1); under.userData.capVisor = true;
+      const top = 2.6 + ch + lift;
+      add(h, sph(8, 6), shade(p2, -0.1), 0, top - 0.05, -0.2, 0.55);   // 정수리 단추
+      add(h, cyl(1, 1, 8), blade, 0, top + 0.45, -0.2, 0.16, 0.9, 0.16);   // 막대
+      add(h, sph(10, 8), bead, 0, top + 0.75, -0.2, 0.36);
+      const g = new THREE.Group(); g.position.set(0, (top + 1.15) * this.s, -0.2 * this.s); g.rotation.y = 0.5; h.add(g);
+      for (const sx of [-1, 1]) add(g, sph(14, 8), blade, sx * 2.1, 0, 0, 2.0, 0.09, 0.48).rotation.x = sx * 0.28;
+      add(g, sph(10, 8), blade, 0, 0, 0, 0.32);   // 날개 가운데 축
+      add(g, sph(8, 6), bead, 0, 0.36, 0, 0.2);    // 꼭대기 구슬
     } else if (it.style === 'beanie') {
       add(h, halfSph(), c[0], 0, 2.2 + lift, -0.2, 5.7, 5.2, 5.7);
       add(h, cyl(1, 1, 22), c[0], 0, 2.4 + lift, -0.2, 5.8, 1.2, 5.8);
@@ -4234,6 +4254,19 @@ export class Avatar {
         add(head, box(), frame, ex + sx * (human ? 2.68 : 1.85), ey + 0.5, ez - 2.3, 0.1, 0.12, 4.4).rotation.y = sx * 0.08; // 다리 (귀까지)
       }
       add(head, cyl(1, 1, 6), frame, 0, human ? hc + 0.05 + EYE.drop : hc + 0.6, human ? 5.62 : 5.12, 0.08, human ? 0.7 : 0.6, 0.08).rotation.z = Math.PI / 2;
+    } else if (it.style === 'retroshades') {
+      // 빨간테 레트로 선글라스 (발표자 등장 안경): 작은 가로 타원 알 · 두꺼운 빨간 테 · 어두운 회색 알 · 굵은 다리
+      //  colors: [테, 알]
+      const human = look.type === 'human', [frame, lens = '#2c2c32'] = it.colors;
+      for (const sx of [-1, 1]) {
+        const ex = human ? sx * 2.25 : sx * 1.75, ey = human ? hc - 0.45 + EYE.drop : hc + 0.4, ez = human ? 5.65 : 5.15, k = human ? 1 : 0.72;
+        const g = new THREE.Group(); g.position.set(ex * this.s, ey * this.s, ez * this.s); g.rotation.y = sx * (human ? 0.16 : 0.1); head.add(g);
+        add(g, sph(24, 16), gradMat('#1a1a1f', lens), 0, 0, 0, 1.85 * k, 1.15 * k, 0.07 * k);
+        add(g, torus(TAU, 0.16), frame, 0, 0, 0, 1.95 * k, 1.25 * k, 1.4 * k);
+        add(g, sph(10, 8), gloss('#ffffff'), -sx * 0.7 * k, 0.45 * k, 0.1 * k, 0.4 * k, 0.18 * k, 0.02);
+        add(head, box(), frame, ex + sx * (human ? 2.1 : 1.5), ey + 0.2, ez - 2.3, 0.3, 0.42, 4.4).rotation.y = sx * 0.08; // 굵은 다리 (귀까지)
+      }
+      add(head, cyl(1, 1, 8), frame, 0, human ? hc - 0.25 + EYE.drop : hc + 0.6, human ? 5.75 : 5.2, 0.17, human ? 0.75 : 0.6, 0.17).rotation.z = Math.PI / 2;
     } else if (it.style === 'squareglasses') {
       // 빨간 둥근 사각 뿔테: 렌즈는 비워 눈이 그대로 보임 · 코다리 · 귀로 가는 다리
       const human = look.type === 'human';
@@ -4665,6 +4698,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     if (hat.style === 'boater') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.62, r * 1.45, r * 0.2, 0, 0, 7); ctx.fill(); ctx.fillRect(cx - r * 0.75, cy - r * 1.2, r * 1.5, r * 0.58); ctx.fillStyle = c[1]; ctx.fillRect(cx - r * 0.75, cy - r * 0.84, r * 1.5, r * 0.18); }
     else if (hat.style === 'straw') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.62, r * 1.45, r * 0.22, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.85, r * 0.78, r * 0.42, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = look.ribbon || c[1]; ctx.fillRect(cx - r * 0.78, cy - r * 0.8, r * 1.56, r * 0.15); }
     else if (hat.style === 'cap' || hat.style === 'beanie') { ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI, 0); ctx.fill(); if (hat.style === 'cap') { ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.35, r * 0.75, r * 0.15, 0, 0, 7); ctx.fill(); } else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy - r * 1.42, r * 0.2, 0, 7); ctx.fill(); } }
+    else if (hat.style === 'propcap') { for (let i = 0; i < 3; i++) { ctx.fillStyle = c[i]; ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.35); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI + (i * Math.PI) / 3, Math.PI + ((i + 1) * Math.PI) / 3); ctx.closePath(); ctx.fill(); } ctx.fillStyle = c[4] || '#3a5fd9'; ctx.fillRect(cx - r * 0.06, cy - r * 1.62, r * 0.12, r * 0.3); ctx.beginPath(); ctx.ellipse(cx, cy - r * 1.62, r * 0.7, r * 0.1, 0, 0, 7); ctx.fill(); }
     else if (hat.style === 'ribbonband') { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.32, cy - r * 1.12, r * 0.32, r * 0.22, -sx * 0.45, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.arc(cx, cy - r * 1.05, r * 0.13, 0, 7); ctx.fill(); }
     else if (hat.style === 'flowerpin') { for (const [dx, dy, col] of [[0.3, -0.95, c[0]], [0.52, -0.82, c[1]], [0.42, -1.1, c[3] || c[0]]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + r * dx, cy + r * dy, r * 0.13, 0, 7); ctx.fill(); } }
     else if (hat.style === 'knitbeanie') { ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 1.02, Math.PI, 0); ctx.fill(); ctx.fillRect(cx - r * 1.04, cy - r * 0.55, r * 2.08, r * 0.3); }
