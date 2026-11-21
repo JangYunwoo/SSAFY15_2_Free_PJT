@@ -537,6 +537,7 @@ export const HAT_FIT = {
   beanie: { cut: 1.8, r: dome(5.7, 2.2, 5.2), cz: -0.2 },
   beret: { cut: 2.2, r: dome(5.5, 2.6, 4.2), cz: -0.2 }, // 머리를 감싸는 띠 위는 부푼 몸통 속 (띠 아래 앞머리는 그대로)
   cap: { cut: 2.6, r: dome(5.6, 2.6, 4.2), cz: -0.2 },
+  propcap: { cut: 2.6, r: dome(5.6, 2.6, 4.2), cz: -0.2 }, // 프로펠러 볼캡: 볼캡과 같은 크라운 (모자 속 머리카락을 안으로 눌러 넣음)
   helmet: { cut: 1.25, r: dome(6.3, 1.4, 6.0), cz: -0.2 },
   straw: { cut: 0.26 * 11.3, r: (y) => (y > 0.57 * 11.3 ? 0 : 0.41 * 11.3 - 0.05 * 11.3 * Math.max(0, (y - 0.27 * 11.3) / (0.3 * 11.3))), cz: 0 }, // 챙 위는 모자 몸통 안
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE, earflapknit: FUR_BEANIE,
@@ -4255,6 +4256,8 @@ export class Avatar {
       }
       add(head, cyl(1, 1, 6), frame, 0, human ? hc + 0.05 + EYE.drop : hc + 0.6, human ? 5.62 : 5.12, 0.08, human ? 0.7 : 0.6, 0.08).rotation.z = Math.PI / 2;
     } else if (it.style === 'retroshades') {
+      // 다리 꺾임점 · 끝 (머리 중심 기준): 머리(반지름 5.7) · 옆머리(6.2) 바깥으로 벌렸다가 귀까지 · 동물은 머리가 작아 0.85 배
+      const TEMPLE = [[5.9, 4.0], [6.3, 0.4]];
       // 빨간테 레트로 선글라스 (발표자 등장 안경): 작은 가로 타원 알 · 두꺼운 빨간 테 · 어두운 회색 알 · 굵은 다리
       //  colors: [테, 알]
       const human = look.type === 'human', [frame, lens = '#2c2c32'] = it.colors;
@@ -4264,7 +4267,13 @@ export class Avatar {
         add(g, sph(24, 16), gradMat('#1a1a1f', lens), 0, 0, 0, 1.85 * k, 1.15 * k, 0.07 * k);
         add(g, torus(TAU, 0.16), frame, 0, 0, 0, 1.95 * k, 1.25 * k, 1.4 * k);
         add(g, sph(10, 8), gloss('#ffffff'), -sx * 0.7 * k, 0.45 * k, 0.1 * k, 0.4 * k, 0.18 * k, 0.02);
-        add(head, box(), frame, ex + sx * (human ? 2.1 : 1.5), ey + 0.2, ez - 2.3, 0.3, 0.42, 4.4).rotation.y = sx * 0.08; // 굵은 다리 (귀까지)
+        // 굵은 다리: 테 바깥 끝 → 머리 옆면을 따라 귀까지 (머리 속으로 묻히지 않게 바깥으로 벌려 이음)
+        const ty = ey + 0.15, pts = [[ex + sx * 1.9 * k, ez - 0.15], ...TEMPLE.map(([x, z]) => [sx * x * (human ? 1 : 0.85), z * (human ? 1 : 0.85)])];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az);
+          add(head, box(), frame, (ax + bx) / 2, ty, (az + bz) / 2, 0.3, 0.42, len + 0.2).rotation.y = Math.atan2(bx - ax, bz - az);
+          add(head, sph(10, 8), frame, ax, ty, az, 0.22, 0.24, 0.22);   // 이음매 (경첩 · 꺾임) 를 둥글게
+        }
       }
       add(head, cyl(1, 1, 8), frame, 0, human ? hc - 0.25 + EYE.drop : hc + 0.6, human ? 5.75 : 5.2, 0.17, human ? 0.75 : 0.6, 0.17).rotation.z = Math.PI / 2;
     } else if (it.style === 'squareglasses') {
