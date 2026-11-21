@@ -11,23 +11,34 @@ import * as THREE from 'three';
 import { makeChassisBody } from '../../game/vehicleChassis.js';
 import { applyFinish, finishMat } from './finish.js';
 import { regionColor } from './look.js';
+import { DONGLE, DONGLE_RED, dongleTint, makeDongleBody } from './dongleCar.js';
 
-export const CAR_BODIES = ['OPEN', 'SPORTS'];
-export const CAR_LABEL = { OPEN: '🛻 카트', SPORTS: '🏎️ 슈퍼카' };
+// DONGLE = 동글 세단 (dongleCar.js) — 차고에서 그린 자동차는 늘 이 차 (GaragePanel)
+export const CAR_BODIES = ['OPEN', 'SPORTS', DONGLE];
+export const CAR_LABEL = { OPEN: '🛻 카트', SPORTS: '🏎️ 슈퍼카', [DONGLE]: '🚗 동글 세단' };
 const DARK = 70, PAPER = 235;   // 밝기: 이보다 어두우면 윤곽선 · 바퀴, 이보다 밝으면 흰 바탕 번짐
 const lum = (hex) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11;
 
-/** 차체 · 보조 색으로 쓸 영역 번호 { body, secondary } (보조가 없으면 null). 영역은 이미 넓은 순 */
-export function carSlots(paint) {
-  const ok = paint.regions.filter((r) => { const l = lum(r.color); return l >= DARK && l <= PAPER; }).map((r) => r.id);
+const usable = (r) => { const l = lum(r.color); return l >= DARK && l <= PAPER; };
+
+/** 차체 · 보조 색으로 쓸 영역 번호 { body, secondary } (보조가 없으면 null). 영역은 이미 넓은 순
+ *  동글 세단은 차체 색만 그림에서 (범퍼는 흰색 그대로) */
+export function carSlots(paint, cls = null) {
+  const ok = paint.regions.filter(usable).map((r) => r.id);
   const body = ok[0] ?? 0;
-  return { body, secondary: ok.find((id) => id !== body) ?? null };
+  return { body, secondary: cls === DONGLE ? null : ok.find((id) => id !== body) ?? null };
+}
+
+/** 동글 세단 처음 겉모습: 차체 영역 색을 동글서울 파스텔로 (그림에 쓸 만한 색이 없으면 기본 빨강) */
+export function dongleLook(paint, slots, look) {
+  const r = paint.regions[slots.body];
+  return { ...look, regions: { ...look.regions, [String(slots.body)]: r && usable(r) ? dongleTint(r.soft) : DONGLE_RED } };
 }
 
 /** 차체 한 벌 + 이 탈것 전용 칠 재질. 반환 { body(Group), mats:{ body, sec }, size } */
 export function buildCarBody(cls, paint, slots) {
   const mats = { body: finishMat({ color: paint.regions[slots.body]?.soft ?? '#ffffff' }), sec: finishMat({ color: '#ffffff' }) };
-  const body = makeChassisBody(CAR_BODIES.includes(cls) ? cls : 'OPEN', '#ffffff');
+  const body = cls === DONGLE ? makeDongleBody() : makeChassisBody(CAR_BODIES.includes(cls) ? cls : 'OPEN', '#ffffff');
   body.traverse((o) => {
     if (!o.isMesh) return;
     if (o.userData.meshTag === 'body') o.material = mats.body;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
 import DrawnVehicleCustomizer from './DrawnVehicleCustomizer.jsx';
 import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/drawing3d/generate.js';
+import { drawnBodyOptions } from '../vehicle/drawing3d/dongleCar.js';
 import { useI18n } from '../i18n.js';
 
 const STEP_KEYS = Object.fromEntries(STEPS.map(({ id }) => [id, `drawnStep${id[0].toUpperCase()}${id.slice(1)}`]));
@@ -17,6 +18,7 @@ const FALLBACK_KEYS = {
 //  - 실패해도 오류 화면으로 끝내지 않는다: 기본 3D 실루엣 + 왜 그렇게 됐는지 안내 → 그대로 꾸미기로
 //  - 생성 결과를 바로 확정하지 않는다: 만들어지면 꾸미기 화면으로 바로 넘어감
 //  - actions(model) 으로 다 꾸민 뒤의 다음 단계 버튼(타 보기 · 저장)을 붙인다
+//  - 차고 자동차 그림(request.target 'car')은 그림 모양 대신 동글 세단 + 그림 색 (dongleCar.drawnBodyOptions)
 // ============================================================
 export default function DrawnVehicleBuild({ request, onBack, onModel, actions, symmetric = false }) {
   const { t } = useI18n();
@@ -34,7 +36,7 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions, s
       if (ac.signal.aborted) return;
       // 그림을 못 읽어도 (빈 이미지로) 진행 → 생성기가 기본 실루엣으로 바꾼다
       const model = await generateVehicle(image ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, {
-        signal: ac.signal, view: request.view ?? 'side', sideImage, category: request.category ?? 'character', chassisClass: request.chassisClass ?? 'OPEN', symmetric: symmetric === true,
+        signal: ac.signal, view: request.view ?? 'side', sideImage, ...drawnBodyOptions(request), symmetric: symmetric === true,
         onStep: (_, i) => setState((s) => ({ ...s, step: i })),
       });
       if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }

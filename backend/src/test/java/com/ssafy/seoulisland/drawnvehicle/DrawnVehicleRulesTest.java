@@ -218,6 +218,17 @@ class DrawnVehicleRulesTest {
     }
 
     @Test
+    void 동글_세단_차체는_누구나_저장할_수_있다() {
+        ObjectNode car = meshV2("chassis");
+        car.put("chassisClass", "DONGLE");
+        assertThat(check(car).errors()).isEmpty();
+        assertThat(DrawnVehicleRules.needsSupercar(car)).isFalse();
+        ObjectNode lower = meshV2("chassis");
+        lower.put("chassisClass", "dongle");
+        assertThat(check(lower).errors()).contains("mesh.chassisClass");
+    }
+
+    @Test
     void 슈퍼카_차체만_보유_확인이_필요하다() {
         ObjectNode car = meshV2("chassis");
         assertThat(DrawnVehicleRules.needsSupercar(car)).isFalse();
