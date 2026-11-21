@@ -54,7 +54,7 @@ public final class DemoCast {
         JsonNode own = null;
         if (customization != null) {
             try {
-                UUID id = db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(nickname).query(UUID.class).optional().orElse(null);
+                UUID id = db.sql(BY_NICKNAME).param(nickname).query(UUID.class).optional().orElse(null);
                 own = id == null ? null : customization.lookOf(id);
             } catch (RuntimeException e) { own = null; }
         }
@@ -63,17 +63,22 @@ public final class DemoCast {
         return dress(own, outfit);
     }
 
+    /** 닉네임으로 플레이어 찾기 · 띄어쓰기는 보지 않음 ("MC 종빈" = "MC종빈") */
+    public static final String BY_NICKNAME = "SELECT id FROM players WHERE replace(nickname,' ','')=replace(?,' ','') LIMIT 1";
+    /** 다영 외형을 가져올 플레이어 = 발표자 (2026-11-22: 다영캉 → MC 종빈으로 닉네임을 바꿈) */
+    public static final String DAYOUNG_LOOK = "MC 종빈";
+
     /** 정해 둔 옷을 입히는 시연 주민의 생김새를 못 읽었을 때 쓰는 기본 생김새 (11-19 사진의 피부 · 머리색) */
-    static final Map<String, JsonNode> FALLBACK_BASE = Map.of("다영캉", tools.jackson.databind.json.JsonMapper.builder().build().readTree("""
+    static final Map<String, JsonNode> FALLBACK_BASE = Map.of(DAYOUNG_LOOK, tools.jackson.databind.json.JsonMapper.builder().build().readTree("""
             {"type":"human","gender":"f","skin":"#d9a273","hair":"#5e3a22","fur":"#ffffff","shirt":"#ffffff","pants":"#4a6fa5","ribbon":"#ff8fa3",
              "eyes":"dot","nose":"base","mouth":"small","brows":"none","cheek":"blush","hairStyle":"short"}"""));
 
     /**
      * 2026-11-21: 그 닉네임 플레이어가 지금 입은 옷이 아니라 정해 둔 옷을 입히는 시연 주민.
-     * 다영 = 플레이어 "다영캉" 의 생김새(피부 · 머리색 · 입 등) + 11-19 옷차림 (흰 큰 리본 · 양갈래 똥머리 · 윙크 · 별 볼 ·
+     * 다영 = 발표자 플레이어(DAYOUNG_LOOK, 예전 닉네임 다영캉) 의 생김새(피부 · 머리색 · 입 등) + 11-19 옷차림 (흰 큰 리본 · 양갈래 똥머리 · 윙크 · 별 볼 ·
      * 핫핑크 후드집업 · 데님 미니스커트 · 차콜 백팩 · 흰 양말 · 카멜 모카신) · 피부는 갈색 #d9a273 으로 고정. 머리 · 눈 · 볼 아이템은 생김새 값도 같이 바꾼다 (아이템 patch).
      */
-    static final Map<String, Map<String, String>> OUTFITS = Map.of("다영캉", Map.ofEntries(
+    static final Map<String, Map<String, String>> OUTFITS = Map.of(DAYOUNG_LOOK, Map.ofEntries(
             Map.entry("hat", "bow_white_big"), Map.entry("outer", "zipup_hotpink_half"), Map.entry("bottom", "skirt_denim_mini"),
             Map.entry("bag", "backpack_charcoal"), Map.entry("socks", "socks_white"), Map.entry("shoes", "shoes_moccasin_camel"),
             Map.entry("hairItem", "hair_buns"), Map.entry("hairStyle", "buns"),

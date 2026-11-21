@@ -292,7 +292,7 @@ class StairsAgentCohortsTest {
         UUID nahyun=agents.get(2);
         when(db.sql(contains("c.login_id=?")).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(nahyun));
         UUID satoru=UUID.randomUUID();
-        when(db.sql(startsWith("SELECT id FROM players WHERE nickname")).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(satoru));
+        when(db.sql(com.ssafy.seoulisland.demo.DemoCast.BY_NICKNAME).param(any()).query(UUID.class).optional()).thenReturn(Optional.of(satoru));
         var customization=mock(com.ssafy.seoulisland.mvp.CustomizationService.class);
         when(customization.lookOf(satoru)).thenReturn(JsonMapper.builder().build().createObjectNode().put("top","hoodie"));
         cohorts.customization(customization);

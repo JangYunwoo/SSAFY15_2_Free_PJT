@@ -23,7 +23,7 @@ class DemoTrioTest {
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
-                .containsExactly(tuple("현민", "종빈 사토루"), tuple("다영", "다영캉"));
+                .containsExactly(tuple("현민", "종빈 사토루"), tuple("다영", "MC 종빈"));
     }
     @Test void eachHasABigFishToShowSilently() {
         var t = trio(true);
@@ -47,7 +47,7 @@ class DemoTrioTest {
         assertThat(list.get(0).get("look")).isEqualTo(worn);
         // 2026-11-21: 다영은 플레이어 외형을 못 찾아도 정해 둔 옷을 입은 기본 생김새 (빈 외형이면 화면이 기본 남자 모습으로 그렸다)
         assertThat(((tools.jackson.databind.JsonNode) list.get(1).get("look")).path("outer").asText()).isEqualTo("zipup_hotpink_half");
-        verify(db, atLeastOnce()).sql("SELECT id FROM players WHERE nickname=? LIMIT 1");
+        verify(db, atLeastOnce()).sql(DemoCast.BY_NICKNAME);
     }
     @Test void aBrokenLookNeverStopsThem() {
         when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenThrow(new IllegalStateException("db down"));
