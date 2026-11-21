@@ -43,6 +43,7 @@ import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
 import { classifyGround, groundFields, takeGroundBake, GROUND_KINDS, GROUND_BLOCK } from './groundKinds.js';
 import { buildYeouidoRestSpots } from './yeouidoRestSpot.js';
+import { buildDemoNpcBench } from './demoNpcBench.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers, roadApronTiles } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
@@ -594,6 +595,7 @@ export class World {
     }
     for (const list of cells.values()) buildTrees(this, this.map, list);
     buildProps(this); // 벤치·덤불·꽃 화분 (꽃보다 먼저 자리를 잡음)
+    buildDemoNpcBench(this); // 시연 NPC 현민 · 다영이 앉는 벤치 (demoNpcBench.js) · 소품 다음이라 섬 무작위 배치는 그대로 · 꽃보다 먼저
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();
