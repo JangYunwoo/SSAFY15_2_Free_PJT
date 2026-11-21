@@ -16,7 +16,7 @@ import { localizedErrorMessage, useI18n } from '../i18n.js';
 //  내 차 (1101 #18): 차(AI · F1 보상)와 그린 탈것을 한 목록으로. 등급 칩을 누르면 그 등급만
 //  - 기본 차는 무료로 주지 않는다 (자동차 매장에서 산다) · F1 보상은 1/1, 받기 전엔 회색
 //  - 등급마다 5대 (차 + 그린 탈것 합산 · 서버 VehicleGradeLimits 가 정본). 예전 그린 탈것 20대 한도는 없음
-//  - 카드: 등급 배지 · 속도(등급에서만 나옴) · 타기 · 팔기(AI 차 · 매장 안) / 지우기
+//  - 카드: 등급 배지 · 속도(등급에서만 나옴) · 타기 · 팔기(AI 차 · 매장 안) · 지우기 (팔 수 있는 차도 지울 수 있다 — 팔기는 사본 판매라 원본이 남는다)
 //  - 꾸미기 · 색 바꾸기는 뺐다. 저장된 꾸미기는 그대로 섬에 보인다 (서버 데이터는 건드리지 않음)
 // ============================================================
 const RECOVERED = {
@@ -147,7 +147,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
                 <button type="button" className="btn green" disabled={on} onClick={() => ride(it)}>{t(on ? 'vehicleLoading' : 'vehicleRide')}</button>
                 {it.kind === 'car' && seatIds.includes(it.id) && <button type="button" className="btn" disabled={on} onClick={() => setSeatItem(v)}>{t('vehicleSeatEdit')}</button>}
                 {it.sellable && <button type="button" className="btn" disabled={on} onClick={sell}>{t('vehicleSell')}</button>}
-                {!it.sellable && it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>{t('vehicleDelete')}</button>}
+                {it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>{t('vehicleDelete')}</button>}
               </div>
             </div>
           );
