@@ -62,4 +62,18 @@ class DemoCastTest {
             item.path("patch").properties().forEach(p -> assertThat(outfit).containsEntry(p.getKey(), p.getValue().asText()));
         }
     }
+    @Test void dayoungIsDressedEvenWhenHerPlayerLookCannotBeRead() {
+        var customization = mock(com.ssafy.seoulisland.mvp.CustomizationService.class);
+        when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenReturn(Optional.empty());
+        for (var c : Arrays.asList(customization, null)) {
+            var look = DemoCast.look(db, c, "다영캉");
+            assertThat(look.path("type").asText()).isEqualTo("human");
+            assertThat(look.path("shirt").isString()).as("the screen drops a look without shirt").isTrue();
+            assertThat(look.path("outer").asText()).isEqualTo("zipup_hotpink_half");
+            assertThat(look.path("hat").asText()).isEqualTo("bow_white_big");
+            assertThat(look.path("hairStyle").asText()).isEqualTo("buns");
+        }
+        when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenThrow(new RuntimeException("db down"));
+        assertThat(DemoCast.look(db, customization, "다영캉").path("outer").asText()).isEqualTo("zipup_hotpink_half");
+    }
 }
