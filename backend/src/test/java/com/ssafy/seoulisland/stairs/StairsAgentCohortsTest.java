@@ -299,7 +299,7 @@ class StairsAgentCohortsTest {
         var admins=mock(com.ssafy.seoulisland.admin.AdminGuard.class);when(admins.isActiveAdminPlayer(user)).thenReturn(true);
         cohorts.admins(admins);
         var list=cohorts.eligible(user,room);
-        assertThat(list.subList(0,3)).extracting(r->r.get("name")).containsExactly("나현","현민","종빈");
+        assertThat(list.subList(0,3)).extracting(r->r.get("name")).containsExactly("나현","현민","다영");
         assertThat(list.subList(0,3)).allSatisfy(r->assertThat(r).containsEntry("state","available").containsEntry("pinned",true));
         assertThat(list.stream().filter(r->nahyun.equals(r.get("playerId")))).as("나현은 맨 위에만").hasSize(1);
         assertThat(list.subList(3,list.size())).extracting(r->r.get("name")).containsExactly("AI1","AI2","멀리");
@@ -313,6 +313,6 @@ class StairsAgentCohortsTest {
         verify(island,never()).sendToPlayer(eq(hyunmin),any());
     }
     @Test void ordinaryHostsDoNotSeeTheDemoCast(){
-        assertThat(cohorts.eligible(user,room)).extracting(r->r.get("name")).doesNotContain("현민","종빈");
+        assertThat(cohorts.eligible(user,room)).extracting(r->r.get("name")).doesNotContain("현민","다영");
     }
 }

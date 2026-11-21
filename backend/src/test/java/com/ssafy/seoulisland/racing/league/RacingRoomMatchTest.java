@@ -40,7 +40,7 @@ class RacingRoomMatchTest {
     void theRaceEndsWhenHumansAreDoneWithoutWaitingForScriptedDrivers() {
         RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), npc=UUID.randomUUID();
         m.join(host,"발표자","kart-red","default",BALANCED,0);
-        m.joinScriptedAgent(npc,"종빈",0);
+        m.joinScriptedAgent(npc,"다영",0);
         m.start(host,0);
         m.loaded(host,10);m.loaded(npc,10);
         m.tick(m.startAt);

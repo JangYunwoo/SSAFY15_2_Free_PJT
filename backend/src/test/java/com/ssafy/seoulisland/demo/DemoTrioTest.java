@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.ssafy.seoulisland.island.Island;
 
-/** 시연 NPC 종빈 · 현민: 평소 자리 · 동작 · 외형 · 스위치. */
+/** 시연 NPC 다영(예전 종빈) · 현민: 평소 자리 · 동작 · 외형 · 스위치. */
 class DemoTrioTest {
     final Island island = mock(Island.class);
     final JdbcClient db = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
@@ -17,13 +17,13 @@ class DemoTrioTest {
     @Test void bothStandAtTheirHomeDoingTheirOwnThing() {
         var list = trio(true).wire(1000, false);
         assertThat(list).extracting(e -> e.get("id")).containsExactly("npc-hyunmin", "npc-jongbin");
-        assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "종빈");
+        assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "다영");
         assertThat(list).extracting(e -> e.get("a")).containsExactly("work", "bench");
         assertThat(list.getFirst()).containsEntry("x", -12.5).containsEntry("z", 90.5).containsEntry("pl", "world").doesNotContainKey("look");
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
-                .containsExactly(tuple("현민", "종빈 사토루"), tuple("종빈", "따서갚는다니까"));
+                .containsExactly(tuple("현민", "종빈 사토루"), tuple("다영", "다영캉"));
     }
     @Test void eachHasABigFishToShowSilently() {
         var t = trio(true);
