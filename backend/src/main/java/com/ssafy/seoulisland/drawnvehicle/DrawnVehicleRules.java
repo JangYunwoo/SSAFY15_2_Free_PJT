@@ -26,7 +26,8 @@ public final class DrawnVehicleRules {
     public static final Set<String> VIEWS = Set.of("side", "front", "both");
     public static final Set<String> KINDS = Set.of("inflate", "chassis");
     public static final Set<String> PUFFS = Set.of("flat", "normal", "round");
-    public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS");
+    /** 그린 자동차 차체: 카트 · 슈퍼카(산 사람만) · 동글 세단(차고 자동차 그림 기본 · frontend vehicle/drawing3d/dongleCar.js) */
+    public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS", "DONGLE");
     /** 부풀린 몸 두께 배율 (꾸미기 모양 탭 − / +). 없으면 1 */
     public static final double MIN_THICKNESS = 0.3, MAX_THICKNESS = 1.5;
     /** 바퀴 맞춤 게이지 (꾸미기 모양 탭 · frontend vehicle/drawing3d/wheelFit.js). 없으면 자동 맞춤 기본값 */

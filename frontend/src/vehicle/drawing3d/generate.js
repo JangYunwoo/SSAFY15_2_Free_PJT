@@ -14,7 +14,8 @@ import { applyInflateLook, inflateBody } from './inflate.js';
 import { twoViewBody } from './twoView.js';
 import { thicknessOf } from './thickness.js';
 import { wheelFitOf } from './wheelFit.js';
-import { applyCarLook, buildCarBody, CAR_BODIES, carSlots } from './carBody.js';
+import { applyCarLook, buildCarBody, CAR_BODIES, carSlots, dongleLook } from './carBody.js';
+import { DONGLE } from './dongleCar.js';
 
 export const GENERATOR_VERSION = 1;
 export const INFLATE_VERSION = 2;   // 2판: 부풀린 몸 (앞모습) — docs/designs/drawn-vehicle-front-view.md
@@ -127,8 +128,9 @@ function assembleTwoView({ parts, aspect, paint: drawn, source, reason, puff, si
 
 // 자동차: 차체 + 그림 색 (메시 · 텍스처 없음 — 색 영역 지도는 저장 · 꾸미기 · 레이싱 색에 그대로 씀)
 function assembleCar({ parts, aspect, paint, source, reason, view, chassisClass }) {
-  const look = defaultLook(paint), slots = carSlots(paint);
   const cls = CAR_BODIES.includes(chassisClass) ? chassisClass : 'OPEN';
+  const slots = carSlots(paint, cls);
+  const look = cls === DONGLE ? dongleLook(paint, slots, defaultLook(paint)) : defaultLook(paint);
   const { body, mats, size } = buildCarBody(cls, paint, slots);
   const model = {
     version: INFLATE_VERSION, kind: 'chassis', view, chassisClass: cls, source, reason, fallback: false, parts, aspect, paint, slots,

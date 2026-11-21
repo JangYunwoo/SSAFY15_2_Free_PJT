@@ -14,6 +14,7 @@ import { DEFAULT_TEMPLATE } from '../../game/car.js';
 import { CHASSIS, chassisTemplate } from '../../game/vehicleChassis.js';
 import { fitBody } from './extrude.js';
 import { wheelFitOf } from './wheelFit.js';
+import { DONGLE, dongleTemplate } from './dongleCar.js';
 
 export const CHASSIS_CODE = 'drawn-silhouette';
 export const COLLIDER_WIDTH = 1.5;           // 모든 차 같은 폭 (vehicle-visual-style-spec §4)
@@ -140,7 +141,7 @@ export function trackOf(model) {
 
 /** 자동차(차체 + 그림 색): 그 차종 차와 같은 바퀴 · 충돌 · 좌석 (슈퍼카는 받아 둔 실제 차 치수) */
 export function carLayout(model) {
-  const t = chassisTemplate(model.chassisClass);
+  const t = model.chassisClass === DONGLE ? dongleTemplate() : chassisTemplate(model.chassisClass);
   const [, zf] = t.attachment.wheels[0], [, zb] = t.attachment.wheels[2];
   return {
     wheels: t.attachment.wheels.map((w) => [...w]), wheelRadius: t.attachment.wheelRadius, hub: t.attachment.hub, wheelbase: zf - zb,
