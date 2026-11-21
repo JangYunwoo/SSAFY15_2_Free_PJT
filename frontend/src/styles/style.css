@@ -1669,6 +1669,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .draw-swatch.sel { outline: 3px solid var(--green); outline-offset: 2px; }
 .draw-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
 .draw-board { width: 100%; aspect-ratio: 3 / 2; background: #fff; border: var(--edge); border-radius: 18px; box-shadow: var(--shadow-md); touch-action: none; cursor: crosshair; }
+.draw-board.filling { cursor: cell; }
 .draw-tip { margin: 0; font-size: 14px; color: var(--sub); }
 .draw-stage { position: relative; }
 .draw-stage .draw-board { display: block; }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { guideRect, inkBounds, isTooSmall } from './drawGuide.js';
+import { floodFill } from './drawFill.js';
 import { useI18n } from '../i18n.js';
 import { guideTextKey } from './creatorText.js';
 
@@ -8,6 +9,7 @@ import { guideTextKey } from './creatorText.js';
 //  내 차 그리기 판
 //  - 흰 바탕에 그림: AI 는 배경이 단순할수록 차 모양을 잘 잡아 냄
 //  - 실행 취소·다시 실행은 획 단위. Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y 지원
+//  - 페인트 통: 누른 곳과 이어진 같은 색 영역을 채운다. 채우기도 획 목록의 한 칸이라 되돌리기가 그대로 된다
 //  - 포인터 이벤트 하나로 마우스·터치·펜을 같이 받음
 //  - 권장 영역 점선·실루엣은 판 위에 겹친 SVG. 캔버스에 안 그려서 PNG 에는 선과 흰 바탕만 남음
 //  - 앞·뒤 표시는 그리는 중에도 흐려지지 않게 따로 겹친 SVG (실루엣도 왼쪽을 봄)
@@ -72,12 +74,13 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
   const front = vehicleGuide && view === 'front';
   const canvasRef = useRef(null);
   const drawing = useRef(false);
-  const strokes = useRef([]);          // [{ color, px, erase, points: [[x,y], ...] }]
+  const strokes = useRef([]);          // [{ color, px, erase, points: [[x,y], ...] }] · 채우기는 { fill: true, color, points: [[x,y]] }
   const past = useRef([]);             // 작업 전 획 목록 스냅샷
   const future = useRef([]);           // 실행 취소한 획 목록 스냅샷
   const [color, setColor] = useState(COLORS[0]);
   const [px, setPx] = useState(10);
   const [erase, setErase] = useState(false);
+  const [fill, setFill] = useState(false);   // 페인트 통
   const [count, setCount] = useState(0);
   const [redoCount, setRedoCount] = useState(0);
   const tipId = useId();
@@ -92,6 +95,11 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const s of strokes.current) {
+      if (s.fill) {
+        const img = ctx.getImageData(0, 0, w, h);
+        if (floodFill(img.data, w, h, s.points[0][0], s.points[0][1], s.color)) ctx.putImageData(img, 0, 0);
+        continue;
+      }
       ctx.strokeStyle = s.erase ? '#ffffff' : s.color;
       ctx.lineWidth = s.erase ? s.px * 2 : s.px;
       ctx.beginPath();
@@ -111,6 +119,21 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
 
   const start = (e) => {
     if (disabled) return;
+    if (fill) {
+      // 페인트 통: 누른 자리에서 바로 채우고 끝 (드래그 없음)
+      const p = at(e);
+      const ctx = canvasRef.current.getContext('2d');
+      const img = ctx.getImageData(0, 0, w, h);
+      if (!floodFill(img.data, w, h, p[0], p[1], color)) return;   // 이미 그 색이면 기록도 안 남김
+      ctx.putImageData(img, 0, 0);
+      past.current.push(strokes.current);
+      if (past.current.length > 100) past.current.shift();
+      future.current = [];
+      strokes.current = [...strokes.current, { fill: true, color, points: [p] }];
+      setCount(strokes.current.length);
+      setRedoCount(0);
+      return;
+    }
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drawing.current = true;
     setDown(true);
@@ -121,10 +144,23 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     setRedoCount(0);
     repaint();
   };
+  // 그리는 중에는 새 마디만 덧그린다 (채우기가 섞여 있으면 매번 처음부터 다시 그리기엔 무겁다)
   const move = (e) => {
     if (!drawing.current) return;
-    strokes.current[strokes.current.length - 1].points.push(at(e));
-    repaint();
+    const s = strokes.current[strokes.current.length - 1];
+    const prev = s.points[s.points.length - 1];
+    const p = at(e);
+    s.points.push(p);
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = s.erase ? '#ffffff' : s.color;
+    ctx.lineWidth = s.erase ? s.px * 2 : s.px;
+    ctx.beginPath();
+    ctx.moveTo(prev[0], prev[1]);
+    ctx.lineTo(p[0], p[1]);
+    ctx.stroke();
   };
   const end = () => {
     if (!drawing.current) return;
@@ -208,7 +244,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
   );
   const tools = (
     <div className="draw-tools">
-      <div className="draw-colors">
+      <div className="draw-colors">{/* 색을 고르면 지우개는 풀리고, 채우기 중이면 그 색으로 계속 채운다 */}
         {COLORS.map((c) => (
           <button
             key={c} type="button" title={c === '#ffffff' ? t('drawWhite') : c}
@@ -220,10 +256,12 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       </div>
       <div className="draw-sizes">
         {SIZES.map((s) => (
-          <button key={s.id} type="button" className={`btn${!erase && px === s.px ? ' green' : ''}`}
-            onClick={() => { setPx(s.px); setErase(false); }}>{t(s.label)}</button>
+          <button key={s.id} type="button" className={`btn${!erase && !fill && px === s.px ? ' green' : ''}`}
+            onClick={() => { setPx(s.px); setErase(false); setFill(false); }}>{t(s.label)}</button>
         ))}
-        <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>{t('drawEraser')}</button>
+        <button type="button" className={`btn${fill ? ' green' : ''}`} aria-pressed={fill} title={t('drawFillHelp')}
+          onClick={() => { setFill((v) => !v); setErase(false); }}>{t('drawFill')}</button>
+        <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => { setErase((v) => !v); setFill(false); }}>{t('drawEraser')}</button>
         <button type="button" className="btn" onClick={undo} disabled={!past.current.length} title="Ctrl+Z">{t('drawUndo')}</button>
         <button type="button" className="btn" onClick={redo} disabled={!redoCount} title="Ctrl+Y · Ctrl+Shift+Z">{t('drawRedo')}</button>
         <button type="button" className="btn" onClick={clear} disabled={!count}>{t('drawClearAll')}</button>
@@ -238,7 +276,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       {fit && active && toolsTo && createPortal(<>{tools}{tip}</>, toolsTo)}
       <div className="draw-stage">
         <canvas
-          ref={canvasRef} width={w} height={h} className="draw-board"
+          ref={canvasRef} width={w} height={h} className={`draw-board${fill ? ' filling' : ''}`}
           aria-label={t('drawBoardAria', { label })} aria-describedby={!fit || (active && toolsTo) ? tipId : undefined}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
         />
