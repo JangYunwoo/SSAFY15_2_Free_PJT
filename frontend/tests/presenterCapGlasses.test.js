@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // 캐릭터 얼굴 캔버스 흉내 (node 에는 DOM 이 없음)
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
-const { Avatar, defaultLook } = await import('../src/game/character.js');
+const { Avatar, defaultLook, HAT_FIT } = await import('../src/game/character.js');
 const { CUSTOM_ITEMS, wearPatch } = await import('../src/data/customization.js');
 
 const look = (patch) => ({ ...defaultLook(), gender: 'm', hairStyle: 'short', ...patch });
@@ -36,4 +36,18 @@ test('빨간테 레트로 선글라스: 얼굴 앞 빨간 테 · 어두운 알 (
   assert.ok(av.meshes.length >= none.meshes.length + 9, '알 · 테 · 반짝이 둘씩 + 다리 둘 + 코다리');
   const animal = new Avatar({ ...look({ faceAcc: 'sunglasses_red_oval' }), type: 'cat' });
   assert.ok(animal.meshes.length > 0);
+});
+
+test('프로펠러 볼캡을 쓰면 모자 속 머리카락을 볼캡처럼 안으로 눌러 넣는다 (머리카락이 크라운 밖으로 안 튀어나옴)', () => {
+  assert.deepEqual(HAT_FIT.propcap && [HAT_FIT.propcap.cut, HAT_FIT.propcap.cz, HAT_FIT.propcap.r(4)], [HAT_FIT.cap.cut, HAT_FIT.cap.cz, HAT_FIT.cap.r(4)]);
+});
+
+test('빨간테 선글라스 다리는 머리 · 옆머리 바깥으로 귀까지 이어진다 (머리 속에 묻혀 잘려 보이지 않음)', () => {
+  const av = new Avatar(look({ faceAcc: 'sunglasses_red_oval' }));
+  av.root.updateMatrixWorld(true);
+  const arms = av.meshes.filter((m) => m.userData.part === 'faceAcc' && m.geometry.type === 'BoxGeometry');
+  assert.equal(arms.length, 4, '다리 두 마디씩');
+  const s = av.s, back = Math.min(...arms.map((m) => m.position.z / s)), wide = Math.max(...arms.map((m) => Math.abs(m.position.x / s)));
+  assert.ok(back < 3, '뒤쪽 마디가 귀 쪽까지');
+  assert.ok(wide > 5.7, '머리 반지름(5.7) 바깥');
 });
