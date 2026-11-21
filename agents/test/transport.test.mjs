@@ -81,17 +81,17 @@ test('연습차: 차 속도로 가고 move 에 car 가 붙으며, 도착하면 �
   const pose = w.step(0.1);
   assert.equal(pose.a, 'sit');
   assert.deepEqual(pose.car, { x: pose.x, z: pose.z, h: pose.yaw, d: true });
-  let carNulls = 0, lastCarPose = null, walkedLast = false;
+  let carNulls = 0, lastCarLeft = null, walkedLast = false;
   for (let i = 0; i < 100_000 && w.path; i++) {
     const p = w.step(0.1);
     if (p.car === null) carNulls++;
-    if (p.car) lastCarPose = { x: p.x, z: p.z };
+    if (p.car) lastCarLeft = w.length - w.walked; // 남은 길 (직선거리는 길이 꺾이면 짧게 나옴)
     if (!w.driving && p.a === 'walk') walkedLast = true;
   }
   assert.equal(w.arrived, far.id);
   assert.equal(w.driving, false, '도착하면 내린다');
   assert.ok(carNulls > 1, '내릴 때 car:null 을 한 번 보내 차를 치운다');
-  assert.ok(Math.hypot(lastCarPose.x - far.x, lastCarPose.z - far.z) >= PARK_BEFORE_M - 1.5, '목적지 좀 전에 세운다');
+  assert.ok(lastCarLeft >= PARK_BEFORE_M - 1.5, '목적지 좀 전에 세운다');
   assert.ok(walkedLast, '코앞에서는 걷는다');
   assert.equal(w.step(0.1).car, null);
   const walk = new Wanderer(grid, cards[0], { rng: () => 0.5 });
