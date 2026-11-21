@@ -155,7 +155,7 @@ public class AgentConversation {
     /** 전체 질문에 여러 명이 답할 때 사이 간격 */
     static final long DEMO_ANSWER_GAP_MS=1600;
     /** 2026-11-20 3차: 사람마다 대답 빠르기가 다르게 (진행자 말 뒤 더하는 시간 · 앞사람 뒤 간격에 더함) */
-    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"종빈",900L);
+    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"다영",900L);
     /** 매번 똑같은 박자가 아니게 더하는 0 ~ 이 값(ms) */
     static final long DEMO_ANSWER_JITTER_MS=500;
     /** 따라오는 시연 주민 한 명: 나현(에이전트, agent) 또는 종빈 · 현민(npc 코드) */

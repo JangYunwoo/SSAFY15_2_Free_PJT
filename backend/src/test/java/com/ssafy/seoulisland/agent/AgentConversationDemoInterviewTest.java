@@ -132,17 +132,17 @@ class AgentConversationDemoInterviewTest {
         return trio;
     }
     @Test void everyoneFollowingAnswersInOrderWithTheirOwnLines() {
-        var trio = trioFollowing("현민", "종빈");
+        var trio = trioFollowing("현민", "다영");
         service.startScriptedFollow(op, nahyun, true);
         service.heardIslandChat(op, "여러분 자기소개해주세요");
         try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900 + 900 + AgentConversation.DEMO_ANSWER_JITTER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         var order = inOrder(island, trio);
         order.verify(island).conversationSay(any(), argThat(r -> r.playerId().equals(nahyun)), any(), eq(true), eq("나현입니다!"), isNull());
         order.verify(trio).say("hyunmin", "안녕하세요~ 저는 현민이에요!");
-        order.verify(trio).say("jongbin", "반갑습니다. 종빈이라고 합니다.");
+        order.verify(trio).say("jongbin", "반갑습니다. 다영이라고 합니다.");
     }
     @Test void aNamedQuestionGetsOnlyThatPersonsAnswer() {
-        var trio = trioFollowing("현민", "종빈");
+        var trio = trioFollowing("현민", "다영");
         service.startScriptedFollow(op, nahyun, true);
         service.heardIslandChat(op, "현민님은 어제 뭐 드셨어요?");
         waitForAnswers();
@@ -151,13 +151,13 @@ class AgentConversationDemoInterviewTest {
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }
     @Test void theTrioAnswersEvenWithoutNahyun() {
-        var trio = trioFollowing("종빈");
+        var trio = trioFollowing("다영");
         service.heardIslandChat(op, "이제 뭐 하고 싶으세요?");
         waitForAnswers();
         verify(trio).say("jongbin", "저는 좀 쉬고 싶습니다.");
     }
     @Test void feelingsAreADifferentEmoteForEachOfTheThree() {
-        var trio = trioFollowing("현민", "종빈");
+        var trio = trioFollowing("현민", "다영");
         service.startScriptedFollow(op, nahyun, true);
         service.heardIslandChat(op, "지금 기분이 어때요?");
         try { Thread.sleep(AgentConversation.DEMO_ANSWER_DELAY_MS + 2 * AgentConversation.DEMO_ANSWER_GAP_MS + 900 + 900 + AgentConversation.DEMO_ANSWER_JITTER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -168,7 +168,7 @@ class AgentConversationDemoInterviewTest {
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
     }
     @Test void theFollowingNpcsBragTheirOwnFishWithoutAWordEvenWithoutNahyun() {
-        var trio = trioFollowing("현민", "종빈");
+        var trio = trioFollowing("현민", "다영");
         service.reactToFishShow(op, UUID.randomUUID());
         try { Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 2 * AgentConversation.DEMO_BRAG_GAP_MS + 800); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         verify(trio).showFish("hyunmin");
@@ -177,7 +177,7 @@ class AgentConversationDemoInterviewTest {
         verify(island, never()).showFish(any(), any()); // 나현은 따라오지 않음
     }
     @Test void goAheadSendsEveryoneOffWithAWaveAndNoWords() {
-        var trio = trioFollowing("현민", "종빈");
+        var trio = trioFollowing("현민", "다영");
         service.startScriptedFollow(op, nahyun, true);
         service.heardIslandChat(op, "네 이제 마음껏 진행해주세요!");
         waitForAnswers();

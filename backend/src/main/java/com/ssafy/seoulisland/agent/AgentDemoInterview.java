@@ -34,13 +34,13 @@ public class AgentDemoInterview {
      */
     public static final Map<String,Map<Intent,String>> LINES_BY_NAME = linesByName();
     /** 2026-11-20 3차: 기분 · 감정표현은 사람마다 다른 감정표현 (나현 😎 sobad · 현민 💃 dance · 종빈 🎉 hooray) */
-    public static final Map<String,String> EMOTE_BY_NAME = Map.of("나현", "sobad", "현민", "dance", "종빈", "hooray");
+    public static final Map<String,String> EMOTE_BY_NAME = Map.of("나현", "sobad", "현민", "dance", "다영", "hooray");
     private static Map<String,Map<Intent,String>> linesByName() {
         Map<String,Map<Intent,String>> out = new LinkedHashMap<>();
         out.put("나현", LINES);
         // 2026-11-20 3차: 사람마다 말투가 다르게 (현민: 밝은 해요체 · 종빈: 차분한 합니다체). 사용자가 대사를 정해 주면 바꾼다.
         out.put("현민", Map.of(Intent.NAME, "안녕하세요~ 저는 현민이에요!", Intent.FOOD, "어제는 피자 시켜 먹었어요~", Intent.YESTERDAY, "어제는 레이싱 하면서 놀았어요!", Intent.ACTIVITY, "저는 농사 지으러 갈래요~"));
-        out.put("종빈", Map.of(Intent.NAME, "반갑습니다. 종빈이라고 합니다.", Intent.FOOD, "어제는 족발을 먹었습니다.", Intent.YESTERDAY, "어제는 한강에서 오리배를 탔습니다.", Intent.ACTIVITY, "저는 좀 쉬고 싶습니다."));
+        out.put("다영", Map.of(Intent.NAME, "반갑습니다. 다영이라고 합니다.", Intent.FOOD, "어제는 족발을 먹었습니다.", Intent.YESTERDAY, "어제는 한강에서 오리배를 탔습니다.", Intent.ACTIVITY, "저는 좀 쉬고 싶습니다."));
         return Collections.unmodifiableMap(out);
     }
     /** 일반적인 감정표현 요청의 기본값: 채팅 옆 기본 버튼 "😆 웃음" (기쁨 계열). */

@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 시연 3인 (나현 · 현민 · 종빈) 을 게임 대기실에서 쓰기 위한 작은 표 (2026-11-20 3차).
+ * 시연 3인 (나현 · 현민 · 다영) 을 게임 대기실에서 쓰기 위한 작은 표 (2026-11-20 3차).
  * 63빌딩 · 레이싱의 "AI 주민 고르기" 목록 맨 위에 고정하고, 고르면 서버가 대신 뛰는 선수로 넣는다.
  * 다른 서버 역할(레이싱 등)에서도 쓰므로 DB 만 본다 (섬 · DemoTrio 를 부르지 않음).
  * 현민 · 종빈은 계정이 없어 고정 UUID 를 쓴다 (기록 · 보상 · 랭킹에 남지 않는 선수로만 들어간다).
@@ -52,8 +52,30 @@ public final class DemoCast {
         if (nickname == null || customization == null) return null;
         try {
             UUID id = db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(nickname).query(UUID.class).optional().orElse(null);
-            return id == null ? null : customization.lookOf(id);
+            return id == null ? null : dress(customization.lookOf(id), OUTFITS.get(nickname));
         } catch (RuntimeException e) { return null; }
+    }
+
+    /**
+     * 2026-11-21: 그 닉네임 플레이어가 지금 입은 옷이 아니라 정해 둔 옷을 입히는 시연 주민.
+     * 다영 = 플레이어 "다영캉" 의 생김새(피부 · 머리색 · 입 등) + 11-19 옷차림 (흰 큰 리본 · 양갈래 똥머리 · 윙크 · 별 볼 ·
+     * 핫핑크 후드집업 · 데님 미니스커트 · 차콜 백팩 · 흰 양말 · 카멜 모카신). 머리 · 눈 · 볼 아이템은 생김새 값도 같이 바꾼다 (아이템 patch).
+     */
+    static final Map<String, Map<String, String>> OUTFITS = Map.of("다영캉", Map.ofEntries(
+            Map.entry("hat", "bow_white_big"), Map.entry("outer", "zipup_hotpink_half"), Map.entry("bottom", "skirt_denim_mini"),
+            Map.entry("bag", "backpack_charcoal"), Map.entry("socks", "socks_white"), Map.entry("shoes", "shoes_moccasin_camel"),
+            Map.entry("hairItem", "hair_buns"), Map.entry("hairStyle", "buns"),
+            Map.entry("eyeItem", "eyes_wink"), Map.entry("eyes", "wink"),
+            Map.entry("cheekItem", "cheek_star"), Map.entry("cheek", "star")));
+    /** 지금 입은 옷 · 그려 입은 옷 · 거래소 작품을 벗기고 정해 둔 옷을 입힌다 (윗옷은 기본 티셔츠). outfit 이 없으면 그대로 */
+    static final List<String> WORN = List.of("top", "bottom", "belt", "onepiece", "knit", "outer", "neckAcc", "hat", "faceAcc", "faceDeco",
+            "backAcc", "stocking", "socks", "shoes", "bag", "handAcc", "print", "drawnTop", "drawnTopMode", "drawnHair", "drawnHairMode");
+    static JsonNode dress(JsonNode look, Map<String, String> outfit) {
+        if (look == null || outfit == null || !(look instanceof tools.jackson.databind.node.ObjectNode base)) return look;
+        var out = base.deepCopy();
+        WORN.forEach(out::remove);
+        outfit.forEach(out::put);
+        return out;
     }
     public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, Member m) {
         return look(db, customization, m.lookNickname());
