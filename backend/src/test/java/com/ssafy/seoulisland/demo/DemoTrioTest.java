@@ -18,8 +18,8 @@ class DemoTrioTest {
         var list = trio(true).wire(1000, false);
         assertThat(list).extracting(e -> e.get("id")).containsExactly("npc-hyunmin", "npc-jongbin");
         assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "다영");
-        assertThat(list).extracting(e -> e.get("a")).containsExactly("work", "bench");
-        assertThat(list.getFirst()).containsEntry("x", -12.5).containsEntry("z", 90.5).containsEntry("pl", "world").doesNotContainKey("look");
+        assertThat(list).extracting(e -> e.get("a")).containsExactly("bench", "bench"); // 2026-11-22: 둘 다 길가 벤치에 앉아 있음
+        assertThat(list.getFirst()).containsEntry("x", -24.22).containsEntry("z", 89.92).containsEntry("yaw", 2.36).containsEntry("pl", "world").doesNotContainKey("look");
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
@@ -150,8 +150,8 @@ class DemoTrioTest {
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
         var n = t.npcs.get("hyunmin");
         assertThat(n.mode).isEqualTo(DemoTrio.Mode.HOME);
-        assertThat(n.anim).isEqualTo("work");
-        assertThat(new double[]{n.x, n.z}).containsExactly(-12.5, 90.5);
+        assertThat(n.anim).isEqualTo("bench");
+        assertThat(new double[]{n.x, n.z}).containsExactly(-24.22, 89.92);
     }
     @Test void aLostPresenterEndsTheFollow() {
         var t = live(-12.5, 93);
@@ -238,7 +238,7 @@ class DemoTrioTest {
         t.toggle(me, "hyunmin", clock[0]);
         assertThat(t.npcs.get("hyunmin").place).isEqualTo("world");
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
-        assertThat(pos(t, "hyunmin")).containsExactly(-12.5, 90.5);
+        assertThat(pos(t, "hyunmin")).containsExactly(-24.22, 89.92);
     }
     // ── 게임이 끝나면 각자 자리로 (3차) ──
     @Test void afterAMinigameTheyComeOutAndKeepFollowingWithoutAWave() {
