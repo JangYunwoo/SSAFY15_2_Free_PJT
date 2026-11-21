@@ -65,20 +65,21 @@ public final class DemoCast {
 
     /** 정해 둔 옷을 입히는 시연 주민의 생김새를 못 읽었을 때 쓰는 기본 생김새 (11-19 사진의 피부 · 머리색) */
     static final Map<String, JsonNode> FALLBACK_BASE = Map.of("다영캉", tools.jackson.databind.json.JsonMapper.builder().build().readTree("""
-            {"type":"human","gender":"f","skin":"#b7794c","hair":"#5e3a22","fur":"#ffffff","shirt":"#ffffff","pants":"#4a6fa5","ribbon":"#ff8fa3",
+            {"type":"human","gender":"f","skin":"#d9a273","hair":"#5e3a22","fur":"#ffffff","shirt":"#ffffff","pants":"#4a6fa5","ribbon":"#ff8fa3",
              "eyes":"dot","nose":"base","mouth":"small","brows":"none","cheek":"blush","hairStyle":"short"}"""));
 
     /**
      * 2026-11-21: 그 닉네임 플레이어가 지금 입은 옷이 아니라 정해 둔 옷을 입히는 시연 주민.
      * 다영 = 플레이어 "다영캉" 의 생김새(피부 · 머리색 · 입 등) + 11-19 옷차림 (흰 큰 리본 · 양갈래 똥머리 · 윙크 · 별 볼 ·
-     * 핫핑크 후드집업 · 데님 미니스커트 · 차콜 백팩 · 흰 양말 · 카멜 모카신). 머리 · 눈 · 볼 아이템은 생김새 값도 같이 바꾼다 (아이템 patch).
+     * 핫핑크 후드집업 · 데님 미니스커트 · 차콜 백팩 · 흰 양말 · 카멜 모카신) · 피부는 갈색 #d9a273 으로 고정. 머리 · 눈 · 볼 아이템은 생김새 값도 같이 바꾼다 (아이템 patch).
      */
     static final Map<String, Map<String, String>> OUTFITS = Map.of("다영캉", Map.ofEntries(
             Map.entry("hat", "bow_white_big"), Map.entry("outer", "zipup_hotpink_half"), Map.entry("bottom", "skirt_denim_mini"),
             Map.entry("bag", "backpack_charcoal"), Map.entry("socks", "socks_white"), Map.entry("shoes", "shoes_moccasin_camel"),
             Map.entry("hairItem", "hair_buns"), Map.entry("hairStyle", "buns"),
             Map.entry("eyeItem", "eyes_wink"), Map.entry("eyes", "wink"),
-            Map.entry("cheekItem", "cheek_star"), Map.entry("cheek", "star")));
+            Map.entry("cheekItem", "cheek_star"), Map.entry("cheek", "star"),
+            Map.entry("skin", "#d9a273"))); // 11-22: 플레이어 피부가 너무 진해 보여 게임 피부색 중 갈색(character.js SKIN_TONES 마지막)으로
     /** 지금 입은 옷 · 그려 입은 옷 · 거래소 작품을 벗기고 정해 둔 옷을 입힌다 (윗옷은 기본 티셔츠). outfit 이 없으면 그대로 */
     static final List<String> WORN = List.of("top", "bottom", "belt", "onepiece", "knit", "outer", "neckAcc", "hat", "faceAcc", "faceDeco",
             "backAcc", "stocking", "socks", "shoes", "bag", "handAcc", "print", "drawnTop", "drawnTopMode", "drawnHair", "drawnHairMode");

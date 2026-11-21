@@ -42,7 +42,7 @@ class DemoCastTest {
                 {"type":"human","skin":"#8a5a3c","hair":"#5a3a22","mouth":"teeth","hairStyle":"short","eyes":"round",
                  "hat":"cap_propeller_rainbow","top":"tee_charcoal","faceAcc":"glasses_red","print":"abc","drawnHair":"x"}""");
         var dressed = DemoCast.dress(now, DemoCast.OUTFITS.get("다영캉"));
-        assertThat(dressed.path("skin").asText()).isEqualTo("#8a5a3c");
+        assertThat(dressed.path("skin").asText()).as("skin is fixed to the game brown").isEqualTo("#d9a273");
         assertThat(dressed.path("hair").asText()).isEqualTo("#5a3a22");
         assertThat(dressed.path("mouth").asText()).isEqualTo("teeth");
         assertThat(dressed.path("hat").asText()).isEqualTo("bow_white_big");
