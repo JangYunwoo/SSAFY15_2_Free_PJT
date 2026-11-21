@@ -1478,6 +1478,22 @@
       "slot": "hat"
     },
     {
+      "id": "cap_propeller_rainbow",
+      "kind": "hat",
+      "name": "프로펠러 무지개 볼캡",
+      "price": 380,
+      "style": "propcap",
+      "colors": [
+        "#f2c84b",
+        "#c8372d",
+        "#2f45b8",
+        "#2f6b45",
+        "#3a5fd9",
+        "#f2c84b"
+      ],
+      "slot": "hat"
+    },
+    {
       "id": "socks_line_color",
       "kind": "legwear",
       "name": "컬러 라인 삭스",
@@ -2256,6 +2272,18 @@
         "#6a4128",
         "#141418",
         "#1b1b20"
+      ],
+      "slot": "faceAcc"
+    },
+    {
+      "id": "sunglasses_red_oval",
+      "kind": "acc",
+      "name": "빨간테 레트로 선글라스",
+      "price": 320,
+      "style": "retroshades",
+      "colors": [
+        "#c8322b",
+        "#2c2c32"
       ],
       "slot": "faceAcc"
     },
