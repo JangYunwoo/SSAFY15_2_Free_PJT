@@ -38,11 +38,11 @@ public class DemoTrio {
     /** 대답 순서: 나현(에이전트) → 현민 → 종빈. 물은 순서도 이 목록 순서. */
     public static final List<Def> DEFS = List.of(
             // 2026-11-20 3차: 현민 = 플레이어 "종빈 사토루", 종빈 = 플레이어 "따서갚는다니까" 의 외형 그대로
-            // 2026-11-22: 현민 · 다영 평소 자리 = 낚시 자리 옆 길가 벤치 두 자리 (화면 demoNpcBench.js DEMO_NPC_BENCH_SEATS · 길을 봄 yaw 2.36)
-            new Def("hyunmin", "현민", "종빈 사토루", -24.22, 89.92, 2.36, "bench",
+            // 2026-11-22: 현민 · 다영 평소 자리 = 낚시 자리 옆 길가 벤치 두 자리 (화면 demoNpcBench.js DEMO_NPC_BENCH_SEATS · 길을 봄 yaw 2.54 · 11-22 단풍나무와 초록나무 사이 길가로 옮김)
+            new Def("hyunmin", "현민", "종빈 사토루", -22.2, 90.0, 2.54, "bench",
                     fish("hyunmin", "BLUEFIN_TUNA", "참다랑어", 182, "#2f4f7a", "tuna", "S+")),
             // 2026-11-21: 종빈 → 다영 (발표자 플레이어 생김새 · 11-22 닉네임 다영캉 → MC 종빈 + 정해 둔 옷차림, DemoCast.OUTFITS). 코드 jongbin · 자리 · 동작은 그대로
-            new Def("jongbin", "다영", DemoCast.DAYOUNG_LOOK, -24.82, 89.33, 2.36, "bench",
+            new Def("jongbin", "다영", DemoCast.DAYOUNG_LOOK, -22.89, 89.53, 2.54, "bench",
                     fish("jongbin", "LONGTOOTH_GROUPER", "자바리(제주 다금바리)", 94, "#6b5440", "grouper", "S+")));
 
     static final long TICK_MS = 200;
