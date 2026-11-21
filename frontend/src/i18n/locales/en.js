@@ -2419,6 +2419,8 @@ export default Object.freeze({
   drawFrontLabel: '◀ Front',
   drawBackLabel: 'Back ▶',
   drawEraser: 'Eraser',
+  drawFill: '🪣 Fill',
+  drawFillHelp: 'Tap inside a closed shape to paint the whole area',
   drawUndo: '↶ Undo',
   drawRedo: '↷ Redo',
   drawClearAll: 'Clear all',
