@@ -112,3 +112,12 @@ export function drawnBodyOptions(request, body = DRAWN_CAR_BODY) {
   if (request?.target === 'car' && body) return { category: 'car', chassisClass: body };
   return { category: request?.category ?? 'character', chassisClass: request?.chassisClass ?? 'OPEN' };
 }
+
+/** 동글 세단은 그림을 거의 안 읽어 바로 나온다 → 만드는 느낌이 나게 진행 단계를 이 시간(ms)에 걸쳐 보여 준다 */
+export const DONGLE_BUILD_MS = 2500;
+
+/** generateVehicle 옵션 → 진행 화면을 최소 몇 ms 보여 줄지 (동글 세단만 · 그 밖은 0 = 만들어지는 대로) */
+export const drawnBuildMinMs = (options) => (options?.chassisClass === DONGLE ? DONGLE_BUILD_MS : 0);
+
+/** 최소 시간 진행 화면: 지난 시간 → 보여 줄 단계 번호 (0 ~ total-1, 단계마다 같은 시간) */
+export const pacedStep = (elapsedMs, minMs, total) => Math.min(total - 1, Math.max(0, Math.floor((elapsedMs / minMs) * total)));
