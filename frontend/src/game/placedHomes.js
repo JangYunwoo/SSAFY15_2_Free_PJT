@@ -275,6 +275,37 @@ function mailbox(M) {
   M.box(0.03, 0.26, 0.04, '#8a8a8a', x + 0.2, 1.08, z - 0.12);
   M.box(0.03, 0.1, 0.16, '#f4c64e', x + 0.2, 1.17, z - 0.04);
 }
+// 집마다 정해 둔 앞마당 장식 (집 id 기준 → 옮기거나 이름을 바꿔도 따라감 · 집 로컬 좌표, 문 = +z)
+//  MC 종빈 집 (2026-11-22 시연): 문 계단 → 도로까지 회색 징검돌 · 팻말 왼쪽 · 우체통 오른쪽 분홍 꽃 덤불
+const YARDS = new Map([['9151fa44-7d1b-41fe-8343-77ef2364668d', { stones: true, bushes: [[-3.3, 2.5], [3.35, 2.5]] }]]);
+const BUSH_R = 0.6;
+const yardGeoms = new Map();
+function yardGeometry(id) {
+  if (yardGeoms.has(id)) return yardGeoms.get(id);
+  const y = YARDS.get(id), M = new Merger(), GRAY = ['#c9c6bf', '#b8b5ae', '#d6d3cc'];
+  if (y.stones) [[0.2, 3.5], [-0.22, 4.55], [0.18, 5.6], [-0.2, 6.65], [0.16, 7.7]].forEach(([x, z], i) => {
+    const r = 0.3 + (i % 3) * 0.03;
+    M.cyl(r, r + 0.03, 0.07, GRAY[i % 3], x, 0.035, z, 14, 1.15, 0.85);
+    M.cyl(r * 0.8, r * 0.8, 0.02, '#e3e0d9', x, 0.08, z, 14, 1.15, 0.85); // 윗면 밝은 테
+  });
+  for (const [bx, bz] of y.bushes) {
+    [[0, 0.42, 0, 0.52], [-0.32, 0.3, 0.12, 0.36], [0.33, 0.3, -0.08, 0.38], [0.05, 0.3, 0.34, 0.34], [-0.08, 0.32, -0.32, 0.34]]
+      .forEach(([dx, dy, dz, r], i) => M.sphere(r, i % 2 ? '#6fae5a' : '#5f9e4e', bx + dx, dy, bz + dz));
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4, r = 0.3 + (i % 3) * 0.09, h = 0.35 + (i % 4) * 0.13;
+      M.sphere(0.085, i % 3 ? '#ff9ec4' : '#ffd1e3', bx + Math.cos(a) * r, h + 0.15, bz + Math.sin(a) * r);
+    }
+  }
+  const g = M.geometry();
+  yardGeoms.set(id, g);
+  return g;
+}
+function yardColliders(h) {
+  return (YARDS.get(h.propertyId)?.bushes || []).map(([lx, lz]) => {
+    const p = homePoint(h.x, h.z, h.rot, lx * HOME_RULES.scale, lz * HOME_RULES.scale);
+    return { type: 'c', x: p.x, z: p.z, r: BUSH_R * HOME_RULES.scale };
+  });
+}
 const wood = () => toonMat('#e9b98f');
 // 간판(앞마당 팻말 글씨판)은 집 인스턴스와 따로 섬에 놓음 (집 행렬로 옮김)
 function signMesh(text, matrix) {
@@ -337,7 +368,14 @@ export class PlacedHomes {
     const box = homePoint(h.x, h.z, h.rot, MAILBOX.x * HOME_RULES.scale, MAILBOX.z * HOME_RULES.scale);
     const post = { x: box.x, z: box.z, r: MAILBOX.r, kind: 'homeMailbox', hidden: far, propertyId: h.propertyId, ownerName: h.ownerName, label: '' };
     w.interactables.push(interaction, post);
-    const entry = { data: h, key: lookKey(h.style, h.roof, h.wall, h.level), matrix, near, sign: null, collider, interaction, post, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)) };
+    const entry = { data: h, key: lookKey(h.style, h.roof, h.wall, h.level), matrix, near, sign: null, collider, interaction, post, trees: this.hideTrees(homeRect(h.x, h.z, h.rot)), yard: null, yardCols: [] };
+    if (YARDS.has(h.propertyId)) {
+      entry.yard = new THREE.Mesh(yardGeometry(h.propertyId), vcMat());
+      entry.yard.matrixAutoUpdate = false; entry.yard.matrix.copy(matrix); entry.yard.matrixWorldNeedsUpdate = true;
+      entry.yard.castShadow = entry.yard.receiveShadow = true; entry.yard.visible = !lifted;
+      w.scene.add(entry.yard);
+      entry.yardCols = yardColliders(h); if (!lifted) for (const c of entry.yardCols) w.addCollider(c);
+    }
     this.items.set(h.propertyId, entry);
     this.label(entry);
     if (!this.defer) this.rebuild();
@@ -347,6 +385,8 @@ export class PlacedHomes {
     const w = this.world;
     disposeSign(e.sign);
     w.removeCollider(e.collider);
+    e.yard?.removeFromParent(); // 지오메트리는 집 id 마다 하나라 그대로 둠 (다시 put 하면 같이 씀)
+    for (const c of e.yardCols) w.removeCollider(c);
     for (const it of [e.interaction, e.post]) { const i = w.interactables.indexOf(it); if (i >= 0) w.interactables.splice(i, 1); }
     this.restoreTrees(e.trees);
     this.items.delete(id);
@@ -451,6 +491,8 @@ export class PlacedHomes {
     const e = this.items.get(id); if (!e) return;
     this.lifted = id;
     this.world.removeCollider(e.collider);
+    for (const c of e.yardCols) this.world.removeCollider(c);
+    if (e.yard) e.yard.visible = false;
     disposeSign(e.sign); e.sign = null;
     e.interaction.hidden = e.post.hidden = true;
     this.rebuild();
@@ -461,6 +503,8 @@ export class PlacedHomes {
     this.lifted = null;
     if (!e) return null;
     this.world.addCollider(e.collider);
+    for (const c of e.yardCols) this.world.addCollider(c);
+    if (e.yard) e.yard.visible = true;
     this.updateT = 0; // 다음 update 에서 문 앞 E · 간판 다시
     this.rebuild();
     return e.collider;
