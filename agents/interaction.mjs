@@ -1,7 +1,7 @@
 // Conversation admission uses existing social plans. All movement runs inside Life.execute's body lock.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
-/** Companion stands this far from the user: beside or behind them, never on the same spot (1~2 cells). */
+/** Companion stands this far from the user: beside or behind them, never on the same spot (about 3 m outdoors, 1~2 cells in a home). */
 /** 동행 중인 주민을 다시 더블클릭 → 그 자리에 멈춰 서는 시간(초). life.mjs 는 rest>0 동안 다음 일을 시작하지 않는다. */
 export const RELEASED_HOLD_S=300;
 /**
@@ -15,11 +15,16 @@ export const releasedHold=(outcome,fixedFisher=false)=>{
   return 0;
 };
 
-export const FOLLOW_GAP=1.6;
-/** Closer than this is overlapping the user: step aside. */
-export const FOLLOW_STOP_MIN=1;
+/** Outdoors the companion keeps about 3 m back, so both characters (and the people around) stay in the camera view. */
+export const FOLLOW_GAP=3;
+/** Closer than this is crowding the user: step back to FOLLOW_GAP. */
+export const FOLLOW_STOP_MIN=2.2;
 /** Within FOLLOW_STOP_MIN..FOLLOW_STOP_MAX the companion just stands and faces the user. */
-export const FOLLOW_STOP_MAX=2.4;
+export const FOLLOW_STOP_MAX=3.8;
+/** Inside a home the room is small: the old 1~2 cells beside the user. */
+export const ROOM_FOLLOW_GAP=1.6,ROOM_STOP_MIN=1,ROOM_STOP_MAX=2.4;
+/** Farther than this the companion runs to catch up. */
+const FOLLOW_RUN=6;
 const TRAIL_STEP=0.75,TRAIL_MAX=80,TRAIL_JOIN=4;
 /** After the user walks out of a home, the companion waits this long at the door for the conversation to call it again. */
 export const HOME_REJOIN_WAIT_MS=10_000;
@@ -261,12 +266,12 @@ export class ConversationInteractions {
       }
       if(entered){
         if(inside.inside && state.target?.place===place){
-          // Same rule as outside: 1~2 cells beside/behind the user, never on their spot; a new user position replaces the old path.
+          // Indoors: 1~2 cells beside/behind the user, never on their spot; a new user position replaces the old path.
           const user=state.target,room=p=>Math.abs(p.x)<=h.halfX-.8 && Math.abs(p.z)<=h.halfZ-.8;
           const distance=Math.hypot(w.x-user.x,w.z-user.z);
-          if(distance>=FOLLOW_STOP_MIN && distance<=FOLLOW_STOP_MAX){stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);aim=null;}
+          if(distance>=ROOM_STOP_MIN && distance<=ROOM_STOP_MAX){stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);aim=null;}
           else{
-            const raw=standPoint(w,user,FOLLOW_GAP,room),spot={x:Math.max(-h.halfX+.8,Math.min(h.halfX-.8,raw.x)),z:Math.max(-h.halfZ+.8,Math.min(h.halfZ-.8,raw.z))};
+            const raw=standPoint(w,user,ROOM_FOLLOW_GAP,room),spot={x:Math.max(-h.halfX+.8,Math.min(h.halfX-.8,raw.x)),z:Math.max(-h.halfZ+.8,Math.min(h.halfZ-.8,raw.z))};
             if(!w.path || !aim || Math.hypot(aim.x-spot.x,aim.z-spot.z)>.5){w.walkInside([spot.x,spot.z]);aim=spot;}
           }
         }
@@ -374,7 +379,7 @@ export class ConversationInteractions {
     return {ok:false,failure:ended?.reason??'STOPPED',count:0,summary:'차량 동행 중단',interactionId:id};
   }
   /**
-   * One check of following on the island: stand 1~2 cells beside/behind a still user, walk the user's own trail when they move.
+   * One check of following on the island: stand about 3 m beside/behind a still user, walk the user's own trail when they move.
    * A new user position replaces the old path at once (no walking an old route to its end, no turning back to it).
    * Returns 'stand' | 'walking' (keep the current path) | 'routed' (a new path) | 'failed'.
    */
@@ -390,7 +395,7 @@ export class ConversationInteractions {
       const spot=standPoint(w,user,FOLLOW_GAP);
       const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>0.5;
       if(!changed && w.path)return 'walking';
-      return w.straightOffGrid?.(spot.x,spot.z,why,{run:distance>4})?'routed':'failed';
+      return w.straightOffGrid?.(spot.x,spot.z,why,{run:distance>FOLLOW_RUN})?'routed':'failed';
     }
     // Near: any step of the user re-routes. Far (crossing the island): a real road route, refreshed per 1.5 m.
     const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>(distance>12?1.5:0.5);
@@ -401,7 +406,7 @@ export class ConversationInteractions {
       if(w.walkPath([spot],why))return 'routed';
       stopInteractionTravel(w);w.rest=Infinity;return 'stand';
     }
-    const run=distance>4,route=trail.route(w,user,FOLLOW_GAP,fits,p=>w.grid.clear(w,p,w.grid.approachBits));
+    const run=distance>FOLLOW_RUN,route=trail.route(w,user,FOLLOW_GAP,fits,p=>w.grid.clear(w,p,w.grid.approachBits));
     if(route && w.walkPath(route,why,{run}))return 'routed';
     const spot=standPoint(w,user,FOLLOW_GAP,fits);
     if(distance<=8 && w.walkPath([spot],why,{run}))return 'routed';
