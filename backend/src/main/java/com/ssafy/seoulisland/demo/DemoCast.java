@@ -49,12 +49,24 @@ public final class DemoCast {
      * 2026-11-20: 예전에는 없는 열(players.look_json)을 읽어 늘 기본 모습이었다. 못 찾거나 못 읽으면 null (게임 기본 모습)
      */
     public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, String nickname) {
-        if (nickname == null || customization == null) return null;
-        try {
-            UUID id = db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(nickname).query(UUID.class).optional().orElse(null);
-            return id == null ? null : dress(customization.lookOf(id), OUTFITS.get(nickname));
-        } catch (RuntimeException e) { return null; }
+        if (nickname == null) return null;
+        var outfit = OUTFITS.get(nickname);
+        JsonNode own = null;
+        if (customization != null) {
+            try {
+                UUID id = db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(nickname).query(UUID.class).optional().orElse(null);
+                own = id == null ? null : customization.lookOf(id);
+            } catch (RuntimeException e) { own = null; }
+        }
+        // 정해 둔 옷이 있는 시연 주민은 그 플레이어 생김새를 못 읽어도(계정 없음 · 캐릭터 안 만듦 · 읽기 실패) 기본 생김새에 그 옷을 입힌다
+        if (outfit != null && (own == null || !own.isObject() || own.isEmpty())) own = FALLBACK_BASE.get(nickname);
+        return dress(own, outfit);
     }
+
+    /** 정해 둔 옷을 입히는 시연 주민의 생김새를 못 읽었을 때 쓰는 기본 생김새 (11-19 사진의 피부 · 머리색) */
+    static final Map<String, JsonNode> FALLBACK_BASE = Map.of("다영캉", tools.jackson.databind.json.JsonMapper.builder().build().readTree("""
+            {"type":"human","gender":"f","skin":"#b7794c","hair":"#5e3a22","fur":"#ffffff","shirt":"#ffffff","pants":"#4a6fa5","ribbon":"#ff8fa3",
+             "eyes":"dot","nose":"base","mouth":"small","brows":"none","cheek":"blush","hairStyle":"short"}"""));
 
     /**
      * 2026-11-21: 그 닉네임 플레이어가 지금 입은 옷이 아니라 정해 둔 옷을 입히는 시연 주민.
@@ -75,6 +87,8 @@ public final class DemoCast {
         var out = base.deepCopy();
         WORN.forEach(out::remove);
         outfit.forEach(out::put);
+        if (!out.path("type").isString()) out.put("type", "human");
+        if (!out.path("shirt").isString()) out.put("shirt", "#ffffff"); // 화면은 shirt 가 없으면 외형을 버리고 기본 모습으로 그린다 (character.js validLook)
         return out;
     }
     public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, Member m) {

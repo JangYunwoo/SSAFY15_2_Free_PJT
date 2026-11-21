@@ -45,7 +45,8 @@ class DemoTrioTest {
         t.loadLooks();
         var list = t.wire(1000, true);
         assertThat(list.get(0).get("look")).isEqualTo(worn);
-        assertThat(list.get(1).get("look")).isEqualTo(Map.of());
+        // 2026-11-21: 다영은 플레이어 외형을 못 찾아도 정해 둔 옷을 입은 기본 생김새 (빈 외형이면 화면이 기본 남자 모습으로 그렸다)
+        assertThat(((tools.jackson.databind.JsonNode) list.get(1).get("look")).path("outer").asText()).isEqualTo("zipup_hotpink_half");
         verify(db, atLeastOnce()).sql("SELECT id FROM players WHERE nickname=? LIMIT 1");
     }
     @Test void aBrokenLookNeverStopsThem() {
