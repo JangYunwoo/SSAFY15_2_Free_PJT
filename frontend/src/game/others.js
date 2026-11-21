@@ -35,6 +35,7 @@ import { visibleGameActivity } from './visibleGameActivity.js';
 const FISHING_ACTIVITY_ICON = new URL('../assets/fishing-activity.svg', import.meta.url).href;
 import { bindReport } from './reportTarget.js';
 import { passengerSeat, seatOf } from './rideAlong.js';
+import { roofedBody } from './riderRoof.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { applyLie, lieTransform } from './lieSeat.js';
 import { applySwim, swimTransform, waterAt } from './swim.js';
@@ -343,7 +344,9 @@ export class Others {
       // 차와 동승자만 앞서고 원래 운전자가 뒤따라오는 것처럼 보이지 않는다.
       const drivingCar = !r.on && shownCar?.d ? shownCar : null;
       // 몸만 숨긴다. root 는 이름표·미니맵 좌표로 유지하고 차는 계속 렌더링한다.
-      r.av.setRiderHidden(!!r.on || (!!drivingCar && r.riderHidden));
+      //  뚜껑 있는 차(경차 · 세단 · SUV · 동글 세단)는 그 주민의 '내 모습 보이기' 설정과 상관없이 숨김 (정수리가 지붕 위로 보임 · riderRoof.js)
+      const riderHidden = r.riderHidden || roofedBody(r.car.body);
+      r.av.setRiderHidden(!!r.on || (!!drivingCar && riderHidden));
       if (drivingCar) {
         const y = this.world.levelY ? this.world.levelY(drivingCar.x, drivingCar.z, root.position.y) : this.world.groundY(drivingCar.x, drivingCar.z);
         root.position.set(drivingCar.x, y, drivingCar.z);
@@ -431,7 +434,7 @@ export class Others {
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom, activity);
       this.styleTitle(r.tag.label, racingTitle);
       // 숨긴 운전자의 이름·대화는 차량 지붕 중앙에. 동승자 이름과 대화도 이 이름표에 합쳐진다.
-      const carTag = !!drivingCar && r.riderHidden && r.car.root.visible;
+      const carTag = !!drivingCar && riderHidden && r.car.root.visible;
       const tagPos = carTag ? r.car.root.position : root.position;
       const tagHeight = carTag ? Math.max(1.5, bodyTop(r.car.body) + 0.25) : undefined;
       this.placeTag(r.tag, tagPos, camera, root.visible && !r.on, now, me, !!room, tagHeight);

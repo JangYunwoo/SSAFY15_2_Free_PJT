@@ -162,6 +162,7 @@ import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
 import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swimChange.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
+import { roofedBody } from './riderRoof.js';
 import { fpBlocked } from './fpBlock.js';
 import { startKeepAlive } from './sessionKeepAlive.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -1317,7 +1318,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     const activityStatus = localGameStatus({ place: myPlace(), casino: ui.get().casino, licenseActive: licenseRun.active() });
     activityStatusChanged(net, activityStatus);
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace(), anim: seaFishing.active ? 'fish' : 'idle', status: activityStatus }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && !riderShown(), fps });
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace(), anim: seaFishing.active ? 'fish' : 'idle', status: activityStatus }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && (!riderShown() || roofedBody(car.body)), fps });
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
@@ -3982,7 +3983,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         const [px, pz] = passengerSeat(c, ride.seat || 1, others.list.get(ride.driver)?.car?.drawn ? 1 : 3), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
         player.position.set(px, floorY + SEAT_Y, pz);
       }
-      player.visible = riderShown(); // 폰 설정 · 속도계에서 숨길 수 있음 (riderVisibility.js)
+      player.visible = riderShown() && !roofedBody(others.list.get(ride.driver)?.car?.body); // 폰 설정 · 속도계에서 숨길 수 있음 (riderVisibility.js) · 뚜껑 있는 차는 늘 숨김 (riderRoof.js)
     } else if (car.driving) {
       const busy = !access.manual;
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
@@ -3992,7 +3993,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       companionDrive(dt, t, { x: car.pos.x, z: car.pos.z, h: car.heading, speed: car.v });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
-      player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
+      player.visible = riderShown() && !roofedBody(car.body); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js) · 뚜껑 있는 차는 늘 숨김 (riderRoof.js)
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       cam.yaw = vehicleCamYaw(cam.yaw, c.heading, c.speed, dt, drag.on);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
 import DrawnVehicleCustomizer from './DrawnVehicleCustomizer.jsx';
 import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/drawing3d/generate.js';
-import { drawnBodyOptions } from '../vehicle/drawing3d/dongleCar.js';
+import { drawnBodyOptions, drawnBuildMinMs, pacedStep } from '../vehicle/drawing3d/dongleCar.js';
 import { useI18n } from '../i18n.js';
 
 const STEP_KEYS = Object.fromEntries(STEPS.map(({ id }) => [id, `drawnStep${id[0].toUpperCase()}${id.slice(1)}`]));
@@ -19,6 +19,7 @@ const FALLBACK_KEYS = {
 //  - 생성 결과를 바로 확정하지 않는다: 만들어지면 꾸미기 화면으로 바로 넘어감
 //  - actions(model) 으로 다 꾸민 뒤의 다음 단계 버튼(타 보기 · 저장)을 붙인다
 //  - 차고 자동차 그림(request.target 'car')은 그림 모양 대신 동글 세단 + 그림 색 (dongleCar.drawnBodyOptions)
+//    동글 세단은 바로 만들어지므로 진행 단계를 2.5초에 걸쳐 차례로 보여 준 뒤 꾸미기로 (dongleCar.drawnBuildMinMs)
 // ============================================================
 export default function DrawnVehicleBuild({ request, onBack, onModel, actions, symmetric = false }) {
   const { t } = useI18n();
@@ -27,8 +28,10 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions, s
   useEffect(() => {
     if (!request) return undefined;
     const ac = new AbortController();
-    let made = null;
+    let made = null, ticker = null;
     setState({ step: 0, model: null, stage: 'build' });
+    const body = drawnBodyOptions(request), minMs = drawnBuildMinMs(body), started = Date.now();
+    if (minMs) ticker = setInterval(() => setState((s) => (s.model ? s : { ...s, step: pacedStep(Date.now() - started, minMs, STEPS.length) })), 100);
     (async () => {
       let image = null, sideImage = null;
       try { image = await request.load(); } catch { image = null; }
@@ -36,9 +39,14 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions, s
       if (ac.signal.aborted) return;
       // 그림을 못 읽어도 (빈 이미지로) 진행 → 생성기가 기본 실루엣으로 바꾼다
       const model = await generateVehicle(image ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, {
-        signal: ac.signal, view: request.view ?? 'side', sideImage, ...drawnBodyOptions(request), symmetric: symmetric === true,
-        onStep: (_, i) => setState((s) => ({ ...s, step: i })),
+        signal: ac.signal, view: request.view ?? 'side', sideImage, ...body, symmetric: symmetric === true,
+        onStep: (_, i) => { if (!minMs) setState((s) => ({ ...s, step: i })); },   // 최소 시간이 있으면 ticker 가 단계를 넘김
       });
+      if (minMs && !model.cancelled && !ac.signal.aborted) {
+        const left = minMs - (Date.now() - started);
+        if (left > 0) await new Promise((done) => { const id = setTimeout(done, left); ac.signal.addEventListener('abort', () => { clearTimeout(id); done(); }, { once: true }); });
+      }
+      clearInterval(ticker);
       if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }
       if (request.reason && model.fallback === false) model.notice = FALLBACK_TEXT[request.reason];
       made = model;
@@ -46,7 +54,7 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions, s
       onModel?.(model);
     })();
     // 섬에서 타는 중인 몸통(kept)은 놓지 않는다: 이제 섬의 차(engine)가 주인
-    return () => { ac.abort(); if (made && !made.kept) disposeModel(made); };
+    return () => { ac.abort(); clearInterval(ticker); if (made && !made.kept) disposeModel(made); };
   }, [request]); // onModel 이 바뀌어도 다시 만들지 않는다
 
   const { step, model, stage } = state;
