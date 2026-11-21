@@ -49,9 +49,23 @@ class DemoCastTest {
         assertThat(dressed.path("outer").asText()).isEqualTo("zipup_hotpink_half");
         assertThat(dressed.path("hairStyle").asText()).isEqualTo("buns");
         assertThat(dressed.path("eyes").asText()).isEqualTo("wink");
-        assertThat(dressed.has("top") || dressed.has("faceAcc") || dressed.has("print") || dressed.has("drawnHair")).isFalse();
+        assertThat(dressed.path("top").asText()).as("yellow default tee → pink striped halter").isEqualTo("halter_pinkstripe");
+        assertThat(dressed.has("faceAcc") || dressed.has("print") || dressed.has("drawnHair")).isFalse();
         assertThat(now.path("hat").asText()).as("the player's own look is untouched").isEqualTo("cap_propeller_rainbow");
         assertThat(DemoCast.dress(now, null)).isSameAs(now);
+    }
+    @Test void aPlayerLookWithoutShirtIsStillDrawable() throws Exception {
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var noShirt = json.readTree("""
+                {"skin":"#ffdcbf","hair":"#222222","top":"tee_charcoal","bottom":"jeans_blue"}""");
+        var out = DemoCast.drawable(noShirt);
+        assertThat(out.path("type").asText()).isEqualTo("human");
+        assertThat(out.path("shirt").isString()).as("the screen drops a look without shirt").isTrue();
+        assertThat(out.path("top").asText()).as("worn clothes kept").isEqualTo("tee_charcoal");
+        var ok = json.readTree("""
+                {"type":"human","shirt":"#ff0000","top":"tee_charcoal"}""");
+        assertThat(DemoCast.drawable(ok)).isSameAs(ok);
+        assertThat(DemoCast.drawable(null)).isNull();
     }
     @Test void everyFixedOutfitItemIsSoldAndItsPatchMatches() throws Exception {
         var catalog = new com.ssafy.seoulisland.mvp.CustomizationCatalog(tools.jackson.databind.json.JsonMapper.builder().build());

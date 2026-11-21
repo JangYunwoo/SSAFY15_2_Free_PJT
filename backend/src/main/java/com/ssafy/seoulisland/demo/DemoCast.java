@@ -60,7 +60,7 @@ public final class DemoCast {
         }
         // 정해 둔 옷이 있는 시연 주민은 그 플레이어 생김새를 못 읽어도(계정 없음 · 캐릭터 안 만듦 · 읽기 실패) 기본 생김새에 그 옷을 입힌다
         if (outfit != null && (own == null || !own.isObject() || own.isEmpty())) own = FALLBACK_BASE.get(nickname);
-        return dress(own, outfit);
+        return drawable(dress(own, outfit));
     }
 
     /** 닉네임으로 플레이어 찾기 · 띄어쓰기는 보지 않음 ("MC 종빈" = "MC종빈") */
@@ -80,6 +80,7 @@ public final class DemoCast {
      */
     static final Map<String, Map<String, String>> OUTFITS = Map.of(DAYOUNG_LOOK, Map.ofEntries(
             Map.entry("hat", "bow_white_big"), Map.entry("outer", "zipup_hotpink_half"), Map.entry("bottom", "skirt_denim_mini"),
+            Map.entry("top", "halter_pinkstripe"), // 11-22: 반집업 안쪽 노란 기본 티 대신 연분홍 줄무늬 나시
             Map.entry("bag", "backpack_charcoal"), Map.entry("socks", "socks_white"), Map.entry("shoes", "shoes_moccasin_camel"),
             Map.entry("hairItem", "hair_buns"), Map.entry("hairStyle", "buns"),
             Map.entry("eyeItem", "eyes_wink"), Map.entry("eyes", "wink"),
@@ -93,8 +94,18 @@ public final class DemoCast {
         var out = base.deepCopy();
         WORN.forEach(out::remove);
         outfit.forEach(out::put);
+        return out;
+    }
+    /**
+     * 화면이 버리지 않게 (character.js validLook: type · shirt 가 없으면 외형을 버리고 기본 모습으로 그림).
+     * 11-22: 정해 둔 옷이 없는 현민(플레이어 "종빈 사토루" 외형 그대로)도 같이 — 예전엔 다영만 채워 줬다
+     */
+    static JsonNode drawable(JsonNode look) {
+        if (!(look instanceof tools.jackson.databind.node.ObjectNode o) || o.isEmpty()) return look;
+        if (o.path("type").isString() && o.path("shirt").isString()) return look;
+        var out = o.deepCopy();
         if (!out.path("type").isString()) out.put("type", "human");
-        if (!out.path("shirt").isString()) out.put("shirt", "#ffffff"); // 화면은 shirt 가 없으면 외형을 버리고 기본 모습으로 그린다 (character.js validLook)
+        if (!out.path("shirt").isString()) out.put("shirt", "#ffffff");
         return out;
     }
     public static JsonNode look(JdbcClient db, com.ssafy.seoulisland.mvp.CustomizationService customization, Member m) {
