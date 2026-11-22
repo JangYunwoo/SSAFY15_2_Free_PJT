@@ -130,6 +130,36 @@ class RacingRoomApiTest {
         assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host).status()).isEqualTo(200);
     }
 
+    /** 시연: 방장(관리자)이 부른 나현 · 현민 · 다영은 아케이드방 · 랭크방 자리에 앉아 출발 인원을 채운다 (2026-11-22 랭크방도). */
+    @Test
+    void demoCastSeatsInArcadeAndRankedRooms() throws Exception {
+        for (String kind : List.of("ARCADE", "RANKED")) {
+            Who host = join();
+            db.sql("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)").param(host.id()).update();
+            setProfile(host, "silver", 500);
+            Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", kind, "tier", "silver", "capacity", 4, "aiFill", false,
+                    "carId", "kart-red", "carKey", "default", "stats", BALANCED), host);
+            assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+            String roomId = created.body().path("id").asString();
+            // 테스트 DB 엔 나현 계정이 없어 시연 주민은 현민 · 다영 둘 → 랭크방 4명은 사람 한 명 더
+            List<String> cast = com.ssafy.seoulisland.demo.DemoCast.members(db).stream().map(m -> m.id().toString()).toList();
+            int humans = 1;
+            if (kind.equals("RANKED")) {
+                Who mate = join();
+                setProfile(mate, "silver", 500);
+                assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), mate).status()).isEqualTo(200);
+                humans = 2;
+            }
+            Res invited = send("POST", "/api/v1/racing/rooms/" + roomId + "/agents", Map.of("agents", cast), host);
+            assertThat(invited.status()).as(kind + " " + invited.body()).isEqualTo(200);
+            JsonNode players = invited.body().path("players");
+            assertThat(players.size()).isEqualTo(humans + cast.size());
+            assertThat(java.util.stream.StreamSupport.stream(players.spliterator(), false).filter(p -> p.path("ai").asBoolean()).count()).isEqualTo(cast.size());
+            assertThat(players.size()).as(kind).isGreaterThanOrEqualTo(invited.body().path("minPlayers").asInt()); // 출발 버튼 조건 (랭크방 4명)
+            send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
+        }
+    }
+
     @Test
     void rankedRoomTierLockFinishAndRpOnce() throws Exception {
         List<Who> ws = new ArrayList<>();

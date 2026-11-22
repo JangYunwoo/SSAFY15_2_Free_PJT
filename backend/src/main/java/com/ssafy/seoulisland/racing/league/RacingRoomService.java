@@ -244,14 +244,14 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
-    /** Presentation-only named AI seat. It is never added to room membership and cannot receive human rewards. */
+    /** Presentation-only named AI seat (아케이드 · 랭크). It is never added to room membership and cannot receive human rewards. */
     public synchronized Map<String,Object> joinScriptedCompanion(UUID owner,UUID agent,String name){
         UUID roomId=membership.get(owner);if(roomId==null)throw RacingLeagueException.room("레이싱 대기실에 먼저 들어가 주세요.");
         RacingRoomMatch r=room(roomId);long now=System.currentTimeMillis();
         synchronized(r){
-            if(r.ranked())throw RacingLeagueException.room("나현은 아케이드 방에서만 함께 달릴 수 있어요.");
-            RacingRoomMatch.require("waiting".equals(r.phase),"출발 전 대기실에서만 나현을 부를 수 있어요");
-            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw RacingLeagueException.room("나현은 다른 레이싱 방에 있어요.");
+            // 2026-11-22 시연: 랭크방도 (서버 선수는 RP · 기록 없이 출발 인원 · 순위에만 셈, settle 은 bot 을 뺌)
+            RacingRoomMatch.require("waiting".equals(r.phase),"출발 전 대기실에서만 "+name+"을(를) 부를 수 있어요");
+            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw RacingLeagueException.room(name+"은(는) 다른 레이싱 방에 있어요.");
             r.joinScriptedAgent(agent,name,now);
         }
         return hub.addressed(r.id,r.view(owner,now));
@@ -341,7 +341,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 if (chosen.size() > freeSeats(r)) throw RacingLeagueException.room("빈자리가 " + freeSeats(r) + "개예요.");
                 long now = System.currentTimeMillis();
                 synchronized (r) {
-                    if (r.ranked()) throw RacingLeagueException.room("시연 주민은 아케이드 방에서만 함께 달릴 수 있어요.");
+                    // 2026-11-22: 랭크방도 시연 주민을 앉힘 (RP · 기록 없음, settle 이 bot 을 뺌)
                     for (var m : chosen) {
                         if (membership.containsKey(m.id()) && !id.equals(membership.get(m.id()))) throw RacingLeagueException.room(m.name() + ": 다른 레이싱 방에 있어요");
                         r.joinScriptedAgent(m.id(), m.name(), now);
