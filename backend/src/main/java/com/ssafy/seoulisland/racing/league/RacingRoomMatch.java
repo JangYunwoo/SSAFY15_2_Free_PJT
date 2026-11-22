@@ -198,6 +198,8 @@ final class RacingRoomMatch {
         int slot = 0;
         for (Racer r : rs) r.slot = slot++;
         for (Racer r : players.values()) if (r.left) r.slot = -1;
+        // 서버가 대신 달리는 선수(시연 · 동행 주민)는 불러올 브라우저가 없다: 처음부터 불러옴 — 안 그러면 LOAD_MS(25초)를 다 기다려 출발 (2026-11-22)
+        for (Racer r : players.values()) if (r.bot && !r.left) r.loaded = true;
         // 방장이 부른 AI 주민이 먼저 앉는다 (랭크방 포함)
         for (RacingAgentDrivers.AgentDriver agent : agentPool) {
             if (!invited.contains(agent.id()) || slot >= capacity) continue;
@@ -340,7 +342,9 @@ final class RacingRoomMatch {
         r.socket = null; r.left = true;
         if ("waiting".equals(phase)) {
             players.remove(id);
-            if (id.equals(host)) host = racers().stream().map(p -> p.id).findFirst().orElse(null); // 방장 넘김
+            // 사람이 아무도 안 남으면 서버 선수(시연 · 동행 주민)도 내려 방을 닫는다 (안 그러면 봇만 남은 방이 WAIT_MS 동안 목록에 남음, 2026-11-22)
+            if (racers().stream().noneMatch(p -> !p.bot)) players.values().removeIf(p -> p.bot);
+            if (id.equals(host)) host = racers().stream().filter(p -> !p.bot).map(p -> p.id).findFirst().orElse(null); // 방장 넘김 (서버 선수에게는 안 넘김)
             for (int i = 0; i < racers().size(); i++) racers().get(i).slot = i;
         } else if (!r.finished) {
             r.dnf = true;

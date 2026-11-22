@@ -25,7 +25,7 @@ import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandN
 import type { NpcLookLite } from '../world/npcFigure';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import { loadF1Model } from '../vehicle/cars/GltfF1Visual';
-import type { RoomClient, RoomView } from '../net/RoomClient';
+import type { RoomClient, RoomPlayer, RoomView } from '../net/RoomClient';
 import { racingFlow, type RacingFlow } from '../flags';
 import TRACK_INFO from '../../../../shared/racing-tracks/trackinfo.json';
 import REWARD_RULES from '../../../../shared/racing-rewards.json';
@@ -1910,8 +1910,9 @@ export class RacingCenter {
     const seated = active.length + invited.length;
     const canStart = seated >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
     const rows = [...r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
-      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
-      ...invited.map((p, i) => `<li><b>${humans.length + i + 1}</b> ${esc(p.nickname)}<span>✅ 준비</span></li>`),
+      <span>${p.carId ? esc(findCar(p.carId).spec.model) : p.ai ? '기본 차량' : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
+      // 부른 주민 번호는 앉은 사람 · 서버 선수 다음부터 (예전엔 사람 수만 세서 나현 · 현민이 있으면 번호가 겹침)
+      ...invited.map((p, i) => `<li><b>${active.length + i + 1}</b> ${esc(p.nickname)}<span>기본 차량 · ✅ 준비</span></li>`),
       ...(r.companions ?? []).map((p) => `<li><b>·</b> ${esc(p.nickname)}<span>준비 완료</span></li>`)].join('');
     const hint = seated < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
@@ -2004,7 +2005,7 @@ export class RacingCenter {
       stats: (p.stats as Stats | null) ?? null,
       livery: (p.livery as Livery | null | undefined) ?? null, // 원격 참가자도 그 사람 디자인 색 · 무늬
       driver: (p.id === r.me ? 'me' : p.ai && host ? 'ai' : 'remote') as 'me' | 'ai' | 'remote',
-      look: p.look ?? undefined, // 운전석에 앉는 그 사람 섬 캐릭터 (서버 선수 = 그 주민 외형)
+      look: p.look ?? (p.ai ? fallbackLook(p.nickname, p.slot) : undefined), // 운전석에 앉는 그 사람 섬 캐릭터 (서버 선수 = 그 주민 외형, 없으면 같은 이름 · 아무 섬 주민)
       hideDriver: !!p.hideDriver,
       drawnBody: null as (() => THREE.Object3D) | null,
     }));
@@ -2016,6 +2017,11 @@ export class RacingCenter {
       if (model) grid[i].drawnBody = drawnBodyOf(model, mount);
     }));
     const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
+    // 서버가 외형을 못 준 서버 선수(예: 현민 외형 원본 플레이어를 못 찾음) → 빈 운전석 대신 섬 주민 외형
+    if (grid.some((g) => g.look === FALLBACK)) {
+      const roster = await racingNpcRoster().catch(() => []);
+      for (const [i, g] of grid.entries()) if (g.look === FALLBACK) g.look = (roster.find((n) => n.name === g.name) ?? roster[(i * 7 + 3) % Math.max(1, roster.length)])?.look ?? undefined;
+    }
     const s = this.selection;
     try {
       const [{ RacingSession }, { NetRace }, people] = await Promise.all([import('../core/RacingSession'), import('../net/NetRace'), this.raceNpcs(tier, 0, r.laps * 7 + r.code.length)]);
@@ -2057,27 +2063,21 @@ export class RacingCenter {
   }
 
   /** 멀티 결과: 서버 결과(순위 · 완주 시간 · RP)가 오면 그것, 그 전에는 서버 진행 순위 + 기다리는 중. */
+  /**
+   * 멀티 결과 (2026-11-22 시연): 마리오 카트처럼 가운데에 전체 순위 — 순위 · 이름 · 통과 시간만 (RP · 경험치 · 안내 문구 없음), 나가기 버튼.
+   * 서버 results 는 사람만이라 방 출발 명단(players = grid, 서버 선수 포함)으로 그린다. 아직 달리는 차는 아래에 '주행 중'.
+   */
   private netResultBody(): string {
     const r = this.room?.room;
-    const results = r?.results;
-    const fmt = (t: number | null) => (t === null ? '미완주' : formatTime(t));
     const actions = '<div class="rc-actions"><button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>';
-    if (!r || !results) {
-      const live = r ? [...r.players].sort((a, b) => a.rank - b.rank)
-        .map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.rank}</b> ${esc(p.nickname)}<span>${p.finished ? fmt(p.finishTime) : p.dnf ? '미완주' : `${p.lap}랩`}</span></li>`).join('') : '';
-      return `<p class="rc-place">완주!</p><p class="rc-lead">다른 차가 들어오는 중… 순위는 서버가 정해요.</p>
-        ${live ? `<ol class="rc-standings">${live}</ol>` : ''}${actions}`;
-    }
-    const mine = results.find((x) => x.key === r.me);
-    const c = mine?.rankChange;
-    const rows = [...results].sort((a, b) => a.rank - b.rank)
-      .map((x) => `<li class="${x.key === r.me ? 'me' : ''}"><b>${x.rank}</b> ${esc(x.nickname)}<span>${fmt(x.finishTime)}</span></li>`).join('');
-    const rp = c ? `<p class="rc-lead">${findTier(c.tierBefore as TierId).name} ${c.rpBefore} → <strong>${findTier(c.tier as TierId).name} ${c.rp} RP</strong> (${c.delta > 0 ? '+' : ''}${c.delta})</p>
-      ${c.event ? `<p class="rc-note rc-record">${EVENT_TEXT[c.event] ?? c.event}</p>` : ''}` : '';
-    return `<p class="rc-place">${mine ? `${mine.rank}위${mine.dnf ? ' (미완주)' : ''}` : '경기 끝'}</p>${rp}${xpLine(mine?.xp)}
-      <ol class="rc-standings">${rows}</ol>
-      <p class="rc-note">순위 · 완주 시간은 서버가 위치 보고로 판정했어요.${r.kind === 'RANKED' ? '' : ' 아케이드방은 RP가 없고 경험치는 받아요.'}</p>${actions}`;
+    if (!r) return `<p class="rc-place">경기 끝</p>${actions}`;
+    const done = (p: RoomPlayer) => p.finished && p.rank > 0;
+    const rows = [...r.players].filter((p) => p.slot >= 0)
+      .sort((a, b) => (done(a) === done(b) ? (done(a) ? a.rank - b.rank : a.slot - b.slot) : done(a) ? -1 : 1))
+      .map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${done(p) ? p.rank : '–'}</b><em>${esc(p.nickname)}</em><span>${done(p) && p.finishTime !== null ? formatTime(p.finishTime) : p.dnf ? '미완주' : '주행 중'}</span></li>`).join('');
+    return `<p class="rc-place">${r.results ? '최종 순위' : '순위'}</p><ol class="rc-standings rc-final">${rows}</ol>${actions}`;
   }
+
 }
 
 /** 맵 id → 이름 (실제 맵 목록 · 랜덤 · 오늘의 서킷). */
@@ -2148,6 +2148,9 @@ async function disposeDrawn(model: DrawnModel): Promise<void> {
 }
 const LAST_KEY = 'seoulisland.racing.last';
 const HIDE_DRIVER_KEY = 'seoulisland.racing.hideDriver';
+/** 외형 없는 서버 선수 표시 (startNetRace 가 섬 주민 외형으로 바꿈). */
+const FALLBACK = Symbol('fallback-look');
+function fallbackLook(_name: string, _slot: number): unknown { return FALLBACK; }
 function readHideDriver(): boolean {
   try { return localStorage.getItem(HIDE_DRIVER_KEY) === '1'; } catch { return false; }
 }
