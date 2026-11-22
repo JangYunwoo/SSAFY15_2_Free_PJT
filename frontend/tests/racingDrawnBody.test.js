@@ -21,6 +21,13 @@ await build({
 const R = await import(pathToFileURL(out).href);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
+test('multiplayer draws the remote custom body even when both players chose the same base car', async () => {
+  const model = await generateVehicle(frontBlob(), { view: 'front' });
+  assert.equal(R.gridUsesDrawnBody('f1-ferrari', () => mountBody(model)), true);
+  assert.equal(R.gridUsesDrawnBody('f1-mercedes', () => mountBody(model)), true);
+  assert.equal(R.gridUsesDrawnBody('f1-ferrari'), false);
+});
+
 function frontBlob() {
   const w = 300, h = 300, data = new Uint8ClampedArray(w * h * 4).fill(255);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (((x - 150) / 120) ** 2 + ((y - 160) / 110) ** 2 <= 1) data.set([250, 240, 220, 255], (y * w + x) * 4);

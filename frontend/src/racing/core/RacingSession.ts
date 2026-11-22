@@ -22,7 +22,7 @@ import { driveSettings } from '../ui/DriveSettings';
 import { HUD } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import type { TouchControls } from '../ui/TouchControls';
-import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle/cars';
+import { customCar, findCar, gridCarVisual, opponentsFor, type CarDefinition } from '../vehicle/cars';
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
@@ -330,7 +330,7 @@ export class RacingSession {
         const npc = npcSlot >= 0 ? opts.aiDrivers?.[npcSlot] ?? null : null;
         // 운전석: 혼자 · 같이 달리기 AI = 섬 주민, 멀티 방 = 그 참가자(사람 · 서버 선수) 외형
         const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : g ? opts.gridAvatars?.[slot] ?? null : null;
-        const visual = def.createVisual(undefined, def.id === car.id ? 1 : 0, !!seat);
+        const visual = gridCarVisual(def, car.id, !!seat, g?.drawnBody);
         if (seat) { seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat); fitUnderRoof(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3; roofY?: number }, seat); }
         const v = new Vehicle(physics, def.physics, visual, track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
