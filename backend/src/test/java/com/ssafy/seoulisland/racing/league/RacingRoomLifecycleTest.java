@@ -149,6 +149,9 @@ class RacingRoomLifecycleTest {
         List<Step> steps = new ArrayList<>(lap(m, a, m.startAt, 1.05));
         steps.addAll(lap(m, b, m.startAt, 1.2));
         assertThat(feed(m, steps)).isZero();
+        // 아무도 운전하지 않는 AI: 사람이 다 들어온 뒤 BOT_GRACE_MS 를 기다렸다가 미완주로 끝 (2026-11-22)
+        assertThat(m.phase).isEqualTo("racing");
+        synchronized (m) { m.tick(m.humansDoneAt + RacingRoomMatch.BOT_GRACE_MS); }
         assertThat(m.phase).isEqualTo("finished");
         assertThat(m.players.get(a.id()).rank).isEqualTo(1);
         settled(m, 2);

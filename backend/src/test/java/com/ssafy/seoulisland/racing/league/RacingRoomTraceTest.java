@@ -70,4 +70,51 @@ class RacingRoomTraceTest {
             assertThat(m.phase).isEqualTo("finished");
         }
     }
+
+    /**
+     * 2026-11-22 시연: 사람(0번 차)이 먼저 들어와도 방장 브라우저가 대신 달리는 서버 선수(1번 차, 시연 주민)는
+     * 기다려서 완주 시간 · 순위를 받는다 (예전엔 사람이 들어오는 순간 미완주로 잘림).
+     */
+    @Test
+    void 사람이_먼저_들어와도_서버_선수는_완주까지_기다린다() throws Exception {
+        JsonNode doc;
+        try (InputStream in = getClass().getResourceAsStream("/racing-room-trace.json")) {
+            doc = JsonMapper.builder().build().readTree(in);
+        }
+        int checked = 0;
+        for (JsonNode run : doc.path("runs")) {
+            String tier = run.path("tier").asString(), mapId = run.path("mapId").asString();
+            if (!mapId.startsWith("seoul-isl-kart-") || run.path("cars").size() < 2) continue;
+            var ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(RacingLeagueService.KST));
+            RacingRoomMatch m = new RacingRoomMatch("TRACE2", "trace", "ARCADE", tier, mapId, ref, 1, 4, false, 0);
+            UUID host = UUID.randomUUID(), bot = UUID.randomUUID();
+            m.join(host, "host", run.path("car").asString(), "default", BALANCED, 0);
+            m.attach(host, "s0", 0);
+            m.joinScriptedAgent(bot, "나현", 0);
+            m.start(host, 0);
+            m.loaded(host, 0);
+            m.tick(m.startAt);
+            List<double[]> reports = new ArrayList<>();
+            for (int i = 0; i < 2; i++)
+                for (JsonNode s : run.path("cars").get(i))
+                    reports.add(new double[] { s.get(0).asDouble(), i, s.get(1).asDouble(), s.get(2).asDouble(), s.get(3).asDouble(), s.get(4).asDouble(), s.get(5).asDouble() });
+            reports.sort(Comparator.comparingDouble(r -> r[0]));
+            int[] seq = new int[2];
+            for (double[] r : reports) {
+                int slot = (int) r[1];
+                long now = m.startAt + (long) r[0];
+                m.position(host, slot, ++seq[slot], new double[] { r[2], r[3], r[4] }, new double[] { 0, 0, 0, 1 }, new double[] { r[5], 0, r[6] }, 0, now);
+                m.tick(now);
+            }
+            var human = m.players.get(host);
+            var driver = m.players.get(bot);
+            assertThat(human.finished).as(mapId + " human").isTrue();
+            assertThat(driver.finished).as(mapId + " bot finished").isTrue();
+            assertThat(driver.finishTime).isGreaterThan(human.finishTime);
+            assertThat(driver.rank).isEqualTo(2);
+            assertThat(m.phase).isEqualTo("finished");
+            checked++;
+        }
+        assertThat(checked).isGreaterThanOrEqualTo(5);
+    }
 }
