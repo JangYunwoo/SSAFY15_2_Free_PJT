@@ -2,11 +2,11 @@
   "_doc": "tiers = 그 클래스에서 기록할 수 있는 맵 (검증 통과분만, 지난 기록 · 맵 랭킹 유지). offer = 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (동글서울 지도 코스, 레이싱 경험 7단계). casual = 혼자 연습 · AI 레이스 · 아케이드에서만 더 고르는 맵 (다른 클래스 코스 · 기록 · 랭크전 · 방 없음)",
   "tiers": {
     "silver": [
-      "seoul-isl-kart-gwangjin-v2",
-      "seoul-isl-kart-gangnam-v2",
-      "seoul-isl-kart-seocho-v2",
-      "seoul-isl-kart-yongsan-v2",
-      "seoul-isl-kart-nowon-v2",
+      "seoul-isl-kart-gwangjin-v3",
+      "seoul-isl-kart-gangnam-v3",
+      "seoul-isl-kart-seocho-v3",
+      "seoul-isl-kart-yongsan-v3",
+      "seoul-isl-kart-nowon-v3",
       "seoul-isl-kart-seongbuk",
       "seoul-cityhall-short",
       "seoul-yeouido-park",
@@ -88,11 +88,11 @@
   },
   "offer": {
     "silver": [
-      "seoul-isl-kart-gwangjin-v2",
-      "seoul-isl-kart-gangnam-v2",
-      "seoul-isl-kart-seocho-v2",
-      "seoul-isl-kart-yongsan-v2",
-      "seoul-isl-kart-nowon-v2"
+      "seoul-isl-kart-gwangjin-v3",
+      "seoul-isl-kart-gangnam-v3",
+      "seoul-isl-kart-seocho-v3",
+      "seoul-isl-kart-yongsan-v3",
+      "seoul-isl-kart-nowon-v3"
     ],
     "gold": [
       "seoul-isl-gt4-yongsan",
@@ -117,25 +117,25 @@
   },
   "casual": {
     "gold": [
-      "seoul-isl-kart-gwangjin-v2",
-      "seoul-isl-kart-gangnam-v2",
-      "seoul-isl-kart-seocho-v2",
-      "seoul-isl-kart-yongsan-v2",
-      "seoul-isl-kart-nowon-v2"
+      "seoul-isl-kart-gwangjin-v3",
+      "seoul-isl-kart-gangnam-v3",
+      "seoul-isl-kart-seocho-v3",
+      "seoul-isl-kart-yongsan-v3",
+      "seoul-isl-kart-nowon-v3"
     ],
     "platinum": [
-      "seoul-isl-kart-gwangjin-v2",
-      "seoul-isl-kart-gangnam-v2",
-      "seoul-isl-kart-seocho-v2",
-      "seoul-isl-kart-yongsan-v2",
-      "seoul-isl-kart-nowon-v2"
+      "seoul-isl-kart-gwangjin-v3",
+      "seoul-isl-kart-gangnam-v3",
+      "seoul-isl-kart-seocho-v3",
+      "seoul-isl-kart-yongsan-v3",
+      "seoul-isl-kart-nowon-v3"
     ],
     "diamond": [
-      "seoul-isl-kart-gwangjin-v2",
-      "seoul-isl-kart-gangnam-v2",
-      "seoul-isl-kart-seocho-v2",
-      "seoul-isl-kart-yongsan-v2",
-      "seoul-isl-kart-nowon-v2"
+      "seoul-isl-kart-gwangjin-v3",
+      "seoul-isl-kart-gangnam-v3",
+      "seoul-isl-kart-seocho-v3",
+      "seoul-isl-kart-yongsan-v3",
+      "seoul-isl-kart-nowon-v3"
     ]
   },
   "seoul": [
@@ -442,38 +442,38 @@
       "roads": []
     },
     {
-      "id": "seoul-isl-kart-gwangjin-v2",
+      "id": "seoul-isl-kart-gwangjin-v3",
       "name": "광진 카트 블록 서킷",
       "location": "동글서울 광진구",
-      "km": 1.4,
+      "km": 0.5,
       "roads": []
     },
     {
-      "id": "seoul-isl-kart-gangnam-v2",
+      "id": "seoul-isl-kart-gangnam-v3",
       "name": "강남 카트 블록 서킷",
       "location": "동글서울 강남구",
-      "km": 1.2,
+      "km": 0.45,
       "roads": []
     },
     {
-      "id": "seoul-isl-kart-seocho-v2",
+      "id": "seoul-isl-kart-seocho-v3",
       "name": "서초 카트 블록 서킷",
       "location": "동글서울 서초구",
-      "km": 1,
+      "km": 0.5,
       "roads": []
     },
     {
-      "id": "seoul-isl-kart-yongsan-v2",
+      "id": "seoul-isl-kart-yongsan-v3",
       "name": "용산 카트 블록 서킷",
       "location": "동글서울 용산구",
-      "km": 1.4,
+      "km": 0.5,
       "roads": []
     },
     {
-      "id": "seoul-isl-kart-nowon-v2",
+      "id": "seoul-isl-kart-nowon-v3",
       "name": "노원 카트 블록 서킷",
       "location": "동글서울 노원구",
-      "km": 1.4,
+      "km": 0.5,
       "roads": []
     }
   ]

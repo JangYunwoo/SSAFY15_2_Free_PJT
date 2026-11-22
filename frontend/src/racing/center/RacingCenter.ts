@@ -945,8 +945,8 @@ export class RacingCenter {
     const s = this.selection;
     if (v.tier && TIERS.some((t) => t.id === v.tier)) s.tier = v.tier;
     s.carId = typeof v.carId === 'string' && classCarIds(s.tier).includes(v.carId) ? v.carId : tierCars(s.tier)[0].id;
-    // 예전 카트 블록 서킷 (정방향 · 역방향)은 같은 구의 새 코스로 (실제 서킷 모양으로 바뀌며 id 가 …-v2)
-    const saved = typeof v.trackId === 'string' ? v.trackId.replace(/^(seoul-isl-kart-[a-z]+)(-rev)?$/, '$1-v2') : null;
+    // 예전 카트 블록 서킷 (정방향 · 역방향 · 1.0~1.4 km v2)은 같은 구의 새 코스로 (2026-11-22 0.5 km 로 줄이며 id 가 …-v3)
+    const saved = typeof v.trackId === 'string' ? v.trackId.replace(/^(seoul-isl-kart-[a-z]+)(-rev|-v2)?$/, '$1-v3') : null;
     s.trackId = saved && casualTracks(s.tier).some((t) => t.id === saved) ? saved : offeredTracks(s.tier)[0].id;
     if (v.map === 'track' || v.map === 'daily') s.map = v.map;
     if (typeof v.laps === 'number' && LAP_OPTIONS.includes(v.laps)) s.laps = v.laps;
