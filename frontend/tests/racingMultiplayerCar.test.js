@@ -40,14 +40,20 @@ for (const [label, carKey, model, expected] of [
     const center = Object.create(RacingCenter.prototype);
     const look = { type: 'human' };
     const me = { id: 'me', slot: 1, nickname: '나', carId: 'f1-ferrari', carKey, stats: null };
-    const other = { id: 'other', slot: 0, nickname: '친구', carId: 'f1-mercedes', carKey: 'default' };
+    const other = { id: 'other', slot: 0, nickname: '친구', carId: me.carId, carKey: 'drawn:remote' };
+    const remoteModel = carKey === 'default' ? null : { id: 'remote-mesh' };
     let loaded = false;
-    const client = { room: { me: 'me', host: 'other', tier: 'diamond', mapId: 'monza', laps: 3, code: 'ABCDEF', kind: 'ARCADE', players: [me, other] }, loaded() { loaded = true; } };
+    const client = { room: { id: 'room', me: 'me', host: 'other', tier: 'diamond', mapId: 'monza', laps: 3, code: 'ABCDEF', kind: 'ARCADE', players: [me, other] }, loaded() { loaded = true; } };
     Object.assign(center, {
       room: client, selection: { drawn: { id: 'mine', model }, quality: 'low' },
       opts: { look: () => look }, loadToken: 0, container: {},
       endSession() {}, show() {}, raceNpcs: async () => ({ crowdLooks: [] }),
       activeLivery: () => ({ color: 0xff0000 }),
+      remoteDrawnModel: async (roomId, playerId) => {
+        assert.equal(roomId, client.room.id);
+        assert.equal(playerId, other.id);
+        return remoteModel;
+      },
     });
     let options;
     let started = false;
@@ -65,6 +71,8 @@ for (const [label, carKey, model, expected] of [
       assert.equal(options.carId, me.carId);
       assert.equal(options.assistProfile, 'F1_RAW');
       assert.deepEqual(options.grid.map(g => g.driver), ['remote', 'me']);
+      if (remoteModel) assert.deepEqual(options.grid[0].drawnBody(), { mounted: remoteModel });
+      else assert.equal(options.grid[0].drawnBody, null);
       assert.ok(loaded && started, '로딩 완료 후 주행 시작');
     } finally {
       delete globalThis.__createRacingSession;

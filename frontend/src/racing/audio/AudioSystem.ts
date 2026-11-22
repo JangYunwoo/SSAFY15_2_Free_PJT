@@ -1,4 +1,5 @@
 import { LOOP_BASE_HZ, makeNoiseBuffer, makeReverbBuffer, type AudioAssets } from './EngineSound';
+import { getIslandVolume, onIslandVolume } from '../../game/bgm.js';
 
 /**
  * Owns the AudioContext and shared audio assets (recorded engine loop,
@@ -54,6 +55,7 @@ export class AudioSystem {
   assets: AudioAssets | null = null;
   private duckNode: GainNode | null = null;
   private ducked = false;
+  private readonly unsubscribeVolume = onIslandVolume(() => this.applyVolume());
   private readonly readyCallbacks: ((ctx: AudioContext, master: GainNode, assets: AudioAssets) => void)[] = [];
 
   constructor() {
@@ -85,10 +87,15 @@ export class AudioSystem {
   }
 
   applyVolume(): void {
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : gameVolume, this.ctx.currentTime, 0.05);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.outputVolume(), this.ctx.currentTime, 0.05);
+  }
+
+  private outputVolume(): number {
+    return this.muted ? 0 : gameVolume * getIslandVolume();
   }
 
   dispose(): void {
+    this.unsubscribeVolume();
     live.delete(this);
     window.removeEventListener('keydown', this.onGesture);
     window.removeEventListener('pointerdown', this.onGesture);
@@ -106,7 +113,7 @@ export class AudioSystem {
     compressor.threshold.value = -12;
     compressor.ratio.value = 4;
     const master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : gameVolume;
+    master.gain.value = this.outputVolume();
     const duck = (this.duckNode = ctx.createGain());
     duck.gain.value = this.ducked ? 0.45 : 1;
     master.connect(duck).connect(compressor).connect(ctx.destination);

@@ -147,7 +147,15 @@ export class BgmPlayer {
     if (on && !this.settings.on) this.placeT = 0; // 다시 켜면 원래 음량부터
     this.settings = { ...this.settings, on: !!on }; saveBgmSettings(this.settings, this.env.storage); this.push();
   }
-  setVolume(v) { this.settings = normalizeBgmSettings({ ...this.settings, volume: v }); saveBgmSettings(this.settings, this.env.storage); this.push(); }
+  setVolume(v) {
+    const previous = this.settings.volume;
+    this.settings = normalizeBgmSettings({ ...this.settings, volume: v });
+    saveBgmSettings(this.settings, this.env.storage);
+    this.push();
+    if (this === globalThis[KEY] && this.settings.volume !== previous) {
+      for (const listener of volumeListeners) listener();
+    }
+  }
   // 지금 소리가 나는 곡 수 (개발 확인용)
   audible() { return [...this.tracks.values()].filter((s) => s.els.some((el) => !el.paused && el.volume > 0)).length; }
 
@@ -257,6 +265,15 @@ export class BgmPlayer {
 
 // 페이지에 하나뿐인 배경음악 플레이어 (엔진을 다시 만들어도 이어서 씀 · 이 파일이 새로 고쳐져 클래스가 바뀌면 예전 것을 정리하고 새로)
 const KEY = '__seoulIslandBgm';
+const volumeListeners = new Set();
+export function getIslandVolume() {
+  return (globalThis[KEY]?.settings ?? loadBgmSettings()).volume;
+}
+export function onIslandVolume(listener) {
+  volumeListeners.add(listener);
+  return () => volumeListeners.delete(listener);
+}
+
 export function getBgm({ publish, env } = {}) {
   let p = globalThis[KEY];
   if (p && !(p instanceof BgmPlayer)) { p.dispose?.(); p = null; }
