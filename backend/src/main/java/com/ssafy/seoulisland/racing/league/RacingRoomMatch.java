@@ -29,6 +29,9 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
  */
 final class RacingRoomMatch {
     static final long LOAD_MS = 25_000, LIGHTS_MS = 4_000, RECONNECT_MS = 20_000, WAIT_MS = 600_000;
+    /** 사람이 다 들어온 뒤 아직 달리는 AI · 서버 선수를 기다리는 시간. */
+    static final long BOT_GRACE_MS = 20_000;
+    long humansDoneAt;
     static final double LATENCY_S = 0.3, SLACK_M = 3, CAP_MARGIN = 1.3, CAP_EXTRA = 3, CP_RADIUS = 25, GRID_RADIUS = 150;
     static final int MIN_RANKED = 4, MAX_CAPACITY = 8;
 
@@ -329,6 +332,7 @@ final class RacingRoomMatch {
         if (r.flagged) { r.dnf = true; return; }
         r.finished = true; r.finishTime = Math.round(t * 1000) / 1000.0;
         finishOrder.add(r); r.rank = finishOrder.size();
+        rosterVersion++; // 결과 화면이 들어온 차를 바로 순위에 (봇을 기다리는 동안에도)
     }
 
     /** 경주 제한 시간: 맵 기준 랩 × 랩 × 2.5 + 60초. 지나면 남은 차는 미완주. */
@@ -346,9 +350,10 @@ final class RacingRoomMatch {
             if (racers().stream().noneMatch(p -> !p.bot)) players.values().removeIf(p -> p.bot);
             if (id.equals(host)) host = racers().stream().filter(p -> !p.bot).map(p -> p.id).findFirst().orElse(null); // 방장 넘김 (서버 선수에게는 안 넘김)
             for (int i = 0; i < racers().size(); i++) racers().get(i).slot = i;
-        } else if (!r.finished) {
-            r.dnf = true;
-            if (id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; } // AI 를 운전하던 브라우저가 나감
+        } else {
+            if (!r.finished) r.dnf = true;
+            // AI 를 운전하던 방장 브라우저가 나감 (결승 뒤 결과 화면에서 나가도): 남은 봇은 미완주 → 기다리지 않고 끝
+            if (id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; }
         }
         rosterVersion++;
         endIfDone(now);
@@ -384,8 +389,16 @@ final class RacingRoomMatch {
     private void endIfDone(long now) {
         if ("waiting".equals(phase) || "finished".equals(phase)) return;
         boolean humansDone = players.values().stream().filter(p -> p.slot >= 0 && !p.bot).noneMatch(Racer::active);
-        if (humansDone) {
-            for (Racer b : ai) if (b.active()) b.dnf = true; // 사람이 다 끝나면 AI 를 기다리지 않음
+        if (!humansDone) { humansDoneAt = 0; return; }
+        // 사람이 다 들어와도 아직 달리는 AI · 서버 선수는 BOT_GRACE_MS 까지 기다려 결과(시간 · 순위)에 넣는다 (2026-11-22:
+        // 바로 끝내서 결승 몇 초 앞 봇이 모두 미완주로 잘렸음). 방장이 나가면 leave 가 봇을 미완주로 → 바로 끝남
+        boolean botsRacing = ai.stream().anyMatch(Racer::active) || players.values().stream().anyMatch(b -> b.bot && b.active());
+        if (botsRacing) {
+            if (humansDoneAt == 0) humansDoneAt = now;
+            if (now - humansDoneAt < BOT_GRACE_MS) return;
+        }
+        {
+            for (Racer b : ai) if (b.active()) b.dnf = true; // 기다려도 못 들어온 AI 는 미완주
             for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; // 서버가 대신 달리는 시연 선수도
             rank(); phase = "finished"; finishedAt = now; rosterVersion++;
         }
