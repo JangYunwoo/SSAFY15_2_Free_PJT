@@ -1119,6 +1119,7 @@ export class RacingCenter {
     else if (act === 'lready') this.room?.ready(!this.myRoomPlayer()?.ready);
     else if (act === 'lstart') this.room?.start();
     else if (act === 'lleave') { this.lobbyAgents = { open: false, items: null, picked: new Set(), busy: false }; void this.leaveRoom(); }
+    else if (act === 'hidedriver') this.toggleHideDriver();
     else if (act === 'lagents') void this.loadLobbyAgents();
     else if (act === 'lagents-close') { this.lobbyAgents = { open: false, items: null, picked: new Set(), busy: false }; this.show('lobby'); }
     else if (act === 'lagents-go') void this.inviteLobbyAgents();
@@ -1327,7 +1328,7 @@ export class RacingCenter {
         <strong>${v}</strong></div>`;
     }).join('');
     const paint = s.baseColor ?? findCar(s.carId).spec.color;
-    const paintControl = s.drawn ? '' : `<div class="rc-chips"><button type="button" class="rc-chip" data-act="random-color"><i class="rc-swatch" style="background:${hex(paint)}"></i> 랜덤 색상</button><span class="rc-note">누를 때마다 새 색</span></div>`;
+    const paintControl = s.drawn ? this.hideDriverChip() : `<div class="rc-chips"><button type="button" class="rc-chip" data-act="random-color"><i class="rc-swatch" style="background:${hex(paint)}"></i> 랜덤 색상</button><span class="rc-note">누를 때마다 새 색</span></div>`;
     const allocation = build?.source === 'manual' ? '직접 조정한 분배' : activePreset ? `${findTier(s.tier).name} ${activePreset.name} 자동 배분` : '자동 배분';
     return `<h2>티어</h2><div class="rc-chips">${TIERS.map((t) => chip(`gtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}${this.tierOpen(t.id) ? '' : ' 🔒'}`, t.id === s.tier, this.tierOpen(t.id) ? '' : `${lockLabel(t.id)} · 스탯은 미리 맞춰 둘 수 있어요`)).join('')}</div>
       <h2>외형</h2><div class="rc-preview-slot" aria-label="고른 외형 미리보기"></div><div class="rc-grid">${looks}</div>${paintControl}${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
@@ -1396,6 +1397,7 @@ export class RacingCenter {
         livery: this.activeLivery(),
         // 그린 차는 모든 클래스(카트 · GT4 · GT3 · F1)에서 그린 몸통 그대로 (성능 · 충돌은 클래스 틀)
         drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
+        hideDriver: this.hideDriver,
         driverLook: this.opts.look?.(),
         playerName: this.opts.nickname?.() ?? undefined,
         ai,
@@ -1742,7 +1744,24 @@ export class RacingCenter {
       assistProfile: assistProfileFor(t), // 방 판은 클래스 기본 보조 (다이아 보조 고르기는 혼자만)
       // 내 디자인 색 · 무늬: 다른 참가자 화면에도 같은 외형 (서버가 검사, 성능과 무관)
       ...(same && this.activeLivery() ? { livery: { color: this.activeLivery()!.color, accent: this.activeLivery()!.accent, pattern: this.activeLivery()!.pattern ?? null } } : {}),
+      // 그린 차 얼굴 숨기기: 다른 참가자 화면에도 같이
+      ...(same && s.drawn && this.hideDriver ? { hideDriver: true } : {}),
     };
+  }
+
+  /** 그린 차에서 내 얼굴(운전자) 숨기기 — 뚜껑 있는 차를 그렸을 때. 이 브라우저에 기억. 기본은 보이기. */
+  private hideDriver = readHideDriver();
+
+  private hideDriverChip(): string {
+    return `<div class="rc-chips"><button type="button" class="rc-chip${this.hideDriver ? ' selected' : ''}" data-act="hidedriver" aria-pressed="${this.hideDriver}">${this.hideDriver ? '🙈 얼굴 안 보이기 켜짐' : '🙂 얼굴 보이기'}</button><span class="rc-note">뚜껑 있는 차를 그렸으면 얼굴을 숨겨요 (멀티에서 다른 사람 화면도)</span></div>`;
+  }
+
+  private toggleHideDriver(): void {
+    this.hideDriver = !this.hideDriver;
+    try { localStorage.setItem(HIDE_DRIVER_KEY, this.hideDriver ? '1' : '0'); } catch { /* 기억 못 함: 이번만 */ }
+    const r = this.room?.room;
+    if (r && r.phase === 'waiting') this.room!.setCar(this.carBody(r.tier as TierId));
+    this.show(this.screen);
   }
 
   /** 친구 자동 초대 수 (친구 자동 초대 를 켰을 때): 빈자리 전부 · 1 ~ 정원-1 대. 친구 자동 초대 = 쉬는 에이전트 (모자라면 이름만 있는 AI) */
@@ -1903,6 +1922,7 @@ export class RacingCenter {
       <ol class="rc-standings">${rows}</ol>
       ${host && r.phase === 'waiting' && seated < r.capacity ? this.lobbyResidents(r.capacity - seated) : ''}
       <h2>내 차량 고르기</h2><div class="rc-chips">${tierCars(r.tier as TierId).map((c) => chip(`lcar:${c.id}`, esc(`${c.spec.brand} ${c.spec.model}`), c.id === me?.carId)).join('')}</div>
+      ${me?.carKey?.startsWith('drawn:') ? this.hideDriverChip() : ''}
       <p class="rc-note">모두 대기실에서 차를 고른 뒤 준비해요. 차량을 바꾸면 준비가 풀려요.</p>
       ${host && r.phase === 'waiting' ? `<h2>맵 바꾸기 (방장)</h2><div class="rc-chips">${offeredTracks(r.tier as TierId).map((t) => chip(`lmap:${t.id}`, esc(t.name), t.id === r.mapId)).join('')}</div>
         <p class="rc-note">맵을 바꾸면 다른 사람 준비가 풀려요 — 바뀐 맵을 보고 다시 준비해요.</p>` : ''}
@@ -1951,6 +1971,18 @@ export class RacingCenter {
     this.show('lobby');
   }
 
+  /** 같은 방 참가자의 그린 차 3D 모델 (섬 remoteCars 와 같은 방식, 4초 안에 못 받으면 null → 기본 차). */
+  private async remoteDrawnModel(roomId: string, playerId: string): Promise<DrawnModel | null> {
+    try {
+      const saved = await Promise.race([racingRoomApi.drawn(roomId, playerId), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 4000))]);
+      const { loadSavedModel } = await import('../../vehicle/drawing3d/savedModel.js');
+      return ((await loadSavedModel(saved, { symmetric: true })).model as DrawnModel) ?? null;
+    } catch (e) {
+      console.warn('remote drawn car failed', e);
+      return null;
+    }
+  }
+
   /** 방장이 출발 → 서버 loading: 맵 · 차를 불러오고 loaded, 초록불은 서버 시계 (NetRace). */
   private async startNetRace(client: RoomClient): Promise<void> {
     const r = client.room;
@@ -1972,6 +2004,16 @@ export class RacingCenter {
       stats: (p.stats as Stats | null) ?? null,
       livery: (p.livery as Livery | null | undefined) ?? null, // 원격 참가자도 그 사람 디자인 색 · 무늬
       driver: (p.id === r.me ? 'me' : p.ai && host ? 'ai' : 'remote') as 'me' | 'ai' | 'remote',
+      look: p.look ?? undefined, // 운전석에 앉는 그 사람 섬 캐릭터 (서버 선수 = 그 주민 외형)
+      hideDriver: !!p.hideDriver,
+      drawnBody: null as (() => THREE.Object3D) | null,
+    }));
+    // 다른 참가자가 그린 차: 그 모양 그대로 (못 받으면 클래스 기본 차 + 색 · 무늬)
+    const mount = await mountBodyFn();
+    await Promise.all([...r.players].sort((a, b) => a.slot - b.slot).map(async (p, i) => {
+      if (p.id === r.me || !p.id || !p.carKey?.startsWith('drawn:')) return;
+      const model = await this.remoteDrawnModel(r.id, p.id);
+      if (model) grid[i].drawnBody = drawnBodyOf(model, mount);
     }));
     const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
     const s = this.selection;
@@ -1988,6 +2030,7 @@ export class RacingCenter {
         livery: (me.livery as Livery | null | undefined) ?? (me.carKey === carKeyOf(s.drawn) ? this.activeLivery() : null),
         // 서버가 확정한 내 차와 선택 모델이 같을 때만 몸통 적용 (기본 차 · 다른 선택에는 섞이지 않게).
         drawnBody: drawnBodyOf(me.carKey === carKeyOf(s.drawn) ? s.drawn?.model ?? null : null, await mountBodyFn()),
+        hideDriver: this.hideDriver,
         driverLook: this.opts.look?.(),
         items: r.kind === 'ARCADE',
         laps: r.laps,
@@ -2104,6 +2147,10 @@ async function disposeDrawn(model: DrawnModel): Promise<void> {
   disposeModel(model);
 }
 const LAST_KEY = 'seoulisland.racing.last';
+const HIDE_DRIVER_KEY = 'seoulisland.racing.hideDriver';
+function readHideDriver(): boolean {
+  try { return localStorage.getItem(HIDE_DRIVER_KEY) === '1'; } catch { return false; }
+}
 type TrackInfoRow = { km: number; corners: number; longestStraightM: number; difficulty: number; character: 'high' | 'low' | 'balanced'; overtaking: 'easy' | 'normal' | 'hard'; refLap: Record<string, number>; outline: [number, number][] };
 const INFO = (TRACK_INFO as { tracks: Record<string, TrackInfoRow> }).tracks;
 const CHARACTER: Record<string, string> = { high: '고속', low: '저속 · 테크니컬', balanced: '균형' };

@@ -67,6 +67,10 @@ final class RacingRoomMatch {
         Map<String, Integer> stats;
         /** 내 디자인 색 · 무늬 (RacingRoomService.livery 가 검사한 값, null = 기본 색). */
         Map<String, Object> livery;
+        /** 섬 캐릭터 외형 (운전석에 앉는 얼굴 · 옷, CustomizationService.lookOf) — 없으면 null (빈 운전석). */
+        Object look;
+        /** 그린 차(뚜껑 있는 차)에서 운전자 얼굴을 숨김 — 다른 참가자 화면에도 같이. */
+        boolean hideDriver;
         final boolean bot;
         double cap; // 속도 상한 (m/s)
         String socket;
@@ -165,10 +169,10 @@ final class RacingRoomMatch {
     }
 
     /** 대기실에서 자기 차·디자인·스탯 변경. 변경하면 다시 준비해야 한다. */
-    synchronized void setCar(UUID id, String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery) {
+    synchronized void setCar(UUID id, String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery, boolean hideDriver) {
         require("waiting".equals(phase), "대기 중에만 차를 바꿀 수 있어요");
         Racer r = member(id);
-        r.carId = carId; r.carKey = carKey; r.stats = stats; r.livery = livery;
+        r.carId = carId; r.carKey = carKey; r.stats = stats; r.livery = livery; r.hideDriver = hideDriver;
         r.cap = speedCap(tier, stats);
         r.ready = false;
         rosterVersion++;
@@ -198,6 +202,7 @@ final class RacingRoomMatch {
         for (RacingAgentDrivers.AgentDriver agent : agentPool) {
             if (!invited.contains(agent.id()) || slot >= capacity) continue;
             Racer bot = new Racer(agent.id(), agent.name(), null, "default", null, true, speedCap(tier, null), now);
+            bot.look = agent.look();
             bot.slot = slot++;
             bot.loaded = true;
             ai.add(bot);
@@ -211,6 +216,7 @@ final class RacingRoomMatch {
                 RacingAgentDrivers.AgentDriver agent = seat < rest.size() ? rest.get(seat++) : null;
                 Racer bot = new Racer(agent == null ? null : agent.id(), agent == null ? RacingRank.NAMES.get(slot % RacingRank.NAMES.size()) : agent.name(),
                         null, "default", null, true, speedCap(tier, null), now);
+                bot.look = agent == null ? null : agent.look();
                 bot.slot = slot++;
                 bot.loaded = true;
                 ai.add(bot);
@@ -396,6 +402,7 @@ final class RacingRoomMatch {
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("key", r.key()); p.put("id", r.id); p.put("nickname", r.nickname); p.put("ai", r.bot); p.put("slot", r.slot);
             p.put("carId", r.carId); p.put("carKey", r.carKey); p.put("stats", r.stats); p.put("livery", r.livery);
+            p.put("look", r.look); p.put("hideDriver", r.hideDriver);
             p.put("ready", r.ready); p.put("loaded", r.loaded); p.put("connected", r.bot || r.socket != null); p.put("left", r.left);
             p.put("sectors", r.splits.size()); p.put("lap", Math.min(laps, r.splits.size() / ref.sectors() + 1)); p.put("rank", r.rank);
             p.put("finished", r.finished); p.put("finishTime", r.finished ? r.finishTime : null); p.put("dnf", r.dnf); p.put("snaps", r.snaps);
