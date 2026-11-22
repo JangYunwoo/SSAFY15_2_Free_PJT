@@ -802,6 +802,19 @@ class AgentInteractionsApiTest {
         assertThat(human.status()).as(human.body().toString()).isEqualTo(200);
         assertThat(human.body().get("players").toString()).contains(a.id().toString(),guest.id().toString());
     }
+    // 2026-11-22 시연: 나현이 아닌 동행 주민도 시연 계정이 들어간 레이싱 랭크방에 서버 선수로 따라 들어온다
+    @Test void anyFollowedAgentJoinsTheRacingRoomEvenRanked(){
+        User u=create(false),a=create(true);ready(u,a);
+        jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)",u.id());
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id())).status()).isEqualTo(200);
+        var room=post(u,"/api/v1/racing/rooms",Map.of("kind","RANKED","tier","silver","capacity",4,"carId","kart-red","carKey","default",
+                "stats",Map.of("topSpeed",40,"acceleration",40,"cornering",40,"braking",40,"control",40)));
+        assertThat(room.status()).as(room.body().toString()).isEqualTo(200);
+        var joined=post(u,"/api/v1/agent-conversations/scripted-race",Map.of());
+        assertThat(joined.status()).as(joined.body().toString()).isEqualTo(200);
+        assertThat(joined.body().get("players").toString()).contains(a.id().toString(),"동행"+a.login().substring(2,6));
+        post(u,"/api/v1/racing/rooms/"+room.body().get("id")+"/leave",Map.of());
+    }
     @Test void aFollowedResidentIsNotTakenByAnotherUserAndTheIslandCapHolds(){
         User u=create(false),v=create(false),a=create(true),b=create(true);
         live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0),resident(b,3,0)));
