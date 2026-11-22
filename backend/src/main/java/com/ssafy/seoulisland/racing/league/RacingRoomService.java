@@ -565,7 +565,14 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             return empty || ("finished".equals(r.phase) && now - r.finishedAt > 60_000) || ("waiting".equals(r.phase) && now - r.created > RacingRoomMatch.WAIT_MS) ? "방이 끝났어요" : null;
         }
 
-        @Override public void closed(RacingRoomMatch r) { sentVersion.remove(r.id); }
+        @Override public void closed(RacingRoomMatch r) {
+            sentVersion.remove(r.id);
+            // 출발 못 하고 닫힌 방: 부른 · 잡아 둔 AI 주민을 바로 풀어 준다 (안 그러면 "다른 경기에 가는 중" 으로 10분 넘게 묶임). 끝난 방은 settle 이 풂
+            if (agentDrivers == null) return;
+            List<UUID> pool;
+            synchronized (r) { pool = r.settled ? List.of() : r.agentPool.stream().map(RacingAgentDrivers.AgentDriver::id).toList(); }
+            if (!pool.isEmpty()) try { agentDrivers.release(pool, Duration.ZERO); } catch (RuntimeException e) { log.warn("racing room agent release on close failed room={}", r.id, e); }
+        }
     }
 
     // --- 정산 ---------------------------------------------------------------

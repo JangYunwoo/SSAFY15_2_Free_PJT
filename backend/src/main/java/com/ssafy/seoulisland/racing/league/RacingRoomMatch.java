@@ -342,7 +342,9 @@ final class RacingRoomMatch {
         r.socket = null; r.left = true;
         if ("waiting".equals(phase)) {
             players.remove(id);
-            if (id.equals(host)) host = racers().stream().map(p -> p.id).findFirst().orElse(null); // 방장 넘김
+            // 사람이 아무도 안 남으면 서버 선수(시연 · 동행 주민)도 내려 방을 닫는다 (안 그러면 봇만 남은 방이 WAIT_MS 동안 목록에 남음, 2026-11-22)
+            if (racers().stream().noneMatch(p -> !p.bot)) players.values().removeIf(p -> p.bot);
+            if (id.equals(host)) host = racers().stream().filter(p -> !p.bot).map(p -> p.id).findFirst().orElse(null); // 방장 넘김 (서버 선수에게는 안 넘김)
             for (int i = 0; i < racers().size(); i++) racers().get(i).slot = i;
         } else if (!r.finished) {
             r.dnf = true;

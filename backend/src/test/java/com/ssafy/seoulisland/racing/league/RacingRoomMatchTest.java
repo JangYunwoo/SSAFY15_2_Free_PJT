@@ -37,6 +37,21 @@ class RacingRoomMatchTest {
     }
 
     @Test
+    void aWaitingRoomWithOnlyScriptedDriversLeftIsEmpty() {
+        // 사람이 다 나가면 서버 선수도 내려 방이 빈다 (방장을 봇에게 넘기지 않음)
+        RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), guest=UUID.randomUUID(), nahyun=UUID.randomUUID();
+        m.join(host,"발표자","kart-red","default",BALANCED,0);
+        m.joinScriptedAgent(nahyun,"나현",0);
+        m.join(guest,"주현","kart-red","default",BALANCED,0);
+        m.leave(host,1);
+        assertThat(m.host).isEqualTo(guest);
+        assertThat(m.players).containsKey(nahyun);
+        m.leave(guest,2);
+        assertThat(m.players).isEmpty();
+        assertThat(m.host).isNull();
+    }
+
+    @Test
     void scriptedDriversDoNotHoldTheStartLights() {
         // 시연 · 동행 주민은 불러올 브라우저가 없다: 사람이 다 불러오면 바로 출발 신호 (예전엔 25초 LOAD_MS 를 다 기다림)
         RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), nahyun=UUID.randomUUID(), hyunmin=UUID.randomUUID();
