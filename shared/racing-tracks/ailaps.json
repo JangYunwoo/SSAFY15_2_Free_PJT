@@ -4,48 +4,48 @@
  "tiers": {
   "silver": {
    "seoul-isl-kart-gwangjin-v3": {
-    "lap": 36.13,
-    "start": 5.18
+    "lap": 34.73,
+    "start": 4.98
    },
    "seoul-isl-kart-gangnam-v3": {
-    "lap": 32.08,
-    "start": 3.87
+    "lap": 31.73,
+    "start": 3.7
    },
    "seoul-isl-kart-seocho-v3": {
-    "lap": 33.92,
-    "start": 2.83
+    "lap": 33.5,
+    "start": 2.52
    },
    "seoul-isl-kart-yongsan-v3": {
-    "lap": 36.68,
-    "start": 3.73
+    "lap": 35.7,
+    "start": 3.75
    },
    "seoul-isl-kart-nowon-v3": {
-    "lap": 30.92,
-    "start": 3.12
+    "lap": 31.72,
+    "start": 4.87
    },
    "seoul-isl-kart-seongbuk": {
-    "lap": 28.22,
-    "start": 3.8
-   },
-   "seoul-cityhall-short": {
-    "lap": 96,
+    "lap": 26.38,
     "start": 3.73
    },
+   "seoul-cityhall-short": {
+    "lap": 83.22,
+    "start": 3.72
+   },
    "seoul-yeouido-park": {
-    "lap": 96.53,
-    "start": 3.67
+    "lap": 82.85,
+    "start": 3.82
    },
    "seoul-banpo-short": {
-    "lap": 101.08,
-    "start": 3.88
+    "lap": 85.72,
+    "start": 3.98
    },
    "seoul-jamsil": {
-    "lap": 107.4,
-    "start": 3.67
+    "lap": 90.9,
+    "start": 3.78
    },
    "seoul-namsan": {
-    "lap": 129.85,
-    "start": 4.02
+    "lap": 110.37,
+    "start": 3.77
    }
   },
   "gold": {
@@ -317,8 +317,8 @@
  },
  "factor": {
   "silver": {
-   "lap": 1.179,
-   "start": 3.73
+   "lap": 1.16,
+   "start": 3.77
   },
   "gold": {
    "lap": 1.105,

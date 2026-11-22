@@ -175,14 +175,14 @@ const TIER_COLORS: [suffix: string, name: string, color: number, accent: number]
 ];
 const tierCars = (prefix: string, brand: string, cls: CarClass, body: BodyType, kw: number, kg: number, top: number, drive: Drive, dims: [number, number, number, number], engine: EngineType, limited?: boolean): CarSpec[] =>
   TIER_COLORS.map(([suffix, name, color, accent]) => ({ id: `${prefix}-${suffix}`, brand, model: name, cls, body, kw, kg, top, drive, dims, engine, color, accent, limited }));
-/** Z카트만 8색 (위 5색 + 주황 · 보라 · 분홍). */
+/** Z카트 2026-11-22 시연: 90 → 110 km/h (출력 15 → 20 kW, shared/racing-tiers.json topSpeedKmh 와 같이). Z카트만 8색 (위 5색 + 주황 · 보라 · 분홍). */
 const KART_EXTRA_COLORS: typeof TIER_COLORS = [
   ['orange', '오렌지', 0xf28c28, 0x1c1c1c],
   ['purple', '퍼플', 0x7b4fd6, 0xf2f2f2],
   ['pink', '핑크', 0xf27ba8, 0x1c1c1c],
 ];
-export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true),
-  ...KART_EXTRA_COLORS.map(([suffix, name, color, accent]): CarSpec => ({ id: `kart-${suffix}`, brand: '카트', model: name, cls: 'kart', body: 'kart', kw: 15, kg: 165, top: 90, drive: 'RWD', dims: KART_DIMS, engine: 'i4', color, accent, limited: true }))];
+export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 20, 165, 110, 'RWD', KART_DIMS, 'i4', true),
+  ...KART_EXTRA_COLORS.map(([suffix, name, color, accent]): CarSpec => ({ id: `kart-${suffix}`, brand: '카트', model: name, cls: 'kart', body: 'kart', kw: 20, kg: 165, top: 110, drive: 'RWD', dims: KART_DIMS, engine: 'i4', color, accent, limited: true }))];
 
 /**
  * GT4 · GT3: 차 모양 3가지 × 색 2가지. 이름은 실제 차(포르쉐 · BMW · 페라리 …)를 떠올리게 하는 가상 이름 — 로고 · 실제 차 이름 없음.

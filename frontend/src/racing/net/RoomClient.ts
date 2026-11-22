@@ -13,6 +13,10 @@ export interface RoomPlayer {
   /** 그 사람 디자인 색 · 무늬 (서버 검사, 없으면 기본 색). */
   livery?: { color: number; accent?: number; pattern?: { kind: string; color: number; scale?: number } | null } | null;
   stats: Record<string, number> | null;
+  /** 섬 캐릭터 외형 (운전석 얼굴 · 옷, 서버 CustomizationService.lookOf). 없으면 빈 운전석. */
+  look?: unknown;
+  /** 그린 차에서 얼굴 숨기기 (그 사람 설정). */
+  hideDriver?: boolean;
   ready: boolean;
   loaded: boolean;
   connected: boolean;
@@ -163,7 +167,7 @@ export class RoomClient {
   }
 
   /** 대기실에서 내 차량·디자인·스탯 변경. */
-  setCar(car: { carId: string; carKey: string; stats: Record<string, number>; assistProfile: string; livery?: object }): void {
+  setCar(car: { carId: string; carKey: string; stats: Record<string, number>; assistProfile: string; livery?: object; hideDriver?: boolean }): void {
     this.send({ t: 'car', ...car });
   }
 

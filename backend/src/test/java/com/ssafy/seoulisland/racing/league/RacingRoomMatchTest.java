@@ -283,7 +283,7 @@ class RacingRoomMatchTest {
     @Test
     void 속도_상한은_티어와_최고속도_스탯을_따른다() {
         double silver = RacingRoomMatch.speedCap("silver", BALANCED), diamond = RacingRoomMatch.speedCap("diamond", BALANCED);
-        assertThat(silver).isBetween(30.0, 40.0);
+        assertThat(silver).isBetween(36.0, 48.0); // Z 카트 110 km/h (2026-11-22, 예전 90)
         assertThat(diamond).isGreaterThan(120);
         Map<String, Integer> fast = Map.of("topSpeed", 60, "acceleration", 40, "cornering", 35, "braking", 35, "control", 30);
         assertThat(RacingRoomMatch.speedCap("diamond", fast)).isGreaterThan(diamond);

@@ -155,9 +155,51 @@ class RacingRoomApiTest {
             JsonNode players = invited.body().path("players");
             assertThat(players.size()).isEqualTo(humans + cast.size());
             assertThat(java.util.stream.StreamSupport.stream(players.spliterator(), false).filter(p -> p.path("ai").asBoolean()).count()).isEqualTo(cast.size());
+            // 서버 선수도 운전석에 앉을 외형을 싣는다 (다영 = 정해 둔 옷 · 기본 생김새, 현민은 운영 DB 의 그 플레이어 외형이라 테스트 DB 엔 없음)
+            JsonNode dayoung = null;
+            for (JsonNode p : players) if (p.path("id").asString().equals(com.ssafy.seoulisland.demo.DemoCast.npcId("jongbin").toString())) dayoung = p;
+            assertThat(dayoung).isNotNull();
+            assertThat(dayoung.path("look").isObject()).as(dayoung.toString()).isTrue();
             assertThat(players.size()).as(kind).isGreaterThanOrEqualTo(invited.body().path("minPlayers").asInt()); // 출발 버튼 조건 (랭크방 4명)
             send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
         }
+    }
+
+    /** 멀티 얼굴 · 차: 얼굴 숨기기는 방 보기로 모두에게, 그린 차 몸통은 같은 방 참가자만 · 그린 차일 때만. */
+    @Test
+    void hideDriverIsSharedAndDrawnBodyNeedsSameRoomAndDrawnCar() throws Exception {
+        Who host = join(), guest = join(), outsider = join();
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "ARCADE", "tier", "silver", "capacity", 4,
+                "carId", "kart-red", "carKey", "default", "stats", BALANCED, "hideDriver", true), host);
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+        String roomId = created.body().path("id").asString();
+        assertThat(created.body().path("players").get(0).path("hideDriver").asBoolean()).isTrue();
+        Res joined = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), guest);
+        assertThat(joined.status()).isEqualTo(200);
+        JsonNode hostRow = null;
+        for (JsonNode p : joined.body().path("players")) if (p.path("id").asString().equals(host.id().toString())) hostRow = p;
+        assertThat(hostRow).isNotNull();
+        assertThat(hostRow.path("hideDriver").asBoolean()).isTrue();
+        assertThat(hostRow.has("look")).isTrue();
+        // 그린 차가 아니면 · 방 밖 사람이면 몸통을 주지 않는다
+        assertThat(send("GET", "/api/v1/racing/rooms/" + roomId + "/drawn/" + host.id(), null, guest).status()).isEqualTo(409);
+        assertThat(send("GET", "/api/v1/racing/rooms/" + roomId + "/drawn/" + host.id(), null, outsider).status()).isEqualTo(409);
+        // 그린 차로 바꾼 참가자: 같은 방 사람은 그 몸통을 받는다
+        UUID op = UUID.randomUUID(), drawn = UUID.randomUUID();
+        db.sql("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'SEED',?,?,'COMMITTED')")
+                .params(op, guest.id(), "seed-" + op, "0".repeat(64)).update();
+        db.sql("INSERT INTO drawn_vehicles(id,owner_player_id,name,generator_version,mesh_json,look_json,model_code,business_operation_id) VALUES (?,?,'경주차',1,CAST(? AS jsonb),'{}','open-common',?)")
+                .params(drawn, guest.id(), "{\"aspect\":2}", op).update();
+        send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, guest);
+        Res again = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", Map.of("carId", "kart-red", "carKey", "drawn:" + drawn, "stats", BALANCED), guest);
+        assertThat(again.status()).as(again.body().toString()).isEqualTo(200);
+        Res body = send("GET", "/api/v1/racing/rooms/" + roomId + "/drawn/" + guest.id(), null, host);
+        assertThat(body.status()).as(body.body().toString()).isEqualTo(200);
+        assertThat(body.body().path("id").asString()).isEqualTo(drawn.toString());
+        assertThat(body.body().path("mesh").path("aspect").asInt()).isEqualTo(2);
+        assertThat(body.body().has("name")).isFalse();
+        send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, guest);
+        send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
     }
 
     @Test
