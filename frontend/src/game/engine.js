@@ -1793,7 +1793,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if(m!=='constructionTeam')ui.set({constructionTeam:null});
     if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
     ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, aquarium: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam'; // 섬 밖 장면은 지평선이 안 휨
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam' || m === 'racing'; // 섬 밖 장면은 지평선이 안 휨 (레이싱: 멀리 있는 카트 몸 · 운전자가 가라앉던 문제, 2026-11-22)
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서

@@ -1,3 +1,4 @@
+import { renderOffWorld, U, WORLD_ONLY } from '../../game/toon.js';
 import * as THREE from 'three';
 import '../racing.css';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -891,8 +892,10 @@ export class RacingSession {
 
   private render(): void {
     this.perf.beginSection();
-    if (this.postFx) this.postFx.render(0);
-    else this.renderer.render(this.scene, this.followCamera.camera);
+    // 섬 그림체 재질(운전석 캐릭터 · 섬 카트 · 관중)은 섬과 셰이더 값을 같이 쓴다: 섬의 휘는 지평선(uCurve) · 그리기 반경 · 밤빛이
+    // 켜진 채면 멀리 있는 차 몸 · 캐릭터가 땅으로 가라앉아 바퀴만 보임 → 레이스를 그리는 동안만 끔 (2026-11-22)
+    if (this.postFx) { const saved = WORLD_ONLY.map((k) => U[k].value); for (const k of WORLD_ONLY) U[k].value = 0; try { this.postFx.render(0); } finally { WORLD_ONLY.forEach((k, i) => { U[k].value = saved[i]; }); } }
+    else renderOffWorld(this.renderer, this.scene, this.followCamera.camera);
     this.perf.endRender(this.renderer.info);
   }
 

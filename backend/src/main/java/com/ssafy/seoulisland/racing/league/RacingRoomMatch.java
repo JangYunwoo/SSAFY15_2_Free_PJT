@@ -198,6 +198,8 @@ final class RacingRoomMatch {
         int slot = 0;
         for (Racer r : rs) r.slot = slot++;
         for (Racer r : players.values()) if (r.left) r.slot = -1;
+        // 서버가 대신 달리는 선수(시연 · 동행 주민)는 불러올 브라우저가 없다: 처음부터 불러옴 — 안 그러면 LOAD_MS(25초)를 다 기다려 출발 (2026-11-22)
+        for (Racer r : players.values()) if (r.bot && !r.left) r.loaded = true;
         // 방장이 부른 AI 주민이 먼저 앉는다 (랭크방 포함)
         for (RacingAgentDrivers.AgentDriver agent : agentPool) {
             if (!invited.contains(agent.id()) || slot >= capacity) continue;

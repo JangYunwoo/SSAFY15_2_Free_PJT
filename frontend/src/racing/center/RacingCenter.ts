@@ -1910,8 +1910,9 @@ export class RacingCenter {
     const seated = active.length + invited.length;
     const canStart = seated >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
     const rows = [...r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
-      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
-      ...invited.map((p, i) => `<li><b>${humans.length + i + 1}</b> ${esc(p.nickname)}<span>✅ 준비</span></li>`),
+      <span>${p.carId ? esc(findCar(p.carId).spec.model) : p.ai ? '기본 차량' : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
+      // 부른 주민 번호는 앉은 사람 · 서버 선수 다음부터 (예전엔 사람 수만 세서 나현 · 현민이 있으면 번호가 겹침)
+      ...invited.map((p, i) => `<li><b>${active.length + i + 1}</b> ${esc(p.nickname)}<span>기본 차량 · ✅ 준비</span></li>`),
       ...(r.companions ?? []).map((p) => `<li><b>·</b> ${esc(p.nickname)}<span>준비 완료</span></li>`)].join('');
     const hint = seated < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
