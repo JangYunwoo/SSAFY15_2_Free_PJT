@@ -130,6 +130,32 @@ class RacingRoomApiTest {
         assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host).status()).isEqualTo(200);
     }
 
+    /** 시연: 방장(관리자)이 부른 나현 · 현민 · 다영은 아케이드방 자리에 앉아 혼자서도 출발 인원을 채우고, 랭크방은 이유와 함께 거절한다. */
+    @Test
+    void demoCastSeatsInArcadeRoomButNotRanked() throws Exception {
+        for (String kind : List.of("ARCADE", "RANKED")) {
+            Who host = join();
+            db.sql("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)").param(host.id()).update();
+            setProfile(host, "silver", 500);
+            Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", kind, "tier", "silver", "capacity", 4, "aiFill", false,
+                    "carId", "kart-red", "carKey", "default", "stats", BALANCED), host);
+            assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+            String roomId = created.body().path("id").asString();
+            List<String> cast = com.ssafy.seoulisland.demo.DemoCast.members(db).stream().map(m -> m.id().toString()).toList();
+            Res invited = send("POST", "/api/v1/racing/rooms/" + roomId + "/agents", Map.of("agents", cast), host);
+            if (kind.equals("ARCADE")) {
+                assertThat(invited.status()).as(invited.body().toString()).isEqualTo(200);
+                JsonNode players = invited.body().path("players");
+                assertThat(players.size()).isEqualTo(1 + cast.size());
+                assertThat(players.size()).isGreaterThanOrEqualTo(invited.body().path("minPlayers").asInt()); // 출발 버튼 조건
+            } else {
+                assertThat(invited.status()).isEqualTo(409);
+                assertThat(invited.body().path("message").asString()).contains("아케이드 방에서만");
+            }
+            send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
+        }
+    }
+
     @Test
     void rankedRoomTierLockFinishAndRpOnce() throws Exception {
         List<Who> ws = new ArrayList<>();

@@ -1922,7 +1922,8 @@ export class RacingCenter {
     }).join('') : '<p class="rc-note">부를 수 있는 AI 주민이 없어요.</p>';
     return `<fieldset class="rc-residents"><legend>AI 주민 고르기</legend>${list}</fieldset>
       <p class="rc-note">함께 달릴 AI 주민을 골라 주세요. 빈자리 ${free}개 · 가까운 순이에요.</p>
-      <div class="rc-chips"><button type="button" class="rc-chip" data-act="lagents-go"${a.picked.size && a.picked.size <= free && !a.busy ? '' : ' disabled'}>부르기 (${a.picked.size}명)</button><button type="button" class="rc-chip" data-act="lagents-close">닫기</button></div>`;
+      <div class="rc-chips"><button type="button" class="rc-chip" data-act="lagents-go"${a.picked.size && a.picked.size <= free && !a.busy ? '' : ' disabled'}>부르기 (${a.picked.size}명)</button><button type="button" class="rc-chip" data-act="lagents-close">닫기</button></div>
+      ${this.multi.error ? `<p class="rc-note rc-record" role="alert">${esc(this.multi.error)}</p>` : ''}`; // 못 부른 이유 (예: 랭크방엔 시연 주민 안 됨) — 맨 위 문구는 스크롤에 가려 안 보임
   }
 
   private async loadLobbyAgents(): Promise<void> {
