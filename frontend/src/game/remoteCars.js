@@ -12,6 +12,7 @@ import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { sharedDrawnVehicle } from '../api/drawnVehicleApi.js';
+import { markBodyClass } from './riderRoof.js';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const FINISHES = new Set(['matte', 'glossy', 'metallic']);
@@ -258,7 +259,7 @@ export class RemoteCar {
   useModel(model, id) {
     const body = instantiateVehicleModel(model);
     if (this.app) applyVehicleAppearance(body, this.app.appearance);
-    this.swapBody(body);
+    this.swapBody(markBodyClass(body, chassisOf(this.tpl).bodyClass)); // 차종 표시: 뚜껑 있는 차면 탄 주민을 숨김 (riderRoof.js)
     const { wheels, r } = wheelSpec(this.tpl), c = chassisOf(this.tpl);
     this.setWheels(wheels, r, this.tpl?.bodyClass ? hubStyle(c.grade) : null);
     // 바퀴는 주인 화면과 같은 방식 (외형의 바퀴 선택 · 4단계) — 한 벌만

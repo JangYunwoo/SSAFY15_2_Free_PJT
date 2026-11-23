@@ -40,6 +40,9 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.identity.PlayerDisconnector;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.FieldError;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.RankChange;
 import com.ssafy.seoulisland.racing.league.RacingRank.Profile;
@@ -71,7 +74,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /** livery = 내 디자인 색 · 무늬 (외형만, 다른 참가자 화면에 같은 모습으로). 없으면 null = 클래스 기본 색. */
-    record Car(String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery) {
+    record Car(String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery, boolean hideDriver) {
     }
 
     private static final java.util.Set<String> PATTERNS = java.util.Set.of("stripes", "diagonal", "dots", "checker", "zigzag");
@@ -105,17 +108,22 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     private final TransactionTemplate tx;
     private final RacingRankService rank;
     private final RacingLeagueService league;
+    private final ObjectStorage storage;
+    private final StorageProperties storageProperties;
     private final SecureRandom random = new SecureRandom();
     private long ticks;
     /** 이번 tick 이 0.5초마다의 방 보기 tick 인지 */
     private volatile boolean slow;
 
-    public RacingRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, RacingRankService rank, RacingLeagueService league) {
+    public RacingRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, RacingRankService rank, RacingLeagueService league,
+            ObjectStorage storage, StorageProperties storageProperties) {
         this.json = json;
         this.db = db;
         this.tx = txManager == null ? null : new TransactionTemplate(txManager);
         this.rank = rank;
         this.league = league;
+        this.storage = storage;
+        this.storageProperties = storageProperties;
         this.hub = new RoomHub<>(SPEC, new Rules(), json);
         this.rooms = hub.rooms;
         this.membership = hub.membership;
@@ -154,7 +162,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (assist != null && !(assist instanceof String a && a.equals(RacingLeagueData.defaultAssist(tier))))
             errors.add(new FieldError("assistProfile", "방에서는 클래스 기본 보조(" + RacingLeagueData.defaultAssist(tier) + ")만 씁니다."));
         if (!(carKey instanceof String key) || !RacingLeagueService.CAR_KEY.matcher(key).matches())
-            errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+            errors.add(new FieldError("carKey", "default, drawn:<id> 또는 asset:<id> 입니다."));
         Map<String, Integer> stats = new LinkedHashMap<>();
         if (body != null && body.get("stats") instanceof Map<?, ?> m)
             for (var e : m.entrySet()) if (e.getValue() instanceof Number n) stats.put(String.valueOf(e.getKey()), n.intValue());
@@ -162,7 +170,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
         // 그린 디자인뿐 아니라 기본 차량의 무작위 도색도 방 안 모든 참가자에게 공유한다.
         Map<String, Object> look = livery(body.get("livery"));
-        return new Car((String) carId, (String) carKey, RacingLeagueService.canonicalStats(stats), look);
+        return new Car((String) carId, (String) carKey, RacingLeagueService.canonicalStats(stats), look, Boolean.TRUE.equals(body.get("hideDriver")));
     }
 
     /** body: { name?, kind: RANKED|ARCADE, tier?(아케이드), mapId?(아케이드, 없으면 서버), laps?, capacity 2~8, aiFill?(아케이드), carId, carKey, stats } */
@@ -209,7 +217,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (aiFill && agentDrivers != null)
             r.agentPool.addAll(agentDrivers.assignPreferred(me.playerId(), companion==null?null:companion.id(), Math.max(companion==null?0:1, aiCount < 0 ? capacity - 1 : aiCount),
                     Duration.ofMillis(RacingRoomMatch.WAIT_MS).plus(AGENT_RACE_HOLD)));
-        r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now).livery = car.livery();
+        seat(r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now), car, me.playerId());
         hub.opened(r, me.playerId());
         return hub.addressed(r.id, r.view(me.playerId(), now));
     }
@@ -236,7 +244,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (league != null) league.requireOwnDesign(me.playerId(), car.carKey());
         long now = System.currentTimeMillis();
         try {
-            r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now).livery = car.livery();
+            seat(r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now), car, me.playerId());
         } catch (IllegalArgumentException ex) {
             throw RacingLeagueException.room(ex.getMessage());
         }
@@ -244,15 +252,15 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
-    /** Presentation-only named AI seat. It is never added to room membership and cannot receive human rewards. */
+    /** Presentation-only named AI seat (아케이드 · 랭크). It is never added to room membership and cannot receive human rewards. */
     public synchronized Map<String,Object> joinScriptedCompanion(UUID owner,UUID agent,String name){
         UUID roomId=membership.get(owner);if(roomId==null)throw RacingLeagueException.room("레이싱 대기실에 먼저 들어가 주세요.");
         RacingRoomMatch r=room(roomId);long now=System.currentTimeMillis();
         synchronized(r){
-            if(r.ranked())throw RacingLeagueException.room("나현은 아케이드 방에서만 함께 달릴 수 있어요.");
-            RacingRoomMatch.require("waiting".equals(r.phase),"출발 전 대기실에서만 나현을 부를 수 있어요");
-            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw RacingLeagueException.room("나현은 다른 레이싱 방에 있어요.");
-            r.joinScriptedAgent(agent,name,now);
+            // 2026-11-22 시연: 랭크방도 (서버 선수는 RP · 기록 없이 출발 인원 · 순위에만 셈, settle 은 bot 을 뺌)
+            RacingRoomMatch.require("waiting".equals(r.phase),"출발 전 대기실에서만 "+name+"을(를) 부를 수 있어요");
+            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw RacingLeagueException.room(name+"은(는) 다른 레이싱 방에 있어요.");
+            r.joinScriptedAgent(agent,name,now).look=botLook(agent);
         }
         return hub.addressed(r.id,r.view(owner,now));
     }
@@ -341,10 +349,10 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 if (chosen.size() > freeSeats(r)) throw RacingLeagueException.room("빈자리가 " + freeSeats(r) + "개예요.");
                 long now = System.currentTimeMillis();
                 synchronized (r) {
-                    if (r.ranked()) throw RacingLeagueException.room("시연 주민은 아케이드 방에서만 함께 달릴 수 있어요.");
+                    // 2026-11-22: 랭크방도 시연 주민을 앉힘 (RP · 기록 없음, settle 이 bot 을 뺌)
                     for (var m : chosen) {
                         if (membership.containsKey(m.id()) && !id.equals(membership.get(m.id()))) throw RacingLeagueException.room(m.name() + ": 다른 레이싱 방에 있어요");
-                        r.joinScriptedAgent(m.id(), m.name(), now);
+                        r.joinScriptedAgent(m.id(), m.name(), now).look = botLook(m.id());
                     }
                 }
                 chosen.forEach(m -> wanted.remove(m.id()));
@@ -379,6 +387,95 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             return hub.addressed(r.id, r.view(me, now));
         }
     }
+
+    /** 사람 참가자 자리: 색 · 무늬 · 얼굴 숨기기 + 운전석에 앉을 섬 캐릭터 외형. */
+    private void seat(RacingRoomMatch.Racer r, Car car, UUID player) {
+        r.livery = car.livery();
+        r.hideDriver = car.hideDriver();
+        if (r.look == null) r.look = lookOf(player);
+    }
+
+    /** 서버 선수(시연 주민 · 동행 주민) 외형: 시연 주민은 정해 둔 옷 (DemoCast.look), 아니면 그 플레이어 외형. */
+    private Object botLook(UUID id) {
+        try {
+            var cast = com.ssafy.seoulisland.demo.DemoCast.find(com.ssafy.seoulisland.demo.DemoCast.members(db), id);
+            if (cast.isPresent()) {
+                Object look = com.ssafy.seoulisland.demo.DemoCast.look(db, customization, cast.get());
+                if (look != null) return look;
+            }
+        } catch (RuntimeException ignored) { /* 아래로 */ }
+        return lookOf(id);
+    }
+
+    private Object lookOf(UUID player) {
+        if (customization == null || player == null) return null;
+        try { return customization.lookOf(player); } catch (RuntimeException e) { return null; }
+    }
+
+    /**
+     * 같은 방 참가자의 그린 차 몸통 { id, revision, mesh, look } (다른 참가자 화면에 그 차를 그릴 때).
+     * 나도 그 방에 있어야 하고, 그 사람이 지금 고른 차(carKey drawn:&lt;id&gt;)이며 그 사람 것일 때만. 이름 · 원본 그림은 보내지 않는다.
+     */
+    public Map<String, Object> drawnBody(UUID me, UUID roomId, UUID playerId) {
+        if (!roomId.equals(membership.get(me))) throw RacingLeagueException.room("먼저 방에 참가해 주세요.");
+        RacingRoomMatch r = room(roomId);
+        String key;
+        synchronized (r) {
+            RacingRoomMatch.Racer p = r.players.get(playerId);
+            key = p == null || p.left ? null : p.carKey;
+        }
+        if (key == null || !key.startsWith("drawn:")) throw RacingLeagueException.room("그린 차가 아니에요.");
+        UUID drawn;
+        try { drawn = UUID.fromString(key.substring("drawn:".length())); } catch (IllegalArgumentException e) { throw RacingLeagueException.room("그린 차가 아니에요."); }
+        return db.sql("""
+                SELECT d.id, d.revision, d.mesh_json::text AS mesh, d.look_json::text AS look FROM drawn_vehicles d
+                WHERE d.id = ? AND d.owner_player_id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
+                """).params(drawn, playerId).query((rs, i) -> {
+                    Map<String, Object> v = new LinkedHashMap<>();
+                    v.put("id", rs.getObject("id", UUID.class));
+                    v.put("revision", rs.getLong("revision"));
+                    v.put("mesh", json.readTree(rs.getString("mesh")));
+                    v.put("look", rs.getString("look") == null ? null : json.readTree(rs.getString("look")));
+                    return v;
+                }).optional().orElseThrow(() -> RacingLeagueException.room("그린 차를 찾지 못했어요."));
+    }
+
+    /** Selected GLB body for a fellow racer only; return a short-lived URL, not the raw key. */
+    public Map<String, Object> assetBody(UUID me, UUID roomId, UUID playerId) {
+        if (!roomId.equals(membership.get(me))) throw RacingLeagueException.room("먼저 방에 참가해 주세요.");
+        RacingRoomMatch r = room(roomId);
+        String key;
+        synchronized (r) {
+            RacingRoomMatch.Racer p = r.players.get(playerId);
+            key = p == null || p.left ? null : p.carKey;
+        }
+        if (key == null || !key.startsWith("asset:")) throw RacingLeagueException.room("AI 제작 차량이 아니에요.");
+        UUID assetId;
+        try { assetId = UUID.fromString(key.substring("asset:".length())); }
+        catch (IllegalArgumentException e) { throw RacingLeagueException.room("AI 제작 차량이 아니에요."); }
+        String[] asset = db.sql("""
+                SELECT uf.storage_key, vi.appearance_config_json::text AS appearance
+                FROM owned_assets oa
+                JOIN vehicle_instances vi ON vi.owned_asset_id = oa.id
+                JOIN asset_files af ON af.asset_id = oa.id AND af.file_role = 'GLB'
+                JOIN uploaded_files uf ON uf.id = af.uploaded_file_id
+                LEFT JOIN generated_assets ga ON ga.owned_asset_id = oa.id
+                WHERE oa.id = ? AND oa.owner_player_id = ? AND oa.asset_type = 'VEHICLE'
+                  AND oa.lifecycle_status = 'ACTIVE' AND vi.appearance_kind = 'GLB'
+                  AND (ga.owned_asset_id IS NULL OR ga.disabled_at IS NULL)
+                """).params(assetId, playerId).query((rs, i) -> new String[] {
+                    rs.getString("storage_key"), rs.getString("appearance")
+                }).optional().orElseThrow(() -> RacingLeagueException.room("AI 제작 차량을 찾지 못했어요."));
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("id", assetId);
+        view.put("glbUrl", storage.presignDownload(asset[0], storageProperties.previewUrlTtl()).toString());
+        view.put("appearance", VehicleAppearance.read(asset[1], json).view());
+        return view;
+    }
+
+    private com.ssafy.seoulisland.mvp.CustomizationService customization;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void customization(com.ssafy.seoulisland.mvp.CustomizationService customization) { this.customization = customization; }
 
     private void requireFree(UUID player) {
         Map<String, Object> current = me(player);
@@ -457,7 +554,8 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                     @SuppressWarnings("unchecked")
                     Map<String, Object> body = json.convertValue(m, Map.class);
                     Car selected = car(c.room.tier, body);
-                    c.room.setCar(c.player, selected.carId(), selected.carKey(), selected.stats(), selected.livery());
+                    if (league != null) league.requireOwnDesign(c.player, selected.carKey());
+                    c.room.setCar(c.player, selected.carId(), selected.carKey(), selected.stats(), selected.livery(), selected.hideDriver());
                 }
                 case "arcade" -> {
                     RacingRoomMatch.require("ARCADE".equals(c.room.kind) && "racing".equals(c.room.phase), "아케이드 경주 중에만 아이템을 쓸 수 있어요");
@@ -509,7 +607,14 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             return empty || ("finished".equals(r.phase) && now - r.finishedAt > 60_000) || ("waiting".equals(r.phase) && now - r.created > RacingRoomMatch.WAIT_MS) ? "방이 끝났어요" : null;
         }
 
-        @Override public void closed(RacingRoomMatch r) { sentVersion.remove(r.id); }
+        @Override public void closed(RacingRoomMatch r) {
+            sentVersion.remove(r.id);
+            // 출발 못 하고 닫힌 방: 부른 · 잡아 둔 AI 주민을 바로 풀어 준다 (안 그러면 "다른 경기에 가는 중" 으로 10분 넘게 묶임). 끝난 방은 settle 이 풂
+            if (agentDrivers == null) return;
+            List<UUID> pool;
+            synchronized (r) { pool = r.settled ? List.of() : r.agentPool.stream().map(RacingAgentDrivers.AgentDriver::id).toList(); }
+            if (!pool.isEmpty()) try { agentDrivers.release(pool, Duration.ZERO); } catch (RuntimeException e) { log.warn("racing room agent release on close failed room={}", r.id, e); }
+        }
     }
 
     // --- 정산 ---------------------------------------------------------------

@@ -15,6 +15,9 @@ export const LOOKS = {
   chimchak: { view: 'hat', hat: 'cap_chimchak_patch', hairStyle: 'short', hair: '#1f1d1f' },
   chimchakLong: { view: 'hat', hat: 'cap_chimchak_patch', faceAcc: 'sunglasses_brown', hairStyle: 'long', hair: '#1f1d1f' },
   chimchakTwin: { view: 'hat', hat: 'cap_chimchak_patch', hairStyle: 'twintail', hair: '#1f1d1f' },
+  // 발표자 등장: 프로펠러 무지개 볼캡 + 빨간테 레트로 선글라스 (머리 · 모자 크게 · 짧은 머리 · 긴 머리)
+  presenterCap: { view: 'hat', hat: 'cap_propeller_rainbow', faceAcc: 'sunglasses_red_oval', hairStyle: 'short', hair: '#1f1d1f' },
+  presenterCapLong: { view: 'hat', hat: 'cap_propeller_rainbow', faceAcc: 'sunglasses_red_oval', hairStyle: 'long', hair: '#3a2a24' },
   // 동글 마커 수염: 얼굴을 크게 (앞 · 뒤 · 옆) · 참고 사진처럼 검은 단발
   'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
   // 곰돌이 귀 후드 · 라벤더 스트라이프 원피스 · 크리스탈 펜던트 · 테디베어 · 화이트 니삭스 (재사용) · 베이지 앵클부츠

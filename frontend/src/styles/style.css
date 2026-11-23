@@ -1402,6 +1402,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 .music-ico { position: relative; }
 .music-ico.off { opacity: .55; }
 .music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
+.music-control { display: grid; align-self: stretch; gap: 5px; width: 100%; box-sizing: border-box; }
+.music-volume { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; column-gap: 5px; row-gap: 3px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); font-size: 12px; cursor: default; }
+.music-volume b { font-weight: var(--weight); }
+.music-volume output { color: var(--sub); font-variant-numeric: tabular-nums; }
+.music-volume input { grid-column: 2 / -1; width: 100%; margin: 0; accent-color: var(--green); }
 @media (max-width: 760px) { #chatBox { bottom: 12px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
@@ -1669,6 +1674,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .draw-swatch.sel { outline: 3px solid var(--green); outline-offset: 2px; }
 .draw-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
 .draw-board { width: 100%; aspect-ratio: 3 / 2; background: #fff; border: var(--edge); border-radius: 18px; box-shadow: var(--shadow-md); touch-action: none; cursor: crosshair; }
+.draw-board.filling { cursor: cell; }
 .draw-tip { margin: 0; font-size: 14px; color: var(--sub); }
 .draw-stage { position: relative; }
 .draw-stage .draw-board { display: block; }
@@ -2882,7 +2888,7 @@ body:has(#garage) #phoneBtn { display: none; }
 }
 
 /* 왼쪽 위 열 알약 단추(냥 · 메뉴)와 메뉴 안의 음악 · 언어 단추는 같은 높이 · 글자 크기 */
-#hud #bell, #hud .music-toggle, #hud .language-trigger-pill, #hud .hud-menu-toggle { min-height: 36px; box-sizing: border-box; }
+#hud #bell, #hud .language-trigger-pill, #hud .hud-menu-toggle { min-height: 36px; box-sizing: border-box; }
 /* ☰ 메뉴 안의 언어 단추: 다른 메뉴 단추처럼 꽉 차게 · 목록은 떠 있지 않고 메뉴 안에서 아래로 펼쳐 (메뉴 창이 스크롤돼도 잘리지 않게) */
 #hud .language-selector.in-hud { position: relative; align-self: stretch; }
 #hud .language-trigger-pill { display: inline-flex; align-items: center; gap: 10px; }

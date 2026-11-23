@@ -1,10 +1,16 @@
 // 레이싱의 그린 몸통 크기 · 머리만 내미는 운전자 (tests/racingDrawnBody.test.js 가 esbuild 로 묶어 부름)
 import * as THREE from 'three';
-import { customCar, findCar } from 'racing/vehicle/cars';
-import { HEAD_OUT, DRAWN_HEIGHT_MARGIN } from 'racing/vehicle/cars/DrawnBodyVisual';
+import { customCar, findCar, gridCarVisual } from 'racing/vehicle/cars';
+import { HEAD_OUT, DRAWN_HEIGHT_MARGIN, DRAWN_MIN_HEIGHT, DRAWN_GROW_CAP } from 'racing/vehicle/cars/DrawnBodyVisual';
 import { seatDriver } from 'racing/core/seat';
 
-export { HEAD_OUT, DRAWN_HEIGHT_MARGIN };
+export { HEAD_OUT, DRAWN_HEIGHT_MARGIN, DRAWN_MIN_HEIGHT, DRAWN_GROW_CAP };
+
+export function gridUsesDrawnBody(playerCarId: string, body?: () => THREE.Object3D) {
+  const car = customCar(findCar('f1-ferrari'), null, null, body);
+  const visual = gridCarVisual(car, playerCarId, false, body);
+  return Boolean(visual.root.getObjectByName('drawn-body'));
+}
 
 export function measure(carId: string, body: () => THREE.Object3D) {
   const def = customCar(findCar(carId), null, null, body);

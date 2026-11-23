@@ -64,7 +64,7 @@ export const LOOP_BASE_HZ = 43;
 
 const SMOOTH = 0.03; // s, parameter smoothing
 /** Overall engine loudness (players found it too loud next to the rest of the mix). */
-const ENGINE_LEVEL = 0.7;
+const ENGINE_LEVEL = 0.4;
 
 function softClipCurve(drive: number): Float32Array<ArrayBuffer> {
   const n = 1024;

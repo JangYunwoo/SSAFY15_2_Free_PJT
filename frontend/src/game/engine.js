@@ -29,7 +29,7 @@ import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { createFishingSpaceInput, createFishingTurnInput } from './fishingKeyboard.js';
 import { sfx } from './sfx.js';
 import { sampleWorldResolution } from './worldResolution.js';
-import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
+import { getBgm, bgmTrackFor, bgmPlaceFor, setIslandMusicVolume } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
@@ -162,6 +162,7 @@ import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
 import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swimChange.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
+import { roofedBody } from './riderRoof.js';
 import { fpBlocked } from './fpBlock.js';
 import { startKeepAlive } from './sessionKeepAlive.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -1317,7 +1318,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     const activityStatus = localGameStatus({ place: myPlace(), casino: ui.get().casino, licenseActive: licenseRun.active() });
     activityStatusChanged(net, activityStatus);
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace(), anim: seaFishing.active ? 'fish' : 'idle', status: activityStatus }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && !riderShown(), fps });
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace(), anim: seaFishing.active ? 'fish' : 'idle', status: activityStatus }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && (!riderShown() || roofedBody(car.body)), fps });
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
@@ -1792,7 +1793,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if(m!=='constructionTeam')ui.set({constructionTeam:null});
     if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
     ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, aquarium: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam'; // 섬 밖 장면은 지평선이 안 휨
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam' || m === 'racing'; // 섬 밖 장면은 지평선이 안 휨 (레이싱: 멀리 있는 카트 몸 · 운전자가 가라앉던 문제, 2026-11-22)
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
@@ -3260,7 +3261,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     tutorial.near('car');
     // 차량 승하차 단위 테스트는 대화 모듈을 만들지 않으므로, 실제 섬 엔진에서만 동행 탑승을 연결한다.
     if(typeof agentConversation !== 'undefined') bringScriptedCompanionIntoCar();
-    toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
     // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
     const walking = walkGuide.current?.place;
     if (walking && navigation && !navigation.automatic) {
@@ -3281,7 +3281,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     canvas.focus({ preventScroll: true }); sfx.open();
     // 차로 못 가는 목적지: 도로 끝에서 내리면 걸어서 이어 안내 (1101 #14)
     if (walkAfterCar) { const place = walkAfterCar; walkAfterCar = null; if (startNavigationTo(place).ok) { toast(`내려서 ${place.name}까지 걸어서 안내해요`); return; } }
-    toast('차에서 내렸어요. V 로 제자리에서 다시 탈 수 있어요');
   }
   // 🚗 V · 폰 내 차: 현재 위치에서 바로 승하차
   function callCar() {
@@ -3982,7 +3981,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         const [px, pz] = passengerSeat(c, ride.seat || 1, others.list.get(ride.driver)?.car?.drawn ? 1 : 3), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
         player.position.set(px, floorY + SEAT_Y, pz);
       }
-      player.visible = riderShown(); // 폰 설정 · 속도계에서 숨길 수 있음 (riderVisibility.js)
+      player.visible = riderShown() && !roofedBody(others.list.get(ride.driver)?.car?.body); // 폰 설정 · 속도계에서 숨길 수 있음 (riderVisibility.js) · 뚜껑 있는 차는 늘 숨김 (riderRoof.js)
     } else if (car.driving) {
       const busy = !access.manual;
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
@@ -3992,7 +3991,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       companionDrive(dt, t, { x: car.pos.x, z: car.pos.z, h: car.heading, speed: car.v });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
-      player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
+      player.visible = riderShown() && !roofedBody(car.body); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js) · 뚜껑 있는 차는 늘 숨김 (riderRoof.js)
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       cam.yaw = vehicleCamYaw(cam.yaw, c.heading, c.speed, dt, drag.on);
@@ -6131,7 +6130,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 🎵 배경음악 켜기 · 음량 (설정 앱)
     musicToggle() { toggleMusic(); },
     toggleMusic,
-    setMusicVolume(v) { bgm.setVolume(v); },
+    setMusicVolume(v) { setIslandMusicVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) { stopNearbyNpcVoice(); npcSpeaker.stop(); } pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,

@@ -85,7 +85,11 @@ export class AudioSystem {
   }
 
   applyVolume(): void {
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : gameVolume, this.ctx.currentTime, 0.05);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.outputVolume(), this.ctx.currentTime, 0.05);
+  }
+
+  private outputVolume(): number {
+    return this.muted ? 0 : gameVolume;
   }
 
   dispose(): void {
@@ -106,7 +110,7 @@ export class AudioSystem {
     compressor.threshold.value = -12;
     compressor.ratio.value = 4;
     const master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : gameVolume;
+    master.gain.value = this.outputVolume();
     const duck = (this.duckNode = ctx.createGain());
     duck.gain.value = this.ducked ? 0.45 : 1;
     master.connect(duck).connect(compressor).connect(ctx.destination);

@@ -2138,6 +2138,8 @@ export default Object.freeze({
   drawFrontLabel: '◀ 앞',
   drawBackLabel: '뒤 ▶',
   drawEraser: '지우개',
+  drawFill: '🪣 채우기',
+  drawFillHelp: '선으로 둘러싼 곳을 누르면 그 안을 한 번에 칠해요',
   drawUndo: '↶ 뒤로 가기',
   drawRedo: '↷ 앞으로 가기',
   drawClearAll: '전부 지우기',

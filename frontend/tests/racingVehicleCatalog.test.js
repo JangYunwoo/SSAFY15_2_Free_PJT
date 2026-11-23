@@ -19,6 +19,8 @@ test('모델 카드: 카트 1 (Z 카트) · GT4 3 · GT3 3 · F1 10 — 색 차�
   assert.equal(n('silver'), 1);
   assert.equal(C.classModels('silver')[0].name, 'Z 카트');
   assert.ok(C.classModels('silver')[0].carIds.length >= 8, '카트 색 8가지가 한 모델');
+  assert.equal(C.classModels('silver')[0].numbers.topKmh, 140, 'Z카트 시연 최고속도');
+  assert.ok(C.classModels('silver')[0].numbers.t100 < 5, 'Z카트 제로백 단축');
   assert.equal(n('gold'), 3);
   assert.equal(n('platinum'), 3);
   assert.equal(n('diamond'), 10);

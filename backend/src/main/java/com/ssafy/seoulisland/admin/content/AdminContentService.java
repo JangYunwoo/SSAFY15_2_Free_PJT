@@ -6,17 +6,21 @@ import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 콘텐츠 신고 탭의 그린 차(그림으로 만든 탈것) 숨기기 (server-scale-and-admin.md F-3 · F-7).
@@ -33,14 +37,99 @@ public class AdminContentService {
     private final MailService mail;
     private final ApplicationEventPublisher events;
     private final ObjectProvider<ObjectStorage> storage;
+    private final VehicleGradeLimits gradeLimits;
+
+    @Value("${app.generation.max-image-bytes:12582912}")
+    private long maxImageBytes;
 
     public AdminContentService(JdbcClient db, AdminAuditLog audit, MailService mail, ApplicationEventPublisher events,
-                               ObjectProvider<ObjectStorage> storage) {
+                               ObjectProvider<ObjectStorage> storage, VehicleGradeLimits gradeLimits) {
         this.db = db;
         this.audit = audit;
         this.mail = mail;
         this.events = events;
         this.storage = storage;
+        this.gradeLimits = gradeLimits;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> adminRecipients() {
+        return db.sql("""
+                SELECT p.id, p.nickname FROM players p JOIN accounts a ON a.id = p.account_id
+                 WHERE a.role = 'ADMIN' AND a.status = 'ACTIVE'
+                 ORDER BY p.nickname, p.id
+                """).query((rs, i) ->
+                Map.<String, Object>of("id", rs.getObject("id", UUID.class), "nickname", rs.getString("nickname")))
+                .list();
+    }
+
+    private record Source(UUID owner, String name, UUID front, UUID side, String modelCode) {}
+    private record Image(String key, String mimeType) {}
+
+    /** 관리자 차고에 원본과 독립적인 차량 및 사진 파일을 만든다. 호출자는 멱등성 트랜잭션 안에 있어야 한다. */
+    public Map<String, Object> copyToAdmin(UUID admin, UUID sourceId, UUID target, UUID operation, String ip) {
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).single();
+        Source source = db.sql("""
+                SELECT owner_player_id, name, source_file_id, side_source_file_id, model_code
+                  FROM drawn_vehicles
+                 WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND vehicle_type = 'CAR'
+                 FOR UPDATE
+                """).param(sourceId).query((rs, i) -> new Source(rs.getObject(1, UUID.class), rs.getString(2),
+                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5)))
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "복사할 차량을 찾을 수 없어요."));
+        var full = gradeLimits.check(target, gradeLimits.gradeOf(target, source.modelCode()), null, null);
+        if (full != null) throw new ApiProblem(409, "VEHICLE_GRADE_FULL", full.message(), full.details());
+
+        UUID front = copyImage(source.front(), target);
+        UUID side = copyImage(source.side(), target);
+        UUID copy = UUID.randomUUID();
+        db.sql("""
+                INSERT INTO owned_assets(id, asset_type, creator_player_id, owner_player_id, lifecycle_status, tradable)
+                VALUES (?, 'DRAWN_VEHICLE', ?, ?, 'ACTIVE', false)
+                """).params(copy, source.owner(), target).update();
+        db.sql("""
+                INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, side_source_file_id,
+                                           generator_version, mesh_json, look_json, model_code,
+                                           business_operation_id, vehicle_type)
+                SELECT ?, ?, name, ?, ?, generator_version, mesh_json, look_json, model_code, ?, vehicle_type
+                  FROM drawn_vehicles WHERE id = ?
+                """).params(copy, target, front, side, operation, sourceId).update();
+        audit.record(new AdminAuditLog.Entry(admin, "DRAWN_VEHICLE_COPY", "DRAWN_VEHICLE", copy.toString(),
+                "관리자 차고에 차량 복사", Map.of("sourceId", sourceId.toString(), "sourceOwner", source.owner().toString(),
+                        "targetPlayerId", target.toString(), "name", source.name()), null, ip));
+        return Map.of("id", copy, "sourceId", sourceId, "targetPlayerId", target);
+    }
+
+    private UUID copyImage(UUID original, UUID target) {
+        if (original == null) return null;
+        Image image = db.sql("""
+                SELECT storage_key, mime_type FROM uploaded_files
+                 WHERE id = ? AND purpose = 'GENERATION_SOURCE' AND scan_status = 'CLEAN' AND purged_at IS NULL
+                """).param(original).query((rs, i) -> new Image(rs.getString(1), rs.getString(2)))
+                .optional().orElseThrow(() -> new ApiProblem(409, "SOURCE_FILE_UNAVAILABLE", "차량 원본 사진이 없어 복사할 수 없어요."));
+        ObjectStorage store = storage.getIfAvailable();
+        if (store == null) throw new ApiProblem(503, "STORAGE_UNAVAILABLE", "사진 저장소를 사용할 수 없어요.");
+        String extension = switch (image.mimeType()) {
+            case "image/png" -> "png";
+            case "image/jpeg" -> "jpg";
+            case "image/webp" -> "webp";
+            default -> throw new ApiProblem(409, "SOURCE_FILE_UNAVAILABLE", "지원하지 않는 차량 사진 형식이에요.");
+        };
+        UUID fileId = UUID.randomUUID();
+        String key = store.sourceKey(target, fileId, extension);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) store.delete(key);
+            }
+        });
+        store.write(key, store.read(image.key(), maxImageBytes), image.mimeType());
+        db.sql("""
+                INSERT INTO uploaded_files(id, uploader_player_id, purpose, storage_key, mime_type, size_bytes,
+                                           checksum, width_px, height_px, scan_status, finalized_at, expires_at)
+                SELECT ?, ?, 'GENERATION_SOURCE', ?, mime_type, size_bytes, checksum, width_px, height_px,
+                       'CLEAN', now(), NULL FROM uploaded_files WHERE id = ?
+                """).params(fileId, target, key, original).update();
+        return fileId;
     }
 
     /** 그린 차 목록 (주인 · 숨김 여부로 거르기, 최신 50) + 원본 그림 5분 주소 */

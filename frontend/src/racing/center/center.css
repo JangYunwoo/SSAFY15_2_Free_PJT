@@ -83,6 +83,8 @@
 .racing-center .rc-card span { font-size: 13px; color: var(--rc-sub); }
 .racing-center .rc-classes .rc-card span { word-break: keep-all; } /* 공통 흐름 클래스 카드: 한글 낱말 중간에서 줄바꿈하지 않게 */
 .racing-center .rc-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.racing-center .rc-look-thumb { display: block; width: 100%; max-height: 120px; object-fit: contain; margin-bottom: 8px; border-radius: 8px; }
+.racing-center .rc-look-with-thumb strong { flex-direction: column; align-items: stretch; }
 .racing-center .rc-chip .rc-swatch { margin-right: 6px; vertical-align: -1px; }
 .racing-center .rc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .racing-center .rc-chip { padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--rc-line); background: var(--rc-card); cursor: pointer; }
@@ -471,3 +473,17 @@
 .racing-center .rc-residents legend { padding: 0 6px; font-weight: 700; }
 .racing-center .rc-resident { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; }
 .racing-center .rc-resident.off { opacity: .55; cursor: default; }
+
+/* 멀티 결과 (2026-11-22): 마리오 카트처럼 화면 가운데 전체 순위 — 순위 · 이름 · 통과 시간만 */
+.racing-root.racing-center[data-screen='result'] { place-items: center !important; padding-left: 16px !important; }
+.racing-root.racing-center[data-screen='result'] .rc-view { place-items: center !important; }
+.racing-root.racing-center[data-screen='result'] .rc-panel:has(.rc-final) { width: min(560px, 100%); text-align: center; }
+.racing-center .rc-final { gap: 8px; margin: 6px 0 4px; text-align: left; }
+.racing-center .rc-final li { align-items: center; gap: 14px; padding: 12px 18px; font-size: 20px; border-radius: 14px; }
+.racing-center .rc-final li b { min-width: 34px; font-size: 26px; text-align: center; }
+.racing-center .rc-final li em { font-style: normal; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.racing-center .rc-final li span { font-size: 18px; color: var(--rc-ink); }
+.racing-center .rc-final li:nth-child(1) b { color: #d9a400; }
+.racing-center .rc-final li:nth-child(2) b { color: #8e99a6; }
+.racing-center .rc-final li:nth-child(3) b { color: #b06a3b; }
+.racing-root.racing-center[data-screen='result'] .rc-panel:has(.rc-final) .rc-actions { justify-content: center; }

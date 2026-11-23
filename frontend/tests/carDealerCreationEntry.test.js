@@ -54,3 +54,8 @@ test('차고 그리기 탭은 그림판 먼저 · 대상 고르기 · AI 진행�
   assert.match(list, /t\('vehicleSell'\)/);
   assert.match(list, /t\('vehicleDelete'\)/);
 });
+
+test('내 차: 팔 수 있는 차도 지우기 버튼이 같이 보인다 (팔기는 사본 판매라 원본이 남음)', () => {
+  assert.match(garageList, /\{it\.deletable && <button[^>]*onClick=\{\(\) => remove\(it, name\)\}/);
+  assert.doesNotMatch(garageList, /!it\.sellable && it\.deletable/);
+});

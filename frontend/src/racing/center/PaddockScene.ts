@@ -28,6 +28,8 @@ export interface PaddockState {
   quality: QualityTier;
   /** 선택한 그린 차의 실제 3D 모델. 있으면 영웅 차량 차체로 사용. */
   drawnModel?: unknown | null;
+  bodyFactory?: (() => THREE.Object3D) | null;
+  appearanceKey?: string;
 }
 
 interface Theme {
@@ -218,15 +220,15 @@ export class PaddockScene {
   /** 고른 차 (차 · 외형이 바뀌면 다시). */
   private async updateHero(state: PaddockState): Promise<void> {
     if (!this.layout || !this.set) return;
-    const key = `${state.carId}|${state.drawnModel ? 'drawn' : ''}|${state.livery ? JSON.stringify({ c: state.livery.color, a: state.livery.accent, p: state.livery.pattern?.kind }) : ''}`;
+    const key = `${state.carId}|${state.appearanceKey ?? (state.drawnModel ? 'drawn' : 'default')}|${state.livery ? JSON.stringify({ c: state.livery.color, a: state.livery.accent, p: state.livery.pattern?.kind }) : ''}`;
     if (key === this.heroKey) return;
     if (!this.ready) return; // 차 모델을 받는 중: build() 가 끝나면 다시 부름
     this.heroKey = key;
     if (this.hero) { this.set.remove(this.hero.root); this.hero.dispose(); }
     const slot = this.layout.cars.find((c) => c.hero)!;
-    const body = state.drawnModel
+    const body = state.bodyFactory ?? (state.drawnModel
       ? await import('../../vehicle/drawing3d/chassis.js').then((m) => () => m.mountBody(state.drawnModel as never) as THREE.Object3D).catch(() => null)
-      : null;
+      : null);
     if (key !== this.heroKey || !this.set) return;
     const v = customCar(findCar(state.carId), null, state.livery, body).createVisual(undefined, 0, true);
     this.place(v, slot.x, slot.z, slot.rotY, state.quality === 'high');

@@ -43,6 +43,7 @@ import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
 import { classifyGround, groundFields, takeGroundBake, GROUND_KINDS, GROUND_BLOCK } from './groundKinds.js';
 import { buildYeouidoRestSpots } from './yeouidoRestSpot.js';
+import { buildDemoNpcBench } from './demoNpcBench.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers, roadApronTiles } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
@@ -146,7 +147,10 @@ const SPAWN_CLEAR = 10;
 export const TREE_FIX = [
   { x: 9.697, z: 10.552, remove: true }, // 2026-11-02: 시청역 출구 앞 은행나무
   { x: 4.219, z: 14.301, dx: -1.5 }, // 2026-11-02: 그 왼쪽 초록나무를 조금 더 왼쪽으로
+  { x: -16.308, z: 98.663, dx: -1, dz: 3.9 }, // 2026-11-22: 시연 자리(나현 낚시터 옆) 초록나무를 MC 종빈 집 뒤쪽으로 붙임
 ];
+// 꽃을 비우는 사각형: 시연 자리 코너 잔디 (나현 낚시터 옆 · 두 도로 사이 · homeSites DEMO_STAGE_CLEAR 와 같은 곳 + 옛 나무 자리)
+const FLOWER_CLEAR_RECTS = [{ x0: -26, x1: -13, z0: 86, z1: 100.5 }];
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const TREE_SHADOW_R = SHADOW_R * 1.5;
 const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
@@ -594,6 +598,7 @@ export class World {
     }
     for (const list of cells.values()) buildTrees(this, this.map, list);
     buildProps(this); // 벤치·덤불·꽃 화분 (꽃보다 먼저 자리를 잡음)
+    buildDemoNpcBench(this); // 시연 NPC 현민 · 다영이 앉는 벤치 (demoNpcBench.js) · 소품 다음이라 섬 무작위 배치는 그대로 · 꽃보다 먼저
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();
@@ -865,6 +870,7 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k] || bareHanPark(m, k) || m.plazaFloor?.[k]) continue; // 여의도 보도블록 위엔 꽃 없음
+      if (FLOWER_CLEAR_RECTS.some((c) => x > c.x0 - 0.4 && x < c.x1 + 0.4 && z > c.z0 - 0.4 && z < c.z1 + 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)

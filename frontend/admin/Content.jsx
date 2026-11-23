@@ -157,14 +157,40 @@ export function DrawnVehicles({ api, playerId, compact = false }) {
   const [hiddenOnly, setHiddenOnly] = useState(false);
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
+  const [administrators, setAdministrators] = useState([]);
+  const [copyTargets, setCopyTargets] = useState({});
+  const [copying, setCopying] = useState(null);
+  const [copyMessage, setCopyMessage] = useState('');
   const load = useCallback(() => {
     setError('');
     api.drawnVehicles({ playerId, q: playerId ? '' : q, hidden: hiddenOnly ? 'true' : '' }).then((r) => setList(r.vehicles)).catch((e) => setError(why(e)));
   }, [api, playerId, q, hiddenOnly]);
   useEffect(() => { load(); }, [playerId, hiddenOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!compact || !playerId) return;
+    let active = true;
+    api.drawnVehicleRecipients().then((r) => { if (active) setAdministrators(r.administrators || []); })
+      .catch((e) => { if (active) setError(why(e)); });
+    return () => { active = false; };
+  }, [api, compact, playerId]);
   const [msg, act] = useReasonAction(load);
   const hide = (v) => act('그린 차 숨기기', (reason) => api.hideDrawn(v.id, reason));
   const unhide = (v) => act('그린 차 되돌리기', (reason) => api.unhideDrawn(v.id, reason));
+  const copy = async (v) => {
+    const targetPlayerId = copyTargets[v.id];
+    if (!targetPlayerId || copying) return;
+    setCopying(v.id);
+    setCopyMessage('');
+    try {
+      await api.copyDrawnVehicle(v.id, targetPlayerId);
+      const recipient = administrators.find((a) => a.id === targetPlayerId);
+      setCopyMessage(`'${v.name}'을(를) ${recipient?.nickname || '선택한 관리자'} 차고에 복사했어요.`);
+    } catch (e) {
+      setCopyMessage(why(e));
+    } finally {
+      setCopying(null);
+    }
+  };
   return (
     <div className={compact ? '' : 'card inner'}>
       <h3>🖍️ 그린 차 (그림으로 만든 탈것)</h3>
@@ -178,16 +204,28 @@ export function DrawnVehicles({ api, playerId, compact = false }) {
       <p className="muted">숨기면 다른 주민 화면에서 안 보여요 (주인은 그대로 갖고 있고 메일을 받아요). 되돌릴 수 있어요.</p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="muted">{msg}</p>}
+      {copyMessage && <p role="status">{copyMessage}</p>}
       {list && list.length === 0 && <p className="muted">그린 차가 없어요.</p>}
       <div className="cards">
         {(list || []).map((v) => (
           <div key={v.id} className={`card inner${v.hiddenAt ? ' warn' : ''}`}>
             {v.sourceUrl && <img className="thumb" src={v.sourceUrl} alt={v.name} />}
             <b>{v.name}</b> <small>{v.owner} · {when(v.createdAt)}{v.selected ? ' · 타는 중' : ''}</small>
-            {v.hiddenAt ? (
+            {compact && playerId && (
+              <div className="drawn-copy-row">
+                <select aria-label={`${v.name} 복사할 관리자`} value={copyTargets[v.id] || ''}
+                  onChange={(e) => setCopyTargets((prev) => ({ ...prev, [v.id]: e.target.value }))}>
+                  <option value="">관리자 선택</option>
+                  {administrators.map((a) => <option key={a.id} value={a.id}>{a.nickname}</option>)}
+                </select>
+                <button type="button" disabled={!copyTargets[v.id] || !!copying || !!v.hiddenAt}
+                  onClick={() => copy(v)}>{copying === v.id ? '복사 중…' : '복사하기'}</button>
+              </div>
+            )}
+            <div className="drawn-hide-row">{v.hiddenAt ? (
               <p><small>숨김 {when(v.hiddenAt)} · {v.hiddenBy} · {v.hiddenReason}</small><br />
                 <button type="button" className="ghost" onClick={() => unhide(v)}>되돌리기</button></p>
-            ) : <button type="button" onClick={() => hide(v)}>숨기기</button>}
+            ) : <button type="button" onClick={() => hide(v)}>숨기기</button>}</div>
           </div>
         ))}
       </div>

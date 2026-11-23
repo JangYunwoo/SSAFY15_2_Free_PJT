@@ -92,6 +92,11 @@ export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Li
   };
 }
 
+/** A grid entry with its own body uses that body even when it shares the player's base car. */
+export function gridCarVisual(car: CarDefinition, playerCarId: string, seated: boolean, body?: (() => THREE.Object3D) | null) {
+  return car.createVisual(undefined, !body && car.id === playerCarId ? 1 : 0, seated);
+}
+
 /** The safety car (not in the car list). */
 export const SAFETY_CAR_DEF: CarDefinition = define(SAFETY_CAR);
 

@@ -155,7 +155,7 @@ public class AgentConversation {
     /** 전체 질문에 여러 명이 답할 때 사이 간격 */
     static final long DEMO_ANSWER_GAP_MS=1600;
     /** 2026-11-20 3차: 사람마다 대답 빠르기가 다르게 (진행자 말 뒤 더하는 시간 · 앞사람 뒤 간격에 더함) */
-    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"종빈",900L);
+    static final Map<String,Long> DEMO_ANSWER_PACE_MS=Map.of("나현",0L,"현민",400L,"다영",900L);
     /** 매번 똑같은 박자가 아니게 더하는 0 ~ 이 값(ms) */
     static final long DEMO_ANSWER_JITTER_MS=500;
     /** 따라오는 시연 주민 한 명: 나현(에이전트, agent) 또는 종빈 · 현민(npc 코드) */
@@ -537,11 +537,24 @@ public class AgentConversation {
         String name=island.conversationResidents().stream().filter(r->agent.equals(r.playerId())).map(Island.ConversationResident::name).findFirst().orElse("동행 주민");
         return service.joinScriptedCompanion(me,agent,name);
     }
-    /** Put only the presentation companion into the present arcade racing room as a server-controlled driver. */
+    /**
+     * 지금 더블클릭으로 동행 중인 AI 주민(나현 · 현민 · 다영 누구든)을 내가 들어간 레이싱 방(아케이드 · 랭크)에 서버가 대신 달리는 선수로 넣는다.
+     * 2026-11-22 시연: 예전에는 나현만 · 아케이드만 — 63빌딩(startFollowingStairs)처럼 따라오는 주민 아무나로.
+     */
     public Map<String,Object> startScriptedRace(UUID me){
         RacingRoomService service=racingRooms==null?null:racingRooms.getIfAvailable();
         if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 레이싱 방에 함께 들어가기 어려워요.");
-        return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
+        UUID agent=followingAgentInSession(me);
+        return service.joinScriptedCompanion(me,agent,companionName(agent));
+    }
+    /** 동행 주민 이름: 시연 주민(나현 · 현민 · 다영) → 섬 대화 주민 → "동행 주민". */
+    private String companionName(UUID agent){
+        try {
+            var cast=com.ssafy.seoulisland.demo.DemoCast.find(com.ssafy.seoulisland.demo.DemoCast.members(db),agent);
+            if(cast.isPresent())return cast.get().name();
+        } catch(RuntimeException ignored) { /* 아래로 */ }
+        if(island!=null)for(Island.ConversationResident r:island.conversationResidents())if(agent.equals(r.playerId()))return r.name();
+        return "동행 주민";
     }
     /** The presenter is already driving. Switch the silent follow into the existing passenger protocol. */
     public Map<String,Object> startScriptedRide(UUID me) {

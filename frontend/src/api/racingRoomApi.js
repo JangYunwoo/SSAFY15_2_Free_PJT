@@ -22,4 +22,7 @@ export const racingRoomApi = {
   // 대기실 AI 주민 부르기 (방장): 후보 { items: [{ playerId, name, distance, state, reason, withMe }] } · 고른 주민 앉히기 → 방 보기
   agents: (id) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/agents`, null, null, 8000),
   inviteAgents: (id, agents) => call('POST', `/racing/rooms/${encodeURIComponent(id)}/agents`, { agents }, null, 8000),
+  // 같은 방 참가자의 그린 차 몸통 { id, revision, mesh, look } (레이스 화면에 그 사람 차를 그릴 때)
+  drawn: (id, playerId) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/drawn/${encodeURIComponent(playerId)}`, null, null, 8000),
+  asset: (id, playerId) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/asset/${encodeURIComponent(playerId)}`, null, null, 8000),
 };

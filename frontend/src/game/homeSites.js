@@ -80,10 +80,12 @@ const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a
 
 // ---------- 지을 수 있는 칸 지도 ----------
 const SPAWN = (() => { const [x, z] = nearLandmark('gwanghwamun', 0.5, 1); return { x, z }; })();
+/** 시연 자리: 한강 낚시터(나현 -15.5, 88.5) 남쪽 잔디 — 시연 3인과 진행자가 설 곳이라 집이 서지 않게 비워 둔다 (도로 x -13 까지 · MC 종빈 집 앞까지) */
+export const DEMO_STAGE_CLEAR = Object.freeze({ x0: -26, x1: -13, z0: 86, z1: 99.5 });
 /** 칸 지도에서 뺄 곳 (사각형 · 원) — 지도(map)의 문 · 역 출구와 데이터 표의 부지 */
 export function homeBlockers(map, obstacles = OBSTACLES) {
   const hall = LANDMARKS.find((l) => l.id === 'cityhall');
-  const rects = [...PROPERTY_CLEAR, ...RESIDENCE_CLEAR,
+  const rects = [...PROPERTY_CLEAR, ...RESIDENCE_CLEAR, DEMO_STAGE_CLEAR,
     // 서울시청 남쪽 보도블럭 · 선로 옆 미니 정원 (부지 남쪽 끝 ~ 2호선 선로 · 부지 밖이라 따로 · cityHall.js railEdge)
     ...(hall ? [{ x0: hall.x - hall.hw, x1: hall.x + hall.hw, z0: hall.z + hall.hd, z1: hall.z + hall.hd + 6 }] : []),
     { x0: REALTY_OFFICE.x - REALTY_OFFICE.w / 2 - 1.5, x1: REALTY_OFFICE.x + REALTY_OFFICE.w / 2 + 1.5, z0: REALTY_OFFICE.z - REALTY_OFFICE.d / 2 - 1.5, z1: REALTY_DOOR.retZ + 1.5 }];

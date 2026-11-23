@@ -28,7 +28,10 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
  * 서버는 도로 모양을 모른다(맵 생성기 · 도로는 브라우저 TS) → 벽 밖 판정은 없음, 구간 순서 · 속도 · 구간 최소 시간으로 막는다.
  */
 final class RacingRoomMatch {
-    static final long LOAD_MS = 25_000, LIGHTS_MS = 4_000, RECONNECT_MS = 20_000, WAIT_MS = 600_000;
+    static final long LOAD_MS = 25_000, LIGHTS_MS = 5_000, RECONNECT_MS = 20_000, WAIT_MS = 600_000;
+    /** 사람이 다 들어온 뒤 아직 달리는 AI · 서버 선수를 기다리는 시간. */
+    static final long BOT_GRACE_MS = 20_000;
+    long humansDoneAt;
     static final double LATENCY_S = 0.3, SLACK_M = 3, CAP_MARGIN = 1.3, CAP_EXTRA = 3, CP_RADIUS = 25, GRID_RADIUS = 150;
     static final int MIN_RANKED = 4, MAX_CAPACITY = 8;
 
@@ -67,6 +70,10 @@ final class RacingRoomMatch {
         Map<String, Integer> stats;
         /** 내 디자인 색 · 무늬 (RacingRoomService.livery 가 검사한 값, null = 기본 색). */
         Map<String, Object> livery;
+        /** 섬 캐릭터 외형 (운전석에 앉는 얼굴 · 옷, CustomizationService.lookOf) — 없으면 null (빈 운전석). */
+        Object look;
+        /** 그린 차(뚜껑 있는 차)에서 운전자 얼굴을 숨김 — 다른 참가자 화면에도 같이. */
+        boolean hideDriver;
         final boolean bot;
         double cap; // 속도 상한 (m/s)
         String socket;
@@ -165,10 +172,10 @@ final class RacingRoomMatch {
     }
 
     /** 대기실에서 자기 차·디자인·스탯 변경. 변경하면 다시 준비해야 한다. */
-    synchronized void setCar(UUID id, String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery) {
+    synchronized void setCar(UUID id, String carId, String carKey, Map<String, Integer> stats, Map<String, Object> livery, boolean hideDriver) {
         require("waiting".equals(phase), "대기 중에만 차를 바꿀 수 있어요");
         Racer r = member(id);
-        r.carId = carId; r.carKey = carKey; r.stats = stats; r.livery = livery;
+        r.carId = carId; r.carKey = carKey; r.stats = stats; r.livery = livery; r.hideDriver = hideDriver;
         r.cap = speedCap(tier, stats);
         r.ready = false;
         rosterVersion++;
@@ -194,10 +201,13 @@ final class RacingRoomMatch {
         int slot = 0;
         for (Racer r : rs) r.slot = slot++;
         for (Racer r : players.values()) if (r.left) r.slot = -1;
+        // 서버가 대신 달리는 선수(시연 · 동행 주민)는 불러올 브라우저가 없다: 처음부터 불러옴 — 안 그러면 LOAD_MS(25초)를 다 기다려 출발 (2026-11-22)
+        for (Racer r : players.values()) if (r.bot && !r.left) r.loaded = true;
         // 방장이 부른 AI 주민이 먼저 앉는다 (랭크방 포함)
         for (RacingAgentDrivers.AgentDriver agent : agentPool) {
             if (!invited.contains(agent.id()) || slot >= capacity) continue;
             Racer bot = new Racer(agent.id(), agent.name(), null, "default", null, true, speedCap(tier, null), now);
+            bot.look = agent.look();
             bot.slot = slot++;
             bot.loaded = true;
             ai.add(bot);
@@ -211,6 +221,7 @@ final class RacingRoomMatch {
                 RacingAgentDrivers.AgentDriver agent = seat < rest.size() ? rest.get(seat++) : null;
                 Racer bot = new Racer(agent == null ? null : agent.id(), agent == null ? RacingRank.NAMES.get(slot % RacingRank.NAMES.size()) : agent.name(),
                         null, "default", null, true, speedCap(tier, null), now);
+                bot.look = agent == null ? null : agent.look();
                 bot.slot = slot++;
                 bot.loaded = true;
                 ai.add(bot);
@@ -321,6 +332,7 @@ final class RacingRoomMatch {
         if (r.flagged) { r.dnf = true; return; }
         r.finished = true; r.finishTime = Math.round(t * 1000) / 1000.0;
         finishOrder.add(r); r.rank = finishOrder.size();
+        rosterVersion++; // 결과 화면이 들어온 차를 바로 순위에 (봇을 기다리는 동안에도)
     }
 
     /** 경주 제한 시간: 맵 기준 랩 × 랩 × 2.5 + 60초. 지나면 남은 차는 미완주. */
@@ -334,11 +346,14 @@ final class RacingRoomMatch {
         r.socket = null; r.left = true;
         if ("waiting".equals(phase)) {
             players.remove(id);
-            if (id.equals(host)) host = racers().stream().map(p -> p.id).findFirst().orElse(null); // 방장 넘김
+            // 사람이 아무도 안 남으면 서버 선수(시연 · 동행 주민)도 내려 방을 닫는다 (안 그러면 봇만 남은 방이 WAIT_MS 동안 목록에 남음, 2026-11-22)
+            if (racers().stream().noneMatch(p -> !p.bot)) players.values().removeIf(p -> p.bot);
+            if (id.equals(host)) host = racers().stream().filter(p -> !p.bot).map(p -> p.id).findFirst().orElse(null); // 방장 넘김 (서버 선수에게는 안 넘김)
             for (int i = 0; i < racers().size(); i++) racers().get(i).slot = i;
-        } else if (!r.finished) {
-            r.dnf = true;
-            if (id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; } // AI 를 운전하던 브라우저가 나감
+        } else {
+            if (!r.finished) r.dnf = true;
+            // AI 를 운전하던 방장 브라우저가 나감 (결승 뒤 결과 화면에서 나가도): 남은 봇은 미완주 → 기다리지 않고 끝
+            if (id.equals(host)) { for (Racer b : ai) if (b.active()) b.dnf = true; for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; }
         }
         rosterVersion++;
         endIfDone(now);
@@ -374,8 +389,16 @@ final class RacingRoomMatch {
     private void endIfDone(long now) {
         if ("waiting".equals(phase) || "finished".equals(phase)) return;
         boolean humansDone = players.values().stream().filter(p -> p.slot >= 0 && !p.bot).noneMatch(Racer::active);
-        if (humansDone) {
-            for (Racer b : ai) if (b.active()) b.dnf = true; // 사람이 다 끝나면 AI 를 기다리지 않음
+        if (!humansDone) { humansDoneAt = 0; return; }
+        // 사람이 다 들어와도 아직 달리는 AI · 서버 선수는 BOT_GRACE_MS 까지 기다려 결과(시간 · 순위)에 넣는다 (2026-11-22:
+        // 바로 끝내서 결승 몇 초 앞 봇이 모두 미완주로 잘렸음). 방장이 나가면 leave 가 봇을 미완주로 → 바로 끝남
+        boolean botsRacing = ai.stream().anyMatch(Racer::active) || players.values().stream().anyMatch(b -> b.bot && b.active());
+        if (botsRacing) {
+            if (humansDoneAt == 0) humansDoneAt = now;
+            if (now - humansDoneAt < BOT_GRACE_MS) return;
+        }
+        {
+            for (Racer b : ai) if (b.active()) b.dnf = true; // 기다려도 못 들어온 AI 는 미완주
             for (Racer b : players.values()) if (b.bot && b.active()) b.dnf = true; // 서버가 대신 달리는 시연 선수도
             rank(); phase = "finished"; finishedAt = now; rosterVersion++;
         }
@@ -396,6 +419,7 @@ final class RacingRoomMatch {
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("key", r.key()); p.put("id", r.id); p.put("nickname", r.nickname); p.put("ai", r.bot); p.put("slot", r.slot);
             p.put("carId", r.carId); p.put("carKey", r.carKey); p.put("stats", r.stats); p.put("livery", r.livery);
+            p.put("look", r.look); p.put("hideDriver", r.hideDriver);
             p.put("ready", r.ready); p.put("loaded", r.loaded); p.put("connected", r.bot || r.socket != null); p.put("left", r.left);
             p.put("sectors", r.splits.size()); p.put("lap", Math.min(laps, r.splits.size() / ref.sectors() + 1)); p.put("rank", r.rank);
             p.put("finished", r.finished); p.put("finishTime", r.finished ? r.finishTime : null); p.put("dnf", r.dnf); p.put("snaps", r.snaps);

@@ -9,6 +9,7 @@ import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
+import com.ssafy.seoulisland.storage.ObjectStorage;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +36,9 @@ class AdminContentApiTest {
 
     @Autowired
     DrawnVehicleService drawn;
+
+    @Autowired
+    ObjectStorage storage;
 
     private AdminFixtures fx() {
         return new AdminFixtures(new ApiClient(port), jdbc);
@@ -77,6 +81,84 @@ class AdminContentApiTest {
                 id, owner.playerId(), op);
         jdbc.update("INSERT INTO player_drawn_vehicle_selections (player_id, drawn_vehicle_id) VALUES (?, ?)", owner.playerId(), id);
         return id;
+    }
+
+    private UUID photographedVehicle(Who owner) {
+        UUID id = drawnVehicle(owner);
+        UUID file = UUID.randomUUID();
+        String key = storage.sourceKey(owner.playerId(), file, "png");
+        storage.write(key, new byte[] {1, 2, 3}, "image/png");
+        jdbc.update("""
+                INSERT INTO uploaded_files(id, uploader_player_id, purpose, storage_key, mime_type, size_bytes,
+                                           checksum, scan_status, finalized_at)
+                VALUES (?, ?, 'GENERATION_SOURCE', ?, 'image/png', 3, ?, 'CLEAN', now())
+                """, file, owner.playerId(), key, "0".repeat(64));
+        jdbc.update("UPDATE drawn_vehicles SET source_file_id = ? WHERE id = ?", file, id);
+        return id;
+    }
+
+    @Test
+    @DisplayName("관리자 차고로 차량과 원본 사진을 독립 복사하며 재시도는 한 번만 처리")
+    void 관리자_차고_복사() {
+        Who actor = fx().admin();
+        Who recipient = fx().admin();
+        Who owner = fx().member();
+        UUID id = photographedVehicle(owner);
+        Res recipients = fx().call(actor, "GET", "/api/v1/admin/drawn-vehicles/recipients", null);
+        assertThat(recipients.status()).isEqualTo(200);
+        assertThat(recipients.list("administrators").stream().map(a -> String.valueOf(((Map<?, ?>) a).get("id"))).toList())
+                .contains(recipient.playerId().toString()).doesNotContain(owner.playerId().toString());
+
+        String path = "/api/v1/admin/drawn-vehicles/" + id + "/copy";
+        Map<String, Object> body = Map.of("targetPlayerId", recipient.playerId());
+        Res copied = fx().call(actor, "POST", path, body, "copy-once-123");
+        assertThat(copied.status()).isEqualTo(200);
+        UUID copy = UUID.fromString((String) copied.body().get("id"));
+        Res replay = fx().call(actor, "POST", path, body, "copy-once-123");
+        assertThat(replay.status()).isEqualTo(200);
+        assertThat(replay.body().get("id")).isEqualTo(copy.toString());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND id <> ?",
+                Long.class, recipient.playerId(), id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT mesh_json = (SELECT mesh_json FROM drawn_vehicles WHERE id = ?)
+                   AND look_json = (SELECT look_json FROM drawn_vehicles WHERE id = ?)
+                  FROM drawn_vehicles WHERE id = ?
+                """, Boolean.class, id, id, copy)).isTrue();
+        UUID originalFile = jdbc.queryForObject("SELECT source_file_id FROM drawn_vehicles WHERE id = ?", UUID.class, id);
+        UUID copiedFile = jdbc.queryForObject("SELECT source_file_id FROM drawn_vehicles WHERE id = ?", UUID.class, copy);
+        assertThat(copiedFile).isNotEqualTo(originalFile);
+        String copiedKey = jdbc.queryForObject("SELECT storage_key FROM uploaded_files WHERE id = ?", String.class, copiedFile);
+        assertThat(storage.read(copiedKey, 100)).containsExactly((byte) 1, (byte) 2, (byte) 3);
+        Res garage = fx().call(recipient, "GET", "/api/v1/me/drawn-vehicles", null);
+        assertThat(garage.status()).isEqualTo(200);
+        assertThat(garage.list("items")).anySatisfy(item -> {
+            Map<?, ?> vehicle = (Map<?, ?>) item;
+            assertThat(vehicle.get("id")).isEqualTo(copy.toString());
+            assertThat(vehicle.get("sourceUrl")).isNotNull();
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'DRAWN_VEHICLE_COPY' AND target_id = ?",
+                Long.class, copy.toString())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("일반 유저 차고와 사라진 원본 사진에는 복사할 수 없음")
+    void 복사_거절() {
+        Who admin = fx().admin();
+        Who suspendedAdmin = fx().admin();
+        Who member = fx().member();
+        UUID id = photographedVehicle(member);
+        String path = "/api/v1/admin/drawn-vehicles/" + id + "/copy";
+        jdbc.update("UPDATE accounts SET status = 'SUSPENDED' WHERE id = ?", suspendedAdmin.accountId());
+        Res recipients = fx().call(admin, "GET", "/api/v1/admin/drawn-vehicles/recipients", null);
+        assertThat(recipients.list("administrators").stream().map(a -> String.valueOf(((Map<?, ?>) a).get("id"))).toList())
+                .doesNotContain(suspendedAdmin.playerId().toString());
+        assertThat(fx().call(admin, "POST", path, Map.of("targetPlayerId", suspendedAdmin.playerId())).status()).isEqualTo(400);
+        assertThat(fx().call(admin, "POST", path, Map.of("targetPlayerId", member.playerId())).status()).isEqualTo(400);
+        assertThat(fx().call(member, "POST", path, Map.of("targetPlayerId", admin.playerId())).status()).isEqualTo(403);
+        UUID sourceFile = jdbc.queryForObject("SELECT source_file_id FROM drawn_vehicles WHERE id = ?", UUID.class, id);
+        jdbc.update("UPDATE uploaded_files SET purged_at = now() WHERE id = ?", sourceFile);
+        assertThat(fx().call(admin, "POST", path, Map.of("targetPlayerId", admin.playerId())).status()).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?", Long.class, admin.playerId())).isZero();
     }
 
     @Test

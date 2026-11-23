@@ -77,7 +77,7 @@ public class RacingLeagueService {
     static final BigDecimal ARCADE_FACTOR = new BigDecimal("0.85");
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
     static final Pattern CAR_ID = Pattern.compile("^[a-z0-9-]{1,40}$");
-    static final Pattern CAR_KEY = Pattern.compile("^(default|drawn:[A-Za-z0-9-]{1,57})$");
+    static final Pattern CAR_KEY = Pattern.compile("^(default|drawn:[A-Za-z0-9-]{1,57}|asset:[0-9a-fA-F-]{36})$");
     private static final TypeReference<LinkedHashMap<String, Integer>> STATS_TYPE = new TypeReference<>() {
     };
 
@@ -175,16 +175,28 @@ public class RacingLeagueService {
     // --- 출발 ---------------------------------------------------------------
 
     /**
-     * 외형(carKey = drawn:&lt;id&gt;)이 내 디자인인지: 내 것 · 안 지움 · 운영자가 숨기지 않음. default 는 늘 통과.
+     * 외형(carKey = drawn:&lt;id&gt; 또는 asset:&lt;id&gt;)이 내 디자인인지: 내 것 · 안 지움 · 운영자가 숨기지 않음. default 는 늘 통과.
      * 외형은 성능 · 충돌체에 들어가지 않지만, 남의 디자인 · 숨겨진 디자인을 랭크 · 방에서 쓰지 못하게 한다.
      */
     public boolean ownsDesign(UUID playerId, String carKey) {
-        if (carKey == null || !carKey.startsWith("drawn:")) return true;
+        if ("default".equals(carKey)) return true;
+        if (carKey == null || !CAR_KEY.matcher(carKey).matches()) return false;
         UUID id;
         try {
-            id = UUID.fromString(carKey.substring(6));
+            id = UUID.fromString(carKey.substring(carKey.indexOf(':') + 1));
         } catch (IllegalArgumentException e) {
             return false;
+        }
+        if (carKey.startsWith("asset:")) {
+            return db.sql("""
+                    SELECT count(*) FROM owned_assets oa
+                    JOIN vehicle_instances vi ON vi.owned_asset_id = oa.id
+                    JOIN asset_files af ON af.asset_id = oa.id AND af.file_role = 'GLB'
+                    LEFT JOIN generated_assets ga ON ga.owned_asset_id = oa.id
+                    WHERE oa.id = ? AND oa.owner_player_id = ? AND oa.asset_type = 'VEHICLE'
+                      AND oa.lifecycle_status = 'ACTIVE' AND vi.appearance_kind = 'GLB'
+                      AND (ga.owned_asset_id IS NULL OR ga.disabled_at IS NULL)
+                    """).params(id, playerId).query(Long.class).single() > 0;
         }
         return db.sql("SELECT count(*) FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND vehicle_type = 'CAR'")
                 .params(id, playerId).query(Long.class).single() > 0;
@@ -222,7 +234,7 @@ public class RacingLeagueService {
         TierRule tier = RacingLeagueData.tier(req.tier());
         if (tier == null) errors.add(new FieldError("tier", "없는 티어입니다."));
         if (req.carId() == null || !CAR_ID.matcher(req.carId()).matches()) errors.add(new FieldError("carId", "올바르지 않습니다."));
-        if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+        if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default, drawn:<id> 또는 asset:<id> 입니다."));
         statErrors(req.stats(), errors);
         if (req.laps() == null || req.laps() < 1 || req.laps() > MAX_LAPS) errors.add(new FieldError("laps", "1~" + MAX_LAPS + " 랩입니다."));
         if (req.aiCount() == null || req.aiCount() < 0 || req.aiCount() > MAX_AI) errors.add(new FieldError("aiCount", "0~" + MAX_AI + " 대입니다."));
@@ -268,7 +280,7 @@ public class RacingLeagueService {
         List<FieldError> errors = new ArrayList<>();
         if (req.raceId() == null) errors.add(new FieldError("raceId", "필요합니다."));
         if (req.carId() == null || !CAR_ID.matcher(req.carId()).matches()) errors.add(new FieldError("carId", "올바르지 않습니다."));
-        if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+        if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default, drawn:<id> 또는 asset:<id> 입니다."));
         statErrors(req.stats(), errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
         requireOwnDesign(playerId, req.carKey());
@@ -557,7 +569,7 @@ public class RacingLeagueService {
         List<FieldError> errors = new ArrayList<>();
         if (body == null) throw RacingLeagueException.invalid(List.of(new FieldError("body", "요청 본문이 필요합니다.")));
         if (RacingLeagueData.tier(body.tier()) == null) errors.add(new FieldError("tier", "없는 티어입니다."));
-        if (body.carKey() == null || !CAR_KEY.matcher(body.carKey()).matches()) errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+        if (body.carKey() == null || !CAR_KEY.matcher(body.carKey()).matches()) errors.add(new FieldError("carKey", "default, drawn:<id> 또는 asset:<id> 입니다."));
         if (!"recommend".equals(body.source()) && !"manual".equals(body.source())) errors.add(new FieldError("source", "recommend 또는 manual 입니다."));
         statErrors(body.stats(), errors);
         if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
