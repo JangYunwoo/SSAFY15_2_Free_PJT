@@ -21,6 +21,7 @@ import { PostFx } from '../render/PostFx';
 import { driveSettings } from '../ui/DriveSettings';
 import { HUD } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
+import { mountAudioControls } from '../ui/AudioControls';
 import type { TouchControls } from '../ui/TouchControls';
 import { customCar, findCar, gridCarVisual, opponentsFor, type CarDefinition } from '../vehicle/cars';
 import type { Livery } from '../vehicle/cars/Livery';
@@ -221,6 +222,7 @@ export class RacingSession {
   private readonly qualityGovernor: QualityGovernor | null = null;
   private postFx: PostFx | null = null;
   private readonly audio: AudioSystem;
+  private readonly disposeAudioControls: () => void;
   private carAudio: CarAudio | null = null;
   private readonly voices = new Map<Vehicle, EngineVoice>();
   private touch: TouchControls | null = null;
@@ -425,6 +427,7 @@ export class RacingSession {
     }
 
     this.audio = new AudioSystem();
+    this.disposeAudioControls = mountAudioControls(root);
     this.audio.onReady((ctx, master, assets) => {
       if (this.disposed) return;
       this.carAudio = new CarAudio(ctx, master, car.engine, assets);
@@ -635,6 +638,7 @@ export class RacingSession {
     this.carAudio?.dispose();
     for (const voice of this.voices.values()) voice.dispose();
     this.audio.dispose();
+    this.disposeAudioControls();
     this.input.dispose();
     this.arcade?.dispose();
     this.aiDecor.dispose();

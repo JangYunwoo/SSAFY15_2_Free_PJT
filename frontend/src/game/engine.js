@@ -6132,7 +6132,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 🎵 배경음악 켜기 · 음량 (설정 앱)
     musicToggle() { toggleMusic(); },
     toggleMusic,
-    setMusicVolume(v) { bgm.setVolume(v); },
+    setMusicVolume(v) { bgm.setIslandMusicVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) { stopNearbyNpcVoice(); npcSpeaker.stop(); } pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,

@@ -274,6 +274,13 @@ export function onIslandVolume(listener) {
   return () => volumeListeners.delete(listener);
 }
 
+/** 섬 배경음악 음량. 0%는 끄고, 다시 올리면 같은 곡을 바로 켠다. */
+export function setIslandMusicVolume(volume) {
+  const player = getBgm();
+  player.setVolume(volume);
+  player.setOn(Number(volume) > 0);
+}
+
 export function getBgm({ publish, env } = {}) {
   let p = globalThis[KEY];
   if (p && !(p instanceof BgmPlayer)) { p.dispose?.(); p = null; }

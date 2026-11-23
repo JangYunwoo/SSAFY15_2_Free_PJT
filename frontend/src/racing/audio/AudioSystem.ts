@@ -1,5 +1,4 @@
 import { LOOP_BASE_HZ, makeNoiseBuffer, makeReverbBuffer, type AudioAssets } from './EngineSound';
-import { getIslandVolume, onIslandVolume } from '../../game/bgm.js';
 
 /**
  * Owns the AudioContext and shared audio assets (recorded engine loop,
@@ -55,7 +54,6 @@ export class AudioSystem {
   assets: AudioAssets | null = null;
   private duckNode: GainNode | null = null;
   private ducked = false;
-  private readonly unsubscribeVolume = onIslandVolume(() => this.applyVolume());
   private readonly readyCallbacks: ((ctx: AudioContext, master: GainNode, assets: AudioAssets) => void)[] = [];
 
   constructor() {
@@ -91,11 +89,10 @@ export class AudioSystem {
   }
 
   private outputVolume(): number {
-    return this.muted ? 0 : gameVolume * getIslandVolume();
+    return this.muted ? 0 : gameVolume;
   }
 
   dispose(): void {
-    this.unsubscribeVolume();
     live.delete(this);
     window.removeEventListener('keydown', this.onGesture);
     window.removeEventListener('pointerdown', this.onGesture);
