@@ -44,6 +44,34 @@ class AdminContentApiTest {
         return new AdminFixtures(new ApiClient(port), jdbc);
     }
 
+    @Test
+    void farmTransferListCountsOnlyPlantedPlots() {
+        var fixtures = fx();
+        Who admin = fixtures.admin();
+        Who owner = fixtures.member();
+        String nickname = jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, owner.playerId());
+        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?", owner.playerId());
+        Res claim = fixtures.call(owner, "POST", "/api/v1/me/farm-lots", null, UUID.randomUUID().toString());
+        assertThat(claim.status()).isEqualTo(201);
+        String assetId = (String) ((Map<?, ?>) claim.body().get("farm")).get("farmId");
+        String path = "/api/v1/admin/farm-lots?q=" + nickname;
+        Res empty = fixtures.call(admin, "GET", path, null);
+        assertThat(empty.status()).isEqualTo(200);
+        assertThat(empty.list("farms")).hasSize(1);
+        Map<?, ?> emptyFarm = (Map<?, ?>) empty.list("farms").getFirst();
+        assertThat(emptyFarm.get("assetId")).isEqualTo(assetId);
+        assertThat(emptyFarm.get("growingCount")).isEqualTo(0);
+
+        jdbc.update("UPDATE farm_plots SET crop_code = 'LETTUCE', planted_at = now() WHERE property_asset_id = ? AND slot_index = 0",
+                UUID.fromString(assetId));
+        Res planted = fixtures.call(admin, "GET", path, null);
+        assertThat(planted.status()).isEqualTo(200);
+        assertThat(planted.list("farms")).hasSize(1);
+        Map<?, ?> farm = (Map<?, ?>) planted.list("farms").getFirst();
+        assertThat(farm.get("assetId")).isEqualTo(assetId);
+        assertThat(farm.get("growingCount")).isEqualTo(1);
+    }
+
     private UUID drawnVehicle(Who owner) {
         UUID op = UUID.randomUUID();
         jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?, 'SEED', ?, ?, 'COMMITTED')",
