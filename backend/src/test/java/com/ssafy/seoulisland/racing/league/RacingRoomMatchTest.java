@@ -62,6 +62,11 @@ class RacingRoomMatchTest {
         assertThat(m.phase).isEqualTo("loading");
         m.loaded(host,1_000);
         assertThat(m.phase).isEqualTo("countdown");
+        assertThat(m.startAt).isEqualTo(1_000 + 5_000);
+        m.tick(m.startAt - 1);
+        assertThat(m.phase).isEqualTo("countdown");
+        m.tick(m.startAt);
+        assertThat(m.phase).isEqualTo("racing");
         assertThat(m.players.get(nahyun).dnf).isFalse();
     }
 

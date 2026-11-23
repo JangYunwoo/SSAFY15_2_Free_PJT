@@ -1,6 +1,7 @@
 import type { Vehicle } from '../vehicle/Vehicle';
 import type { Track } from '../world/Track';
 import type { AIDriver } from './AIDriver';
+import { COUNTDOWN } from './startLights';
 
 export interface Racer {
   name: string;
@@ -28,8 +29,7 @@ export interface Racer {
 
 export type RaceState = 'countdown' | 'racing' | 'finished';
 
-/** Seconds of the start-light sequence. */
-export const COUNTDOWN = 4;
+export { COUNTDOWN } from './startLights';
 
 /**
  * Race rules: countdown, progress / laps / positions for every car (player

@@ -54,6 +54,7 @@ import { ProceduralTrack, type Surface } from '../world/Track';
 import type { TrackLayout } from '../world/TrackLayout';
 import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
+import { settleGrid } from './gridPreparation';
 import { cornerHoldShare, findAssistProfile, findTier, tierForBody, type AssistProfile, type AssistProfileId, type Tier, type TierAssist, type TierId } from '../tiers';
 import { DriftBoost } from '../vehicle/DriftBoost';
 import { ArcadeMode } from './ArcadeMode';
@@ -510,6 +511,7 @@ export class RacingSession {
 
   /** Compiles shaders behind the loading screen (first-draw stalls otherwise). */
   async prepare(): Promise<void> {
+    this.settleGrid();
     this.environment.placeholderEnvironment(this.renderer);
     this.renderer.setRenderTarget(this.postFx?.sceneTarget ?? null);
     try {
@@ -520,6 +522,16 @@ export class RacingSession {
       this.renderer.setRenderTarget(null);
     }
     this.render();
+  }
+
+  /** Let the cars land before the loading screen disappears, without advancing the start clock. */
+  private settleGrid(): void {
+    const driven = [this.player, ...(this.race?.racers
+      .filter((r, slot) => r.ai && (!this.opts.net || this.opts.net.owns(slot)))
+      .map((r) => r.vehicle) ?? [])];
+    settleGrid(driven, this.vehicles, () => this.physics.step(), HOLD, PHYSICS_DT);
+    this.followCamera.snap(this.player.object3D);
+    this.physics.drainContactForces(() => {});
   }
 
   /**
