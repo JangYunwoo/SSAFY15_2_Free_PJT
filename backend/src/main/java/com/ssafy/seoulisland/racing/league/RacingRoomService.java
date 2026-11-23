@@ -40,6 +40,9 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.identity.PlayerDisconnector;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.FieldError;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.RankChange;
 import com.ssafy.seoulisland.racing.league.RacingRank.Profile;
@@ -105,17 +108,22 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     private final TransactionTemplate tx;
     private final RacingRankService rank;
     private final RacingLeagueService league;
+    private final ObjectStorage storage;
+    private final StorageProperties storageProperties;
     private final SecureRandom random = new SecureRandom();
     private long ticks;
     /** 이번 tick 이 0.5초마다의 방 보기 tick 인지 */
     private volatile boolean slow;
 
-    public RacingRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, RacingRankService rank, RacingLeagueService league) {
+    public RacingRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, RacingRankService rank, RacingLeagueService league,
+            ObjectStorage storage, StorageProperties storageProperties) {
         this.json = json;
         this.db = db;
         this.tx = txManager == null ? null : new TransactionTemplate(txManager);
         this.rank = rank;
         this.league = league;
+        this.storage = storage;
+        this.storageProperties = storageProperties;
         this.hub = new RoomHub<>(SPEC, new Rules(), json);
         this.rooms = hub.rooms;
         this.membership = hub.membership;
@@ -430,6 +438,39 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                     v.put("look", rs.getString("look") == null ? null : json.readTree(rs.getString("look")));
                     return v;
                 }).optional().orElseThrow(() -> RacingLeagueException.room("그린 차를 찾지 못했어요."));
+    }
+
+    /** Selected GLB body for a fellow racer only; return a short-lived URL, not the raw key. */
+    public Map<String, Object> assetBody(UUID me, UUID roomId, UUID playerId) {
+        if (!roomId.equals(membership.get(me))) throw RacingLeagueException.room("먼저 방에 참가해 주세요.");
+        RacingRoomMatch r = room(roomId);
+        String key;
+        synchronized (r) {
+            RacingRoomMatch.Racer p = r.players.get(playerId);
+            key = p == null || p.left ? null : p.carKey;
+        }
+        if (key == null || !key.startsWith("asset:")) throw RacingLeagueException.room("AI 제작 차량이 아니에요.");
+        UUID assetId;
+        try { assetId = UUID.fromString(key.substring("asset:".length())); }
+        catch (IllegalArgumentException e) { throw RacingLeagueException.room("AI 제작 차량이 아니에요."); }
+        String[] asset = db.sql("""
+                SELECT uf.storage_key, vi.appearance_config_json::text AS appearance
+                FROM owned_assets oa
+                JOIN vehicle_instances vi ON vi.owned_asset_id = oa.id
+                JOIN asset_files af ON af.asset_id = oa.id AND af.file_role = 'GLB'
+                JOIN uploaded_files uf ON uf.id = af.uploaded_file_id
+                LEFT JOIN generated_assets ga ON ga.owned_asset_id = oa.id
+                WHERE oa.id = ? AND oa.owner_player_id = ? AND oa.asset_type = 'VEHICLE'
+                  AND oa.lifecycle_status = 'ACTIVE' AND vi.appearance_kind = 'GLB'
+                  AND (ga.owned_asset_id IS NULL OR ga.disabled_at IS NULL)
+                """).params(assetId, playerId).query((rs, i) -> new String[] {
+                    rs.getString("storage_key"), rs.getString("appearance")
+                }).optional().orElseThrow(() -> RacingLeagueException.room("AI 제작 차량을 찾지 못했어요."));
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("id", assetId);
+        view.put("glbUrl", storage.presignDownload(asset[0], storageProperties.previewUrlTtl()).toString());
+        view.put("appearance", VehicleAppearance.read(asset[1], json).view());
+        return view;
     }
 
     private com.ssafy.seoulisland.mvp.CustomizationService customization;
