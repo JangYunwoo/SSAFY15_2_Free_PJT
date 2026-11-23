@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { BgmPlayer, getBgm, bgmTrackFor, bgmPlaceFor, fatigueLevel, loadBgmSettings, BGM_FADE, BGM_FATIGUE, LOOP_XFADE, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
+import { BgmPlayer, getBgm, setIslandMusicVolume, bgmTrackFor, bgmPlaceFor, fatigueLevel, loadBgmSettings, BGM_FADE, BGM_FATIGUE, LOOP_XFADE, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
 import { BGM_TRACKS, BGM_TRACK, TUTORIAL_BGM_LEVEL } from '../src/game/bgmTracks.js';
 
 // 가짜 브라우저: <audio> · localStorage · 탭 숨김 · 첫 입력 · 페이지 떠나기 · 피로 방지 시간
@@ -237,6 +237,24 @@ test('플레이어는 페이지에 하나 (getBgm): 다시 불러도 같은 것 
   assert.equal(e2.disposed, 1, '타이머 · 이벤트 정리');
   p.tick(1); assert.equal(playing(e2).length, 0, '버린 뒤엔 아무것도 안 함');
   delete globalThis[KEY];
+});
+
+test('음량 슬라이더는 0%에서 끄고 다시 올리면 켠다', () => {
+  const KEY = '__seoulIslandBgm';
+  const previous = globalThis[KEY];
+  const player = globalThis[KEY] = new BgmPlayer({ env: fakeEnv() });
+  try {
+    setIslandMusicVolume(0);
+    assert.equal(player.settings.volume, 0);
+    assert.equal(player.settings.on, false);
+    setIslandMusicVolume(0.65);
+    assert.equal(player.settings.volume, 0.65);
+    assert.equal(player.settings.on, true);
+  } finally {
+    player.dispose();
+    if (previous === undefined) delete globalThis[KEY];
+    else globalThis[KEY] = previous;
+  }
 });
 
 test('피로 방지: 같은 장소에 머물면 줄다가 꺼짐 (켜기 설정은 그대로) · 장소가 바뀌면(같은 곡이어도) 원래 음량 · 쉬는 중 버튼은 다시 틀기', () => {
