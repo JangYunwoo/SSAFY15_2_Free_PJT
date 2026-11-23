@@ -171,6 +171,7 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(music, /setMusicVolume\(event\.currentTarget\.valueAsNumber \/ 100\)/, 'slider changes the shared island BGM volume');
   assert.match(hud, /!button\.hasAttribute\('data-keep-menu'\)/, 'the menu respects data-keep-menu');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.music-control \{ display: grid; align-self: stretch; gap: 5px; width: 100%; box-sizing: border-box; \}/, 'the music slider card stretches to the same menu width as the other controls');
   assert.match(css, /#hud #bell, #hud \.language-trigger-pill, #hud \.hud-menu-toggle \{ min-height: 36px;/, 'the remaining left pills share one height');
   assert.match(selector, /\$\{open \? ' open' : ''\}/, 'the open picker marks its root');
   assert.match(css, /#hud \.language-selector\.in-hud \.language-picker \{ position: static;/, 'inside the scrolling menu the picker unfolds in place instead of floating');

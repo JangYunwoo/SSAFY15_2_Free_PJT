@@ -1402,7 +1402,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .music-ico { position: relative; }
 .music-ico.off { opacity: .55; }
 .music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
-.music-control { display: grid; gap: 5px; width: min(214px, 100%); }
+.music-control { display: grid; align-self: stretch; gap: 5px; width: 100%; box-sizing: border-box; }
 .music-volume { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; column-gap: 5px; row-gap: 3px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); font-size: 12px; cursor: default; }
 .music-volume b { font-weight: var(--weight); }
 .music-volume output { color: var(--sub); font-variant-numeric: tabular-nums; }
