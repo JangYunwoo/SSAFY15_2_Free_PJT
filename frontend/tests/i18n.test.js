@@ -166,6 +166,8 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `left column: coins → menu, with music → language inside the menu (${order})`);
   const music = await readFile(new URL('../src/components/MusicToggle.jsx', import.meta.url), 'utf8');
   assert.match(music, /data-keep-menu/, 'toggling music keeps the menu open so the new state shows');
+  assert.match(music, /type="range"/, 'the island menu exposes the music volume slider beside the music switch');
+  assert.match(music, /setMusicVolume\(event\.currentTarget\.valueAsNumber \/ 100\)/, 'slider changes the shared island BGM volume');
   assert.match(hud, /!button\.hasAttribute\('data-keep-menu'\)/, 'the menu respects data-keep-menu');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /#hud #bell, #hud \.music-toggle, #hud \.language-trigger-pill, #hud \.hud-menu-toggle \{ min-height: 36px;/, 'the four left pills share one height');
