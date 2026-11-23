@@ -66,8 +66,10 @@ class AdminContentApiTest {
         assertThat(transfer.status()).isEqualTo(200);
         Res targetFarms = fixtures.call(target, "GET", "/api/v1/me/farms", null);
         assertThat(targetFarms.status()).isEqualTo(200);
-        assertThat(targetFarms.list("farms")).extracting(farm -> ((Map<?, ?>) farm).get("farmId"))
-                .containsExactlyInAnyOrder(transferred, existing);
+        List<String> targetFarmIds = targetFarms.list("farms").stream()
+                .map(farm -> (String) ((Map<?, ?>) farm).get("farmId"))
+                .toList();
+        assertThat(targetFarmIds).containsExactlyInAnyOrder(transferred, existing);
         Res sourceFarms = fixtures.call(source, "GET", "/api/v1/me/farms", null);
         assertThat(sourceFarms.status()).isEqualTo(200);
         assertThat(sourceFarms.list("farms")).isEmpty();
