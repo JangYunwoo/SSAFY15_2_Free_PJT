@@ -65,6 +65,18 @@ test('외형(그린 차 · 보상 리버리)은 성능 모델 · 보조를 바�
   assert.deepEqual(F.buildSetup({ ...base, tier: 'gold', carId: 'gt4-strada-red', drawnId: null, goldLivery: true }, { playType: 'solo' }).appearanceSource, { kind: 'class-default' });
 });
 
+test('보유 GLB 차량은 외형으로 선택되고 클래스 성능은 그대로다', () => {
+  const base = { mode: 'race', tier: 'gold', carId: 'gt4-media-blue', diamondAssist: 'off', trackId: 'seoul-namsan', drawnId: null };
+  const plain = F.buildSetup(base, { playType: 'solo' });
+  const asset = F.buildSetup({ ...base, appearanceKey: 'asset:car-1' }, { playType: 'solo' });
+  assert.deepEqual(asset.appearanceSource, { kind: 'asset', assetId: 'car-1' });
+  assert.equal(asset.ownedVehicleId, 'car-1');
+  assert.equal(asset.performanceModelId, plain.performanceModelId);
+  assert.equal(asset.assistProfile, plain.assistProfile);
+  assert.deepEqual(F.validateSetup(asset), []);
+  assert.deepEqual(F.validateSetup({ ...asset, ownedVehicleId: 'other' }), ['ownedVehicleId']);
+});
+
 test('잘못된 조합은 검사에서 걸린다 (다른 클래스 차 · 보조 · 혼자인데 방)', () => {
   const ok = F.buildSetup({ mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: 'seoul-namsan', drawnId: null }, { playType: 'solo' });
   assert.deepEqual(F.validateSetup({ ...ok, carId: 'f1-ferrari' }), ['carId']);
