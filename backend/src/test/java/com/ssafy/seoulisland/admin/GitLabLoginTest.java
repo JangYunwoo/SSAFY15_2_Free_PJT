@@ -248,4 +248,17 @@ class GitLabLoginTest {
         AdminFixtures.Who gameAdmin = new AdminFixtures(new ApiClient(port), jdbc).admin();
         assertThat(new ApiClient(port).send("GET", "/api/v1/admin/audit?limit=1", null, gameAdmin.cookie()).status()).isEqualTo(403);
     }
+
+    @Test
+    @DisplayName("GitLab 관리자는 기존 게임 관리자를 차량 복사 대상으로 볼 수 있지만 기존 관리자는 콘솔에 못 들어온다")
+    void 기존_관리자_차량_복사_대상() throws Exception {
+        AdminFixtures.Who legacyAdmin = new AdminFixtures(new ApiClient(port), jdbc).admin();
+        Login gitlabAdmin = login("teamone", false);
+
+        HttpResponse<String> recipients = get("/api/v1/admin/drawn-vehicles/recipients", gitlabAdmin.cookie());
+        assertThat(recipients.statusCode()).isEqualTo(200);
+        assertThat(recipients.body()).contains(legacyAdmin.playerId().toString());
+        assertThat(new ApiClient(port).send("GET", "/api/v1/admin/drawn-vehicles/recipients", null,
+                legacyAdmin.cookie()).status()).isEqualTo(403);
+    }
 }
