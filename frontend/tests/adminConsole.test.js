@@ -66,6 +66,8 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.unhideDrawn('d1', '다시 봄');
   await api.moderate('v1', 'SUSPENDED', '신고 확인', 'r1');
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
+  await api.farmLots({ q: '텃밭' });
+  await api.transferFarmLot('farm-1', '새주민', '운영자 이전');
   await api.activateSeason('s1', '시즌 시작');
   await api.dashboard();
   await api.setPlayerTitle('p1', { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
@@ -88,6 +90,8 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'POST /admin/drawn-vehicles/d1/unhide',
     'POST /admin/design-versions/v1/moderation',
     'GET /admin/drawn-vehicles?playerId=p1&hidden=true',
+    'GET /admin/farm-lots?q=%ED%85%83%EB%B0%AD',
+    'POST /admin/farm-lots/farm-1/transfer',
     'POST /admin/race-seasons/s1/activate',
     'GET /admin/dashboard',
     'PUT /admin/players/p1/title',
@@ -108,6 +112,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[4].body, { sql: 'SELECT 1' });
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
+  assert.deepEqual(calls[10].body, { targetNickname: '새주민', reason: '운영자 이전' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
   assert.deepEqual(calls.at(-10).body, { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   assert.deepEqual(calls.at(-9).body, { reason: '기간 종료' });
