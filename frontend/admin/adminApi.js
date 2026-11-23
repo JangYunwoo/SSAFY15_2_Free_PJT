@@ -180,6 +180,8 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     moderate: (versionId, status, reason, reportId) => call('POST', `/admin/design-versions/${versionId}/moderation`,
       { status, reason, ...(reportId ? { reportId } : {}) }, newKey()),
     drawnVehicles: (params) => call('GET', `/admin/drawn-vehicles${q(params)}`),
+    drawnVehicleRecipients: () => call('GET', '/admin/drawn-vehicles/recipients'),
+    copyDrawnVehicle: (id, targetPlayerId, key = newKey()) => callOnce('POST', `/admin/drawn-vehicles/${id}/copy`, { targetPlayerId }, key),
     homeSites: (params) => call('GET', `/admin/home-sites${q(params)}`),
     removeHomeSite: (id, reason, message, banHours) => call('POST', `/admin/home-sites/${id}/remove`, { reason, message: message || null, banHours: banHours || 0 }),
     liftHomeBan: (playerId, reason) => call('POST', `/admin/home-sites/bans/${playerId}/lift`, { reason }),
