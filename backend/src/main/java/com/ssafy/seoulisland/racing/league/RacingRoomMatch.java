@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
  * 서버는 도로 모양을 모른다(맵 생성기 · 도로는 브라우저 TS) → 벽 밖 판정은 없음, 구간 순서 · 속도 · 구간 최소 시간으로 막는다.
  */
 final class RacingRoomMatch {
-    static final long LOAD_MS = 25_000, LIGHTS_MS = 4_000, RECONNECT_MS = 20_000, WAIT_MS = 600_000;
+    static final long LOAD_MS = 25_000, LIGHTS_MS = 5_000, RECONNECT_MS = 20_000, WAIT_MS = 600_000;
     /** 사람이 다 들어온 뒤 아직 달리는 AI · 서버 선수를 기다리는 시간. */
     static final long BOT_GRACE_MS = 20_000;
     long humansDoneAt;

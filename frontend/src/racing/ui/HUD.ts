@@ -1,6 +1,7 @@
 import type { PerfSnapshot } from '../performance/PerformanceMonitor';
 import { formatLapTime, type LapTimer } from '../race/LapTimer';
 import type { Racer, RaceManager } from '../race/RaceManager';
+import { startLightNumber } from '../race/startLights';
 
 /** Per-car extras for the timing tower. */
 export interface TowerInfo {
@@ -277,9 +278,9 @@ export class HUD {
 
     // Start lights: 3, 2, 1, GO!
     if (race.state === 'countdown') {
-      const n = Math.ceil(race.countdown - 1);
-      els.countdown.textContent = n >= 1 ? String(n) : '';
-      els.countdown.className = 'countdown show red';
+      const number = startLightNumber(race.countdown);
+      els.countdown.textContent = number;
+      els.countdown.className = number ? 'countdown show red' : 'countdown';
     } else if (race.time < 1.2) {
       els.countdown.textContent = 'GO!';
       els.countdown.className = 'countdown show green';
