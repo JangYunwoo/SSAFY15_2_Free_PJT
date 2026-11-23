@@ -20,8 +20,8 @@ export const DRAWN_GROUND_GAP = 0.04;
 /**
  * 내가 그린 차를 그대로 타기: 섬에서 쓰는 그린 탈것 몸통(drawing3d mountBody)을 클래스 차 크기 안에 맞춰 얹고,
  * 바퀴는 그리지 않는다 (그린 몸통만 · 물리 바퀴 자리는 PrimitiveCarVisual 그대로 계산). 충돌 · 무게는 클래스 틀 그대로.
- * Z kart bodies use the kart's road-plane footprint and a 1.6 m height cap; other classes retain their existing fit.
- * For Z karts, one road-plane edge reaches the kart size unless the 1.6 m height limit stops it first.
+ * Z kart bodies scale until their shorter road-plane axis reaches the matching kart axis, or their height reaches 1.6 m.
+ * The longer road-plane axis may exceed the kart body; other classes retain their existing fit.
  *  (예전엔 길이만 맞춰서 앞뒤가 짧은 캐릭터가 세단 틀에서 4 m 넘게 커졌다)
  * 운전자는 몸통 안에 묻혀 머리만 나온다 (headOnly · 몸통 가운데 윗면).
  * 그린 몸통은 앞이 +Z, 레이싱 차는 앞이 -Z 라 반 바퀴 돌린다. 몸통 Mesh 는 센터가 가진 모델과 공유하므로 여기서 버리지 않는다.
@@ -70,12 +70,13 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
   }
 }
 
-/** Visible custom-body scale. Z karts stop at the first width, length or height limit.
+/** Visible custom-body scale. Z karts match the shorter road-plane axis or stop at the height cap.
  * Other classes retain the minimum-height rule and the capped road-plane growth. Visual size only; physics is unchanged. */
 export function drawnScale(size: THREE.Vector3, L: number, W: number, H: number, kart = false): number {
   if (kart) {
-    // X and Z lie on the road. The first of width, length or height to reach its limit stops scaling.
-    return Math.min(W / size.x, L / size.z, KART_DRAWN_MAX_HEIGHT / size.y);
+    // X and Z lie on the road. Match whichever original edge is shorter, keeping proportions.
+    const floorScale = size.x <= size.z ? W / size.x : L / size.z;
+    return Math.min(floorScale, KART_DRAWN_MAX_HEIGHT / size.y);
   }
   const fit = Math.min((L * 1.08) / size.z, W / size.x, (H + DRAWN_HEIGHT_MARGIN) / size.y);
   const grow = Math.min(DRAWN_MIN_HEIGHT / size.y, (L * DRAWN_GROW_CAP) / size.z, (W * DRAWN_GROW_CAP) / size.x);
