@@ -28,6 +28,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.storage.ObjectStorage;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,6 +42,7 @@ class RacingRoomApiTest {
     @Autowired JdbcClient db;
     @Autowired JsonMapper json;
     @Autowired RacingRoomService rooms;
+    @Autowired ObjectStorage storage;
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     record Who(UUID id, String cookie, String csrfHeader, String csrfToken, String nickname) {}
@@ -200,6 +202,46 @@ class RacingRoomApiTest {
         assertThat(body.body().has("name")).isFalse();
         send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, guest);
         send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
+    }
+
+    @Test
+    void selectedAiVehicleBodyIsVisibleOnlyToSameRoomAndWhileUsable() throws Exception {
+        Who host = join(), guest = join(), outsider = join();
+        UUID asset = glbVehicle(guest);
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "ARCADE", "tier", "silver", "capacity", 4,
+                "carId", "kart-red", "carKey", "default", "stats", BALANCED), host);
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+        String roomId = created.body().path("id").asString();
+        String path = "/api/v1/racing/rooms/" + roomId + "/asset/" + guest.id();
+        assertThat(send("GET", path, null, host).status()).isEqualTo(409);
+        Res joined = send("POST", "/api/v1/racing/rooms/" + roomId + "/join",
+                Map.of("carId", "kart-red", "carKey", "asset:" + asset, "stats", BALANCED), guest);
+        assertThat(joined.status()).as(joined.body().toString()).isEqualTo(200);
+        assertThat(send("GET", path, null, outsider).status()).isEqualTo(409);
+        assertThat(send("GET", "/api/v1/racing/rooms/" + roomId + "/asset/" + host.id(), null, guest).status()).isEqualTo(409);
+        Res body = send("GET", path, null, host);
+        assertThat(body.status()).as(body.body().toString()).isEqualTo(200);
+        assertThat(body.body().path("id").asString()).isEqualTo(asset.toString());
+        assertThat(body.body().path("glbUrl").asString()).contains(".glb");
+        assertThat(body.body().path("appearance").path("schemaVersion").asInt()).isEqualTo(1);
+        assertThat(body.body().has("storageKey")).isFalse();
+        db.sql("UPDATE owned_assets SET lifecycle_status = 'BURNED' WHERE id = ?").param(asset).update();
+        assertThat(send("GET", path, null, host).status()).isEqualTo(409);
+        send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, guest);
+        send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host);
+    }
+
+    private UUID glbVehicle(Who owner) {
+        UUID asset = UUID.randomUUID(), file = UUID.randomUUID();
+        db.sql("INSERT INTO owned_assets(id, asset_type, owner_player_id, lifecycle_status) VALUES (?, 'VEHICLE', ?, 'ACTIVE')")
+                .params(asset, owner.id()).update();
+        db.sql("INSERT INTO vehicle_instances(owned_asset_id, vehicle_template_id, appearance_kind) SELECT ?, id, 'GLB' FROM vehicle_templates LIMIT 1")
+                .param(asset).update();
+        db.sql("INSERT INTO uploaded_files(id, uploader_player_id, purpose, storage_key, mime_type, size_bytes, checksum, scan_status, finalized_at) VALUES (?, ?, 'GENERATION_RESULT', ?, 'model/gltf-binary', 100, ?, 'CLEAN', now())")
+                .params(file, owner.id(), storage.resultKey(UUID.randomUUID(), file, "glb"), "a".repeat(64)).update();
+        db.sql("INSERT INTO asset_files(asset_id, uploaded_file_id, file_role) VALUES (?, ?, 'GLB')")
+                .params(asset, file).update();
+        return asset;
     }
 
     @Test

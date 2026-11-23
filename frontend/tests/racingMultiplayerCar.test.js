@@ -29,19 +29,21 @@ await build({
 const { RacingCenter } = await import(pathToFileURL(out).href);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
-for (const [label, carKey, model, expected] of [
+for (const [label, carKey, model, expected, remoteKey = 'drawn:remote', remoteAsset = false] of [
   ['선택한 내 차', 'drawn:mine', { id: 'mesh' }, true],
   ['기본 차량', 'default', { id: 'mesh' }, false],
   ['서버가 다른 내 차를 확정', 'drawn:other', { id: 'mesh' }, false],
   ['모델 로딩 실패', 'drawn:mine', null, false],
+  ['원격 AI 차량', 'default', null, false, 'asset:remote', true],
+  ['원격 AI 차량 로딩 실패', 'default', null, false, 'asset:remote', false],
 ]) {
   test(`멀티 출발: ${label}`, async () => {
     // 실제 센터 출발 경로를 실행하고 WebGL 세션 생성 경계에서 옵션을 확인한다.
     const center = Object.create(RacingCenter.prototype);
     const look = { type: 'human' };
     const me = { id: 'me', slot: 1, nickname: '나', carId: 'f1-ferrari', carKey, stats: null };
-    const other = { id: 'other', slot: 0, nickname: '친구', carId: me.carId, carKey: 'drawn:remote' };
-    const remoteModel = carKey === 'default' ? null : { id: 'remote-mesh' };
+    const other = { id: 'other', slot: 0, nickname: '친구', carId: me.carId, carKey: remoteKey };
+    const remoteModel = remoteKey.startsWith('drawn:') && carKey !== 'default' ? { id: 'remote-mesh' } : null;
     let loaded = false;
     const client = { room: { id: 'room', me: 'me', host: 'other', tier: 'diamond', mapId: 'monza', laps: 3, code: 'ABCDEF', kind: 'ARCADE', players: [me, other] }, loaded() { loaded = true; } };
     Object.assign(center, {
@@ -53,6 +55,11 @@ for (const [label, carKey, model, expected] of [
         assert.equal(roomId, client.room.id);
         assert.equal(playerId, other.id);
         return remoteModel;
+      },
+      remoteAssetBody: async (roomId, playerId) => {
+        assert.equal(roomId, client.room.id);
+        assert.equal(playerId, other.id);
+        return remoteAsset ? () => ({ asset: 'remote' }) : null;
       },
     });
     let options;
@@ -71,7 +78,8 @@ for (const [label, carKey, model, expected] of [
       assert.equal(options.carId, me.carId);
       assert.equal(options.assistProfile, 'F1_RAW');
       assert.deepEqual(options.grid.map(g => g.driver), ['remote', 'me']);
-      if (remoteModel) assert.deepEqual(options.grid[0].drawnBody(), { mounted: remoteModel });
+      if (remoteAsset) assert.deepEqual(options.grid[0].drawnBody(), { asset: 'remote' });
+      else if (remoteModel) assert.deepEqual(options.grid[0].drawnBody(), { mounted: remoteModel });
       else assert.equal(options.grid[0].drawnBody, null);
       assert.ok(loaded && started, '로딩 완료 후 주행 시작');
     } finally {

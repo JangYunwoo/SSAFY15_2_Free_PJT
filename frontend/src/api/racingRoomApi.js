@@ -24,4 +24,5 @@ export const racingRoomApi = {
   inviteAgents: (id, agents) => call('POST', `/racing/rooms/${encodeURIComponent(id)}/agents`, { agents }, null, 8000),
   // 같은 방 참가자의 그린 차 몸통 { id, revision, mesh, look } (레이스 화면에 그 사람 차를 그릴 때)
   drawn: (id, playerId) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/drawn/${encodeURIComponent(playerId)}`, null, null, 8000),
+  asset: (id, playerId) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/asset/${encodeURIComponent(playerId)}`, null, null, 8000),
 };

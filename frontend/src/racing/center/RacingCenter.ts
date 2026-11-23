@@ -2019,6 +2019,22 @@ export class RacingCenter {
     }
   }
 
+  /** The selected GLB is fetched by a fellow racer, not from their own garage. */
+  private async remoteAssetBody(roomId: string, playerId: string): Promise<(() => THREE.Object3D) | null> {
+    try {
+      const asset = await Promise.race([
+        racingRoomApi.asset(roomId, playerId),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+      ]) as { id: string; glbUrl: string; appearance?: unknown };
+      const { loadVehicleGlb } = await import('../../game/myVehicle.js');
+      const assetBody = await loadVehicleGlb(asset.id, asset.glbUrl);
+      return assetBodyFactory({ assetBody, appearance: asset.appearance });
+    } catch (e) {
+      console.warn('remote AI vehicle failed', e);
+      return null;
+    }
+  }
+
   /** 방장이 출발 → 서버 loading: 맵 · 차를 불러오고 loaded, 초록불은 서버 시계 (NetRace). */
   private async startNetRace(client: RoomClient): Promise<void> {
     const r = client.room;
@@ -2044,12 +2060,16 @@ export class RacingCenter {
       hideDriver: !!p.hideDriver,
       drawnBody: null as (() => THREE.Object3D) | null,
     }));
-    // 다른 참가자가 그린 차: 그 모양 그대로 (못 받으면 클래스 기본 차 + 색 · 무늬)
+    // Other racers' selected bodies. If unavailable, keep the class car as a fallback.
     const mount = await mountBodyFn();
     await Promise.all([...r.players].sort((a, b) => a.slot - b.slot).map(async (p, i) => {
-      if (p.id === r.me || !p.id || !p.carKey?.startsWith('drawn:')) return;
-      const model = await this.remoteDrawnModel(r.id, p.id);
-      if (model) grid[i].drawnBody = drawnBodyOf(model, mount);
+      if (p.id === r.me || !p.id) return;
+      if (p.carKey?.startsWith('asset:')) {
+        grid[i].drawnBody = await this.remoteAssetBody(r.id, p.id);
+      } else if (p.carKey?.startsWith('drawn:')) {
+        const model = await this.remoteDrawnModel(r.id, p.id);
+        if (model) grid[i].drawnBody = drawnBodyOf(model, mount);
+      }
     }));
     const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
     // 서버가 외형을 못 준 서버 선수(예: 현민 외형 원본 플레이어를 못 찾음) → 빈 운전석 대신 섬 주민 외형
@@ -2183,7 +2203,7 @@ async function bodyOf(look: DrawnPick | null): Promise<(() => THREE.Object3D) | 
   }
   return look?.model ? drawnBodyOf(look.model, await mountBodyFn()) : null;
 }
-function assetBodyFactory(look: DrawnPick): () => THREE.Object3D {
+function assetBodyFactory(look: Pick<DrawnPick, 'assetBody' | 'appearance'>): () => THREE.Object3D {
   return () => {
     // The owned asset is cached; each visual gets its own paint materials.
     const body = instantiateVehicleModel(look.assetBody!);
