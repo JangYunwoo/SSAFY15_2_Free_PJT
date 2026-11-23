@@ -15,3 +15,7 @@ export function racingAssetLooks(items = []) {
 export function racingLookKey(look) {
   return look ? `${look.source === 'asset' ? 'asset' : 'drawn'}:${look.id}` : 'default';
 }
+
+export function isCustomRacingLookKey(key) {
+  return typeof key === 'string' && (key.startsWith('drawn:') || key.startsWith('asset:'));
+}

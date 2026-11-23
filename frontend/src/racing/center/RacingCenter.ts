@@ -32,7 +32,7 @@ import REWARD_RULES from '../../../../shared/racing-rewards.json';
 import { copyText, roomCodeFrom, roomInvite } from './roomCode';
 import { fitUnlockedTier, isTierUnlocked, lockLabel, nextUnlock, unlockLevel, unlockNotice, type UnlockContext } from '../unlocks';
 import { withAgentDrivers } from './agentSeats';
-import { racingAssetLooks, racingLookKey } from './ownedLooks.js';
+import { isCustomRacingLookKey, racingAssetLooks, racingLookKey } from './ownedLooks.js';
 import { applyVehicleAppearance, instantiateVehicleModel } from '../../game/vehicleAppearance.js';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
@@ -845,7 +845,7 @@ export class RacingCenter {
       ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량 · 외형만' : '내가 그린 차 · 외형만', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
-    return `<div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
+    return `<div class="rc-grid">${looks}</div>${s.drawn ? this.hideDriverChip() : ''}${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
       <p class="rc-note">디자인은 겉모습만 바꿔요.</p>
       ${this.viewDock()}${next('map')}`;
   }
@@ -1781,7 +1781,7 @@ export class RacingCenter {
   private hideDriver = readHideDriver();
 
   private hideDriverChip(): string {
-    return `<div class="rc-chips"><button type="button" class="rc-chip${this.hideDriver ? ' selected' : ''}" data-act="hidedriver" aria-pressed="${this.hideDriver}">${this.hideDriver ? '🙈 얼굴 안 보이기 켜짐' : '🙂 얼굴 보이기'}</button><span class="rc-note">뚜껑 있는 차를 그렸으면 얼굴을 숨겨요 (멀티에서 다른 사람 화면도)</span></div>`;
+    return `<div class="rc-chips"><button type="button" class="rc-chip${this.hideDriver ? ' selected' : ''}" data-act="hidedriver" aria-pressed="${this.hideDriver}">${this.hideDriver ? '🙈 얼굴 안 보이기 켜짐' : '🙂 얼굴 보이기'}</button><span class="rc-note">뚜껑 있는 커스텀 차량이면 얼굴을 숨겨요 (멀티에서 다른 사람 화면도)</span></div>`;
   }
 
   private toggleHideDriver(): void {
@@ -1951,7 +1951,7 @@ export class RacingCenter {
       <ol class="rc-standings">${rows}</ol>
       ${host && r.phase === 'waiting' && seated < r.capacity ? this.lobbyResidents(r.capacity - seated) : ''}
       <h2>내 차량 고르기</h2><div class="rc-chips">${tierCars(r.tier as TierId).map((c) => chip(`lcar:${c.id}`, esc(`${c.spec.brand} ${c.spec.model}`), c.id === me?.carId)).join('')}</div>
-      ${me?.carKey?.startsWith('drawn:') ? this.hideDriverChip() : ''}
+      ${isCustomRacingLookKey(me?.carKey) ? this.hideDriverChip() : ''}
       <p class="rc-note">모두 대기실에서 차를 고른 뒤 준비해요. 차량을 바꾸면 준비가 풀려요.</p>
       ${host && r.phase === 'waiting' ? `<h2>맵 바꾸기 (방장)</h2><div class="rc-chips">${offeredTracks(r.tier as TierId).map((t) => chip(`lmap:${t.id}`, esc(t.name), t.id === r.mapId)).join('')}</div>
         <p class="rc-note">맵을 바꾸면 다른 사람 준비가 풀려요 — 바뀐 맵을 보고 다시 준비해요.</p>` : ''}
