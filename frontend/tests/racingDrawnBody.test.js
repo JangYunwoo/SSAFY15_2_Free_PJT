@@ -40,8 +40,11 @@ for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari'
     const model = await generateVehicle(frontBlob(), { view: 'front' });
     const r = R.measure(carId, () => mountBody(model));
     const [L, W, H] = r.dims, [sx, sy, sz] = r.size;
-    assert.ok(sy <= H + R.DRAWN_HEIGHT_MARGIN + 1e-6, `height ${sy.toFixed(2)} > ${H + R.DRAWN_HEIGHT_MARGIN}`);
-    assert.ok(sx <= W + 1e-6 && sz <= L * 1.08 + 1e-6, `size ${sx.toFixed(2)} × ${sz.toFixed(2)}`);
+    // 클래스 틀에 맞추되, 낮은 틀(카트)이면 높이 DRAWN_MIN_HEIGHT 까지 키움 (길이 · 폭은 DRAWN_GROW_CAP 배까지)
+    const maxH = Math.max(H + R.DRAWN_HEIGHT_MARGIN, R.DRAWN_MIN_HEIGHT);
+    assert.ok(sy <= maxH + 1e-6, `height ${sy.toFixed(2)} > ${maxH}`);
+    assert.ok(sy >= Math.min(R.DRAWN_MIN_HEIGHT, H + R.DRAWN_HEIGHT_MARGIN) - 1e-6, `height ${sy.toFixed(2)} too small`);
+    assert.ok(sx <= Math.max(W, W * R.DRAWN_GROW_CAP) + 1e-6 && sz <= Math.max(L * 1.08, L * R.DRAWN_GROW_CAP) + 1e-6, `size ${sx.toFixed(2)} × ${sz.toFixed(2)}`);
     assert.equal(r.headOnly, true);
     assert.ok(Math.abs(r.avatarTop - (r.seatY + R.HEAD_OUT)) < 1e-6, 'top HEAD_OUT above the body top');
     assert.ok(r.avatarBottom < r.seatY, 'the rest is inside the body');
@@ -58,6 +61,14 @@ test('GLB wheel metadata chooses one wheel set without changing the class body',
   };
   assert.equal(R.measure('gt4-strada-red', () => body('embedded')).extraMeshes, 0);
   assert.ok(R.measure('gt4-strada-red', () => body('template')).extraMeshes > 0);
+});
+
+test('kart: a drawn character is shown at least DRAWN_MIN_HEIGHT tall, not shrunk to the low kart frame', async () => {
+  const model = await generateVehicle(frontBlob(), { view: 'front' });
+  const r = R.measure('kart-red', () => mountBody(model));
+  const [L, W] = r.dims, [sx, sy, sz] = r.size;
+  const capped = sx >= W * R.DRAWN_GROW_CAP - 1e-6 || sz >= L * R.DRAWN_GROW_CAP - 1e-6;
+  assert.ok(sy >= R.DRAWN_MIN_HEIGHT - 1e-6 || capped, `kart drawn height ${sy.toFixed(2)}`);
 });
 
 for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {
