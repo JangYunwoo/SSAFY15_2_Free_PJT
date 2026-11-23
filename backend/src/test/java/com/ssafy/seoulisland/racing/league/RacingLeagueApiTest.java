@@ -348,6 +348,37 @@ class RacingLeagueApiTest {
         assertThat(send("POST", "/api/v1/racing/races/start", t, a, null).status()).isEqualTo(400);
     }
 
+    @Test
+    void ownedGlbVehicleCanBeUsedAsAppearanceButUnownedOrInactiveOneCannot() throws Exception {
+        Who owner = join(), other = join();
+        UUID asset = glbVehicle(owner);
+        var ticket = new HashMap<>(ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3));
+        ticket.put("carKey", "asset:" + asset);
+        Res mine = send("POST", "/api/v1/racing/races/start", ticket, owner, null);
+        assertThat(mine.status()).as(mine.body().toString()).isEqualTo(200);
+        ticket.put("raceId", UUID.randomUUID());
+        Res unowned = send("POST", "/api/v1/racing/races/start", ticket, other, null);
+        assertThat(unowned.status()).as(unowned.body().toString()).isEqualTo(400);
+        db.sql("UPDATE owned_assets SET lifecycle_status = 'BURNED' WHERE id = ?").param(asset).update();
+        ticket.put("raceId", UUID.randomUUID());
+        Res inactive = send("POST", "/api/v1/racing/races/start", ticket, owner, null);
+        assertThat(inactive.status()).as(inactive.body().toString()).isEqualTo(400);
+    }
+
+    UUID glbVehicle(Who owner) {
+        UUID asset = UUID.randomUUID();
+        UUID file = UUID.randomUUID();
+        db.sql("INSERT INTO owned_assets(id, asset_type, owner_player_id, lifecycle_status) VALUES (?, 'VEHICLE', ?, 'ACTIVE')")
+                .params(asset, owner.id()).update();
+        db.sql("INSERT INTO vehicle_instances(owned_asset_id, vehicle_template_id, appearance_kind) SELECT ?, id, 'GLB' FROM vehicle_templates LIMIT 1")
+                .param(asset).update();
+        db.sql("INSERT INTO uploaded_files(id, uploader_player_id, purpose, storage_key, mime_type, size_bytes, checksum, scan_status, finalized_at) VALUES (?, ?, 'GENERATION_RESULT', ?, 'model/gltf-binary', 100, ?, 'CLEAN', now())")
+                .params(file, owner.id(), "racing-test/" + file, "a".repeat(64)).update();
+        db.sql("INSERT INTO asset_files(asset_id, uploaded_file_id, file_role) VALUES (?, ?, 'GLB')")
+                .params(asset, file).update();
+        return asset;
+    }
+
     /** 내 그린 탈것 한 대 (DB 에 바로). */
     UUID drawnVehicle(Who owner) {
         UUID op = UUID.randomUUID();
