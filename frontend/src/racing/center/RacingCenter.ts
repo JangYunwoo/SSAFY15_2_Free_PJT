@@ -817,7 +817,7 @@ export class RacingCenter {
   private pickedLine(screen: Screen): string {
     const s = this.selection;
     const at = SETUP_STEPS.findIndex(([k]) => k === screen);
-    const parts = [findTier(s.tier).name, (modelOfCar(s.carId) ?? classModels(s.tier)[0])?.name ?? '', s.drawn ? `🎨 ${s.drawn.name}` : '기본 디자인'].slice(0, Math.max(0, at));
+    const parts = [findTier(s.tier).name, (modelOfCar(s.carId) ?? classModels(s.tier)[0])?.name ?? '', s.drawn ? `🎨 ${lookDisplayName(s.drawn)}` : '기본 디자인'].slice(0, Math.max(0, at));
     const uniq = parts.filter((p, i) => p && parts.indexOf(p) === i); // 카트처럼 클래스 이름 = 모델 이름이면 한 번만
     return uniq.length ? `<p class="rc-picked">${uniq.map(esc).join(' · ')}</p>` : '';
   }
@@ -849,7 +849,7 @@ export class RacingCenter {
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 디자인', '클래스 차 기본 색', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 외형만', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(lookDisplayName(d))}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 외형만', `${d.thumbnailUrl ? 'rc-look-with-thumb ' : ''}${carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : ''}`)) : []),
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     return `<div class="rc-grid">${looks}</div>${s.drawn ? this.hideDriverChip() : ''}${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
@@ -1345,7 +1345,7 @@ export class RacingCenter {
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 차량', '티어 기본 차량 · 색상 변경 가능', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 색 · 무늬', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${swatches(d.colors)}${esc(lookDisplayName(d))}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 색 · 무늬', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
     const listNote = list === null ? '내 차량을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     const { min, max, total } = STAT_RULES;
@@ -2167,6 +2167,10 @@ function errorMessage(e: unknown): string {
 /** 스탯을 저장하는 차 키 (서버 racing_car_builds.car_key 와 같게). */
 function carKeyOf(drawn: DrawnPick | null): string {
   return racingLookKey(drawn);
+}
+function lookDisplayName(look: Pick<DrawnItem, 'source' | 'name'>): string {
+  return look.source === 'asset' && look.name?.trim().toLowerCase() === 'open-common'
+    ? '내 차량' : look.name || '내 차량';
 }
 function swatches(colors: string[] | undefined): string {
   return (colors ?? []).slice(0, 3).map((c) => `<i class="rc-swatch" style="background:${/^#[0-9a-f]{6}$/i.test(c) ? c : '#888'}"></i>`).join('');

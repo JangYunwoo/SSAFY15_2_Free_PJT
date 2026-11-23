@@ -29,6 +29,24 @@ await build({
 const { RacingCenter } = await import(pathToFileURL(out).href);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
+test('AI 차량 선택 카드에서 내부 모델 코드를 숨기고 선택 동작을 유지한다', () => {
+  const center = Object.create(RacingCenter.prototype);
+  Object.assign(center, {
+    selection: { drawn: null },
+    drawnList: [
+      { id: 'asset-1', source: 'asset', name: 'open-common', thumbnailUrl: '/burger.png', colors: [] },
+      { id: 'asset-2', source: 'asset', name: '햄버거 차', thumbnailUrl: '/burger2.png', colors: [] },
+    ],
+  });
+  const html = center.designBody();
+  assert.doesNotMatch(html, /open-common/);
+  assert.match(html, /data-act="look:asset:asset-1"/);
+  assert.match(html, /rc-look-with-thumb/);
+  assert.match(html, /\/burger\.png/);
+  assert.match(html, /내 차량/);
+  assert.match(html, /햄버거 차/);
+});
+
 for (const [label, carKey, model, expected, remoteKey = 'drawn:remote', remoteAsset = false] of [
   ['선택한 내 차', 'drawn:mine', { id: 'mesh' }, true],
   ['기본 차량', 'default', { id: 'mesh' }, false],
