@@ -366,6 +366,12 @@ export class RacingCenter {
     this.opts.onExit();
   }
 
+  /** 결과 화면에서 바로 서울섬으로 돌아간다. 멀티 방도 조용히 퇴장한다. */
+  private leaveToIsland(): void {
+    this.close();
+    this.opts.onExit();
+  }
+
   private companionResultBody(c: CompanionRace): string {
     const r = this.result;
     const head = `<p class="rc-place">${r?.position === 1 ? `${esc(c.name)}을(를) 이겼어요!` : `${esc(c.name)}에게 졌어요`}</p>`;
@@ -1080,7 +1086,7 @@ export class RacingCenter {
       ? `<ol class="rc-standings">${r.rows.map((x, i) => `<li class="${x.isPlayer ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${x.time}</span></li>`).join('')}</ol>`
       : '';
     return `${head}${rows}<p class="rc-note">최고 랩 ${r?.bestLap ?? '—'}</p>${this.recordLine()}
-      <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
+      <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="island">서울섬으로 돌아가기</button></div>`;
   }
 
   private readonly onClick = (e: MouseEvent): void => {
@@ -1089,7 +1095,7 @@ export class RacingCenter {
     const [act, value] = el.dataset.act!.split(':');
     const s = this.selection;
     if (act === 'back') this.back();
-    else if (act === 'island') this.endCompanion();
+    else if (act === 'island') { if (this.opts.companion) this.endCompanion(); else this.leaveToIsland(); }
     else if (act === 'go-mode') this.beginSolo();
     else if (act === 'go-garage') this.openGarage();
     else if (act === 'go-ranking') this.openRanking();
@@ -1609,7 +1615,7 @@ export class RacingCenter {
     if (!res) {
       const pending = rec && (rec.state === 'saving' || rec.state === 'ready' || rec.state === 'starting');
       return `<p class="rc-lead">${pending ? '서버가 순위를 계산하는 중…' : `랭크전 기록을 내지 못했어요${rec?.message ? `: ${esc(rec.message)}` : ''}`}</p>
-        <div class="rc-actions"><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
+        <div class="rc-actions"><button type="button" class="rc-secondary" data-act="island">서울섬으로 돌아가기</button></div>`;
     }
     const fmt = (t: number | null) => (t === null ? '미완주' : formatTime(t));
     const rows = (res.standings ?? []).map((x, i) => `<li class="${x.me ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${fmt(x.time)}</span></li>`).join('');
@@ -1617,7 +1623,7 @@ export class RacingCenter {
     if (!c) // 데모: 내 클래스가 아닌 차로 달린 판 → 순위만
       return `<p class="rc-place">${res.finishRank}위</p><p class="rc-note">데모 판: 내 클래스가 아닌 차라 RP 는 그대로예요.</p><ol class="rc-standings">${rows}</ol>
         ${xpLine(res.xp)}
-        <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
+        <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="island">서울섬으로 돌아가기</button></div>`;
     const sign = c.delta > 0 ? `+${c.delta}` : String(c.delta);
     const tierText = c.tier !== c.tierBefore ? `${findTier(c.tierBefore).name} → ${findTier(c.tier).name}` : findTier(c.tier).name;
     const dnf = res.standings?.find((x) => x.me)?.time == null;
@@ -1640,7 +1646,7 @@ export class RacingCenter {
       ${xpLine(res.xp)}
       <ol class="rc-standings">${rows}</ol>
       <p class="rc-note">순위는 참가자들의 경기 기록과 내 완주 시간으로 정해요.</p>
-      <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다음 랭크전</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
+      <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다음 랭크전</button><button type="button" class="rc-secondary" data-act="island">서울섬으로 돌아가기</button></div>`;
   }
 
   private openRanking(): void {
@@ -2069,7 +2075,7 @@ export class RacingCenter {
    */
   private netResultBody(): string {
     const r = this.room?.room;
-    const actions = '<div class="rc-actions"><button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>';
+    const actions = '<div class="rc-actions"><button type="button" class="rc-secondary" data-act="island">서울섬으로 돌아가기</button></div>';
     if (!r) return `<p class="rc-place">경기 끝</p>${actions}`;
     const done = (p: RoomPlayer) => p.finished && p.rank > 0;
     const rows = [...r.players].filter((p) => p.slot >= 0)
