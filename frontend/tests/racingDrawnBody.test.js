@@ -36,15 +36,15 @@ function frontBlob() {
 }
 
 for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {
-  test(`${carId}: a front-view drawn body fits the class box and only the driver's head shows`, async () => {
+  test(`${carId}: a front-view drawn body follows its visual scale rule and only the driver's head shows`, async () => {
     const model = await generateVehicle(frontBlob(), { view: 'front' });
     const r = R.measure(carId, () => mountBody(model));
     const [L, W, H] = r.dims, [sx, sy, sz] = r.size;
-    // 클래스 틀에 맞추되, 낮은 틀(카트)이면 높이 DRAWN_MIN_HEIGHT 까지 키움 (길이 · 폭은 DRAWN_GROW_CAP 배까지)
-    const maxH = Math.max(H + R.DRAWN_HEIGHT_MARGIN, R.DRAWN_MIN_HEIGHT);
+    // The Z kart uses its road-plane footprint and a separate height cap; other classes retain their previous rule.
+    const maxH = carId === 'kart-red' ? R.KART_DRAWN_MAX_HEIGHT : Math.max(H + R.DRAWN_HEIGHT_MARGIN, R.DRAWN_MIN_HEIGHT);
     assert.ok(sy <= maxH + 1e-6, `height ${sy.toFixed(2)} > ${maxH}`);
-    assert.ok(sy >= Math.min(R.DRAWN_MIN_HEIGHT, H + R.DRAWN_HEIGHT_MARGIN) - 1e-6, `height ${sy.toFixed(2)} too small`);
-    assert.ok(sx <= Math.max(W, W * R.DRAWN_GROW_CAP) + 1e-6 && sz <= Math.max(L * 1.08, L * R.DRAWN_GROW_CAP) + 1e-6, `size ${sx.toFixed(2)} × ${sz.toFixed(2)}`);
+    if (carId !== 'kart-red') assert.ok(sy >= Math.min(R.DRAWN_MIN_HEIGHT, H + R.DRAWN_HEIGHT_MARGIN) - 1e-6, `height ${sy.toFixed(2)} too small`);
+    if (carId !== 'kart-red') assert.ok(sx <= W * R.DRAWN_GROW_CAP + 1e-6 && sz <= L * R.DRAWN_GROW_CAP + 1e-6, `size ${sx.toFixed(2)} × ${sz.toFixed(2)}`);
     assert.equal(r.headOnly, true);
     assert.ok(Math.abs(r.avatarTop - (r.seatY + R.HEAD_OUT)) < 1e-6, 'top HEAD_OUT above the body top');
     assert.ok(r.avatarBottom < r.seatY, 'the rest is inside the body');
@@ -63,12 +63,39 @@ test('GLB wheel metadata chooses one wheel set without changing the class body',
   assert.ok(R.measure('gt4-strada-red', () => body('template')).extraMeshes > 0);
 });
 
-test('kart: a drawn character is shown at least DRAWN_MIN_HEIGHT tall, not shrunk to the low kart frame', async () => {
-  const model = await generateVehicle(frontBlob(), { view: 'front' });
-  const r = R.measure('kart-red', () => mountBody(model));
-  const [L, W] = r.dims, [sx, sy, sz] = r.size;
-  const capped = sx >= W * R.DRAWN_GROW_CAP - 1e-6 || sz >= L * R.DRAWN_GROW_CAP - 1e-6;
-  assert.ok(sy >= R.DRAWN_MIN_HEIGHT - 1e-6 || capped, `kart drawn height ${sy.toFixed(2)}`);
+test('Z kart matches the shorter original road-plane axis unless height caps the scale', () => {
+  const [L, W] = [1.9, 1.35];
+  const cases = [
+    { size: [0.5, 0.3, 1], limit: 'width' },
+    { size: [1, 0.3, 0.5], limit: 'length' },
+    { size: [0.4, 2, 0.4], limit: 'height' },
+  ];
+  for (const { size, limit } of cases) {
+    const [x, y, z] = size;
+    const scale = R.drawnScale(new THREE.Vector3(x, y, z), L, W, 0.65, true);
+    const result = { width: x * scale, length: z * scale, height: y * scale };
+    assert.ok(result.height <= R.KART_DRAWN_MAX_HEIGHT + 1e-6);
+    if (limit === 'width') assert.ok(result.length > L, 'long length remains proportional');
+    if (limit === 'length') assert.ok(result.width > W, 'long width remains proportional');
+    assert.ok(Math.abs(result[limit] - ({ width: W, length: L, height: R.KART_DRAWN_MAX_HEIGHT })[limit]) < 1e-6, limit);
+  }
+});
+
+test('Z kart rendered body matches its shorter road-plane axis without squeezing the longer one', () => {
+  const widthShort = R.measure('kart-red', () => new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 1)));
+  assert.ok(Math.abs(widthShort.size[0] - widthShort.dims[1]) < 1e-6);
+  assert.ok(widthShort.size[2] > widthShort.dims[0]);
+
+  const lengthShort = R.measure('kart-red', () => new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 0.5)));
+  assert.ok(Math.abs(lengthShort.size[2] - lengthShort.dims[0]) < 1e-6);
+  assert.ok(lengthShort.size[0] > lengthShort.dims[1]);
+});
+
+test('Z kart rendered custom body respects the height cap', () => {
+  const r = R.measure('kart-red', () => new THREE.Mesh(new THREE.BoxGeometry(0.4, 2, 0.4)));
+  const [sx, sy, sz] = r.size;
+  assert.ok(Math.abs(sy - R.KART_DRAWN_MAX_HEIGHT) < 1e-6);
+  assert.ok(sx < r.dims[1] && sz < r.dims[0]);
 });
 
 for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {

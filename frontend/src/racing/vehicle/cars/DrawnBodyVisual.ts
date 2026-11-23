@@ -12,14 +12,16 @@ export const HEAD_OUT = 0.4;
 export const DRAWN_MIN_HEIGHT = 1.2;
 /** 최소 높이로 키울 때 길이 · 폭 상한 = 클래스 차의 이 배 (보이는 것만 · 충돌 틀은 그대로) */
 export const DRAWN_GROW_CAP = 1.4;
+/** Maximum visible height of a custom Z kart body in metres. */
+export const KART_DRAWN_MAX_HEIGHT = 1.6;
 /** 바퀴 없는 그린 몸통 바닥과 땅 사이 (m) */
 export const DRAWN_GROUND_GAP = 0.04;
 
 /**
  * 내가 그린 차를 그대로 타기: 섬에서 쓰는 그린 탈것 몸통(drawing3d mountBody)을 클래스 차 크기 안에 맞춰 얹고,
  * 바퀴는 그리지 않는다 (그린 몸통만 · 물리 바퀴 자리는 PrimitiveCarVisual 그대로 계산). 충돌 · 무게는 클래스 틀 그대로.
- * 크기: 길이는 클래스 차보다 살짝 길게까지, 폭은 클래스 차 폭, 높이는 클래스 차 높이 + 0.15 m 까지 — 셋 중 가장 작은 배율.
- *  카트처럼 낮은 틀이면 높이 1.2 m 까지 키움 (길이 · 폭은 1.4배까지) — drawnScale
+ * Z kart bodies scale until their shorter road-plane axis reaches the matching kart axis, or their height reaches 1.6 m.
+ * The longer road-plane axis may exceed the kart body; other classes retain their existing fit.
  *  (예전엔 길이만 맞춰서 앞뒤가 짧은 캐릭터가 세단 틀에서 4 m 넘게 커졌다)
  * 운전자는 몸통 안에 묻혀 머리만 나온다 (headOnly · 몸통 가운데 윗면).
  * 그린 몸통은 앞이 +Z, 레이싱 차는 앞이 -Z 라 반 바퀴 돌린다. 몸통 Mesh 는 센터가 가진 모델과 공유하므로 여기서 버리지 않는다.
@@ -45,7 +47,7 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
     holder.add(body);
     const raw = new THREE.Box3().setFromObject(holder);
     const size = raw.getSize(new THREE.Vector3()).max(new THREE.Vector3(0.1, 0.1, 0.1));
-    holder.scale.setScalar(drawnScale(size, L, W, H));
+    holder.scale.setScalar(drawnScale(size, L, W, H, spec.cls === 'kart'));
     holder.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(holder);
     // 바퀴가 없으니 몸통 바닥을 땅 가까이 (살짝 띄워 바닥 깜빡임 방지)
@@ -68,9 +70,14 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
   }
 }
 
-/** 몸통 크기(m) → 배율: 길이 L·1.08, 폭 W, 높이 H + 0.15 안에서 가장 크게.
- *  그래도 DRAWN_MIN_HEIGHT 보다 낮으면 그 높이까지 키움 (길이 · 폭은 클래스 차의 DRAWN_GROW_CAP 배까지). 보이는 크기만 · 물리 · 충돌 · 동기화는 클래스 틀 그대로 */
-export function drawnScale(size: THREE.Vector3, L: number, W: number, H: number): number {
+/** Visible custom-body scale. Z karts match the shorter road-plane axis or stop at the height cap.
+ * Other classes retain the minimum-height rule and the capped road-plane growth. Visual size only; physics is unchanged. */
+export function drawnScale(size: THREE.Vector3, L: number, W: number, H: number, kart = false): number {
+  if (kart) {
+    // X and Z lie on the road. Match whichever original edge is shorter, keeping proportions.
+    const floorScale = size.x <= size.z ? W / size.x : L / size.z;
+    return Math.min(floorScale, KART_DRAWN_MAX_HEIGHT / size.y);
+  }
   const fit = Math.min((L * 1.08) / size.z, W / size.x, (H + DRAWN_HEIGHT_MARGIN) / size.y);
   const grow = Math.min(DRAWN_MIN_HEIGHT / size.y, (L * DRAWN_GROW_CAP) / size.z, (W * DRAWN_GROW_CAP) / size.x);
   return Math.max(fit, grow);
