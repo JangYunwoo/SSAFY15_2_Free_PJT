@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CarSpec } from '../catalog/specs';
 import type { VehicleConfig } from '../VehicleConfig';
 import { PrimitiveCarVisual } from '../VehicleVisual';
+import { disposeVehicleAppearance } from '../../../game/vehicleAppearance.js';
 
 /** 그린 몸통 높이 상한 = 이 클래스 차 높이 + 이만큼 (앞모습 캐릭터처럼 앞뒤가 짧은 몸이 길이에 맞춰 커지지 않게) */
 export const DRAWN_HEIGHT_MARGIN = 0.15;
@@ -19,12 +20,14 @@ export const DRAWN_GROUND_GAP = 0.04;
  * 그린 몸통은 앞이 +Z, 레이싱 차는 앞이 -Z 라 반 바퀴 돌린다. 몸통 Mesh 는 센터가 가진 모델과 공유하므로 여기서 버리지 않는다.
  */
 export class DrawnBodyVisual extends PrimitiveCarVisual {
+  private readonly mountedBody: THREE.Object3D;
   /** 내 캐릭터 자리: 그린 몸통 가운데 윗면. headOnly 라 이 높이 아래로 묻혀 머리만 나온다. */
   readonly seatPoint: THREE.Vector3;
   readonly headOnly = true;
 
   constructor(config: VehicleConfig, spec: CarSpec, body: THREE.Object3D) {
     super(config, { width: 0.22, segments: 20, tyreColor: 0x121212, rimColor: 0xc9ced4, rimRatio: 0.6, spokes: 5 });
+    this.mountedBody = body;
     const [L, W, H] = spec.dims;
     const r = config.wheelRadius;
     const wc = config.wheels[0];
@@ -46,9 +49,17 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
     this.root.add(holder);
-    this.hideWheels();
+    // GLB 차체만 저장된 모델은 클래스 바퀴를 쓴다. 그림 차와 바퀴 포함 GLB는 기존처럼 숨긴다.
+    let templateWheels = false;
+    body.traverse((o) => { if (o.userData?.seoulislandVehicle?.wheels === 'template') templateWheels = true; });
+    if (!templateWheels) this.hideWheels();
     this.root.updateMatrixWorld(true);
     this.seatPoint = new THREE.Vector3(0, topAtCentre(holder) ?? new THREE.Box3().setFromObject(holder).max.y, 0);
+  }
+
+  override dispose(): void {
+    disposeVehicleAppearance(this.mountedBody);
+    super.dispose();
   }
 }
 

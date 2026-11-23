@@ -154,7 +154,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (assist != null && !(assist instanceof String a && a.equals(RacingLeagueData.defaultAssist(tier))))
             errors.add(new FieldError("assistProfile", "방에서는 클래스 기본 보조(" + RacingLeagueData.defaultAssist(tier) + ")만 씁니다."));
         if (!(carKey instanceof String key) || !RacingLeagueService.CAR_KEY.matcher(key).matches())
-            errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+            errors.add(new FieldError("carKey", "default, drawn:<id> 또는 asset:<id> 입니다."));
         Map<String, Integer> stats = new LinkedHashMap<>();
         if (body != null && body.get("stats") instanceof Map<?, ?> m)
             for (var e : m.entrySet()) if (e.getValue() instanceof Number n) stats.put(String.valueOf(e.getKey()), n.intValue());
@@ -457,6 +457,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                     @SuppressWarnings("unchecked")
                     Map<String, Object> body = json.convertValue(m, Map.class);
                     Car selected = car(c.room.tier, body);
+                    if (league != null) league.requireOwnDesign(c.player, selected.carKey());
                     c.room.setCar(c.player, selected.carId(), selected.carKey(), selected.stats(), selected.livery());
                 }
                 case "arcade" -> {

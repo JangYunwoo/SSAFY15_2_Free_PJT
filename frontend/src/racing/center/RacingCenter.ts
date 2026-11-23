@@ -32,6 +32,8 @@ import REWARD_RULES from '../../../../shared/racing-rewards.json';
 import { copyText, roomCodeFrom, roomInvite } from './roomCode';
 import { fitUnlockedTier, isTierUnlocked, lockLabel, nextUnlock, unlockLevel, unlockNotice, type UnlockContext } from '../unlocks';
 import { withAgentDrivers } from './agentSeats';
+import { racingAssetLooks, racingLookKey } from './ownedLooks.js';
+import { applyVehicleAppearance, instantiateVehicleModel } from '../../game/vehicleAppearance.js';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
 /**
@@ -165,16 +167,19 @@ interface RoomDraft { kind: 'RANKED' | 'ARCADE'; capacity: number; laps: number;
 
 /** 차고에서 고른 그린 차: 색 · 무늬와 옆모습 수치 (추천 분배). */
 export interface DrawnPick {
+  source?: 'drawn' | 'asset';
   id: string;
   name: string;
   livery: Livery | null;
   shape: DrawnShape | null;
   /** 섬과 같은 그린 탈것 3D 모델 (drawing3d, 못 불러오면 null → 색 · 무늬만). */
   model?: DrawnModel | null;
+  assetBody?: THREE.Object3D | null;
+  appearance?: unknown;
 }
 /** drawing3d 모델 (mesh · parts …): 레이싱은 mountBody 로 몸통만 복제해 쓴다. */
 type DrawnModel = { mesh: unknown; kept?: boolean };
-interface DrawnItem { id: string; name: string; colors: string[] }
+interface DrawnItem { id: string; name: string; colors: string[]; source?: 'drawn' | 'asset'; glbUrl?: string; thumbnailUrl?: string | null; appearance?: unknown }
 
 /** 뒤로(Esc) 한 단계: 로딩 · 레이스는 직접 처리. */
 /** 혼자 하기: 모드 → 차 → 설정 → 맵(랭크전은 서버가 맵을 골라 설정에서 출발). 차고는 들어온 곳으로 (garageReturn). */
@@ -538,7 +543,8 @@ export class RacingCenter {
       : this.joining ? this.joining.mapId
       : multi && (this.multi.draft.map === 'server' || !friendly) ? null
       : s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId;
-    return buildSetup({ mode: s.mode, tier: s.tier, carId: s.carId, diamondAssist: multi ? 'off' : s.diamondAssist, trackId, drawnId: s.drawn?.id ?? null, goldLivery: s.goldLivery && this.hasGoldLivery() },
+    return buildSetup({ mode: s.mode, tier: s.tier, carId: s.carId, diamondAssist: multi ? 'off' : s.diamondAssist, trackId, drawnId: s.drawn?.source === 'asset' ? null : s.drawn?.id ?? null,
+      appearanceKey: carKeyOf(s.drawn), goldLivery: s.goldLivery && this.hasGoldLivery() },
       { playType: this.playType, roomId: this.room?.room.id ?? this.joining?.id ?? null, friendly });
   }
 
@@ -555,7 +561,9 @@ export class RacingCenter {
     const tier = (room?.tier as TierId | undefined) ?? s.tier;
     const carId = me?.carId && classCarIds(tier).includes(me.carId) ? me.carId : classCarIds(tier).includes(s.carId) ? s.carId : tierCars(tier)[0].id;
     const livery = tier === s.tier ? this.activeLivery() : null;
-    p.show({ tier, carId, livery, quality: s.quality, drawnModel: tier === s.tier ? s.drawn?.model ?? null : null });
+    const look = tier === s.tier ? s.drawn : null;
+    p.show({ tier, carId, livery, quality: s.quality, drawnModel: look?.model ?? null,
+      appearanceKey: carKeyOf(look), bodyFactory: look?.assetBody ? assetBodyFactory(look) : null });
   }
 
   /** 패널을 피해 차를 보일 자리: 넓은 화면 = 왼쪽 패널 · 오른쪽 차, 홈 = 아래 가운데, 좁은 화면 = 위 가운데. */
@@ -593,7 +601,7 @@ export class RacingCenter {
     const drawn = s.drawn;
     const look = this.opts.look?.();
     preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${s.baseColor ?? 'stock'}|${drawn?.model ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
-      const body = drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
+      const body = await bodyOf(drawn);
       const base = findCar(s.carId);
       // GT4 · GT3 · F1 미리보기도 실제 모델 차체로 (못 받으면 코드 모양으로 바꾸지 않고 없음)
       if (!body && !(await ensureModels(base.id))) return null;
@@ -834,11 +842,11 @@ export class RacingCenter {
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 디자인', '클래스 차 기본 색', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 그림 차')}`, '내가 그린 차 · 외형만', s.drawn?.id === d.id ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량 · 외형만' : '내가 그린 차 · 외형만', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
-    const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내가 그린 차 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 그린 차가 없어요. 섬에서 차를 그려 보세요.';
+    const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     return `<div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
-      <p class="rc-note">디자인은 겉모습만 바꿔요. <button type="button" class="rc-chip" data-act="go-garage">🔧 차고</button></p>
+      <p class="rc-note">디자인은 겉모습만 바꿔요.</p>
       ${this.viewDock()}${next('map')}`;
   }
 
@@ -1196,10 +1204,10 @@ export class RacingCenter {
 
   // --- 차고 ---------------------------------------------------------------
 
-  /** 지금 티어 × 차의 분배 (저장한 것, 없으면 추천). */
+  /** 디자인과 독립적인 클래스 주행 수치 (저장한 것, 없으면 기본 배분). */
   currentStats(): Stats {
     const s = this.selection;
-    return loadBuild(s.tier, carKeyOf(s.drawn))?.stats ?? (s.drawn ? recommendStats(s.drawn.shape).stats : drivingPreset(s.tier, 'balanced'));
+    return loadBuild(s.tier, 'default')?.stats ?? drivingPreset(s.tier, 'balanced');
   }
 
   /** 현재 기본 도장 · 그린 차 · 황금 도장을 하나의 외형으로 합친다. */
@@ -1239,9 +1247,16 @@ export class RacingCenter {
 
   private async loadDrawnList(): Promise<void> {
     try {
-      const { listDrawnVehicles } = await import('../../api/drawnVehicleApi.js');
-      const res = (await listDrawnVehicles()) as { items?: DrawnItem[] } | null;
-      this.drawnList = res?.items ?? [];
+      const [{ listDrawnVehicles }, { myVehicles }] = await Promise.all([
+        import('../../api/drawnVehicleApi.js'), import('../../api/vehicleApi.js'),
+      ]);
+      const [drawn, assets] = await Promise.allSettled([listDrawnVehicles(), myVehicles()]);
+      if (drawn.status === 'rejected' && assets.status === 'rejected') throw drawn.reason;
+      const { market } = await import('../../game/market.js');
+      this.drawnList = [
+        ...(drawn.status === 'fulfilled' ? ((drawn.value as { items?: DrawnItem[] } | null)?.items ?? []).map((item) => ({ ...item, source: 'drawn' as const })) : []),
+        ...(assets.status === 'fulfilled' ? racingAssetLooks(assets.value).map((item) => ({ ...item, name: market.carName(item.id) || item.name })) as DrawnItem[] : []),
+      ];
     } catch {
       this.drawnList = 'guest';
     }
@@ -1255,14 +1270,27 @@ export class RacingCenter {
     if (this.selection.drawn) this.selection.drawn.model = null;
   }
 
-  private async pickLook(id: string): Promise<void> {
+  private async pickLook(key: string): Promise<void> {
     const s = this.selection;
     const from: Screen = this.screen === 'design' ? 'design' : 'garage';
-    if (id === 'default') {
+    if (key === 'default') {
       this.dropDrawnModel();
       s.drawn = null;
+    } else if (key.startsWith('asset:')) {
+      const id = key.slice(6);
+      try {
+        const { myVehicles } = await import('../../api/vehicleApi.js');
+        const item = racingAssetLooks(await myVehicles()).find((look) => look.id === id);
+        if (!item) return;
+        const { loadVehicleGlb } = await import('../../game/myVehicle.js');
+        const assetBody = await loadVehicleGlb(id, item.glbUrl);
+        if (this.closed) return;
+        this.dropDrawnModel();
+        s.drawn = { source: 'asset', id, name: item.name, livery: null, shape: null, assetBody, appearance: item.appearance };
+      } catch { return; }
     } else {
       try {
+        const id = key.startsWith('drawn:') ? key.slice(6) : key;
         const { getDrawnVehicle } = await import('../../api/drawnVehicleApi.js');
         const v = (await getDrawnVehicle(id)) as { id: string; name?: string; mesh?: { aspect?: number; parts?: { polygon: [number, number][] }[]; paint?: { labels?: number[] } }; look?: Parameters<typeof liveryFromLook>[0] };
         // 6b: 색 · 무늬 + 옆면 그림(실루엣)을 티어 틀 옆면에
@@ -1272,7 +1300,7 @@ export class RacingCenter {
         const model = await import('../../vehicle/drawing3d/savedModel.js').then((m) => m.loadSavedModel(v, { symmetric: true })).then((r) => r.model as DrawnModel).catch(() => null);
         if (this.closed) { if (model) void disposeDrawn(model); return; }
         this.dropDrawnModel();
-        s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh), model };
+        s.drawn = { source: 'drawn', id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh), model };
       } catch {
         return;
       }
@@ -1284,14 +1312,14 @@ export class RacingCenter {
 
   private changeStat(id: StatId, delta: number): void {
     const s = this.selection;
-    this.storeBuild({ tier: s.tier, carKey: carKeyOf(s.drawn), stats: adjustStat(this.currentStats(), id, delta), source: 'manual', updatedAt: new Date().toISOString() });
+    this.storeBuild({ tier: s.tier, carKey: 'default', stats: adjustStat(this.currentStats(), id, delta), source: 'manual', updatedAt: new Date().toISOString() });
     this.show('garage');
   }
 
   private applyPreset(id: DrivingPresetId): void {
     const s = this.selection;
     this.garageWhy = [];
-    this.storeBuild({ tier: s.tier, carKey: carKeyOf(s.drawn), stats: drivingPreset(s.tier, id), source: 'recommend', updatedAt: new Date().toISOString() });
+    this.storeBuild({ tier: s.tier, carKey: 'default', stats: drivingPreset(s.tier, id), source: 'recommend', updatedAt: new Date().toISOString() });
     this.show(this.screen);
   }
 
@@ -1305,13 +1333,13 @@ export class RacingCenter {
   private garageBody(): string {
     const s = this.selection;
     const st = this.currentStats();
-    const build = loadBuild(s.tier, carKeyOf(s.drawn));
+    const build = loadBuild(s.tier, 'default');
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 차량', '티어 기본 차량 · 색상 변경 가능', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 그림 차')}`, '내가 그린 차 · 색 · 무늬', s.drawn?.id === d.id ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량 · 외형만' : '내가 그린 차 · 색 · 무늬', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
-    const listNote = list === null ? '내 그린 차를 불러오는 중…' : list === 'guest' ? '로그인하면 내가 그린 차의 색 · 무늬를 입힐 수 있어요.' : list.length ? '' : '아직 그린 차가 없어요. 섬에서 차를 그려 보세요.';
+    const listNote = list === null ? '내 차량을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     const { min, max, total } = STAT_RULES;
     const activePreset = DRIVING_PRESETS.find((p) => {
       const preset = drivingPreset(s.tier, p.id);
@@ -1335,7 +1363,7 @@ export class RacingCenter {
       <h2>자동 배분</h2><div class="rc-chips">${presets}</div>
       <p class="rc-note">클래스별 특성을 반영해 한 번에 배분해요. F1은 최고속 배분 한도가 가장 높아요.</p>
       <h2>스탯 (합계 ${total} · 한 스탯 ${min}~${max})</h2>${bars}
-      <p class="rc-note">${allocation} · 끝까지 올려도 ±8% 라 실력이 더 커요. 이 티어 × 이 차에 저장돼요.</p>
+      <p class="rc-note">${allocation} · 끝까지 올려도 ±8% 라 실력이 더 커요. 이 클래스에 저장돼요.</p>
       <div class="rc-actions">${this.garageReturn === 'design' ? next('map') : this.garageReturn === 'car' ? next(this.flow === 'unified' ? 'design' : 'settings') : '<button type="button" class="rc-start" data-act="go-mode">혼자 하기 ▶</button>'}</div>`;
   }
 
@@ -1395,7 +1423,7 @@ export class RacingCenter {
         stats,
         livery: this.activeLivery(),
         // 그린 차는 모든 클래스(카트 · GT4 · GT3 · F1)에서 그린 몸통 그대로 (성능 · 충돌은 클래스 틀)
-        drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
+        drawnBody: await bodyOf(s.drawn),
         driverLook: this.opts.look?.(),
         playerName: this.opts.nickname?.() ?? undefined,
         ai,
@@ -1738,7 +1766,7 @@ export class RacingCenter {
     return {
       carId: same ? s.carId : tierCars(t)[0].id,
       carKey,
-      stats: loadBuild(t, carKey)?.stats ?? (same && s.drawn ? recommendStats(s.drawn.shape).stats : drivingPreset(t, 'balanced')),
+      stats: loadBuild(t, 'default')?.stats ?? drivingPreset(t, 'balanced'),
       assistProfile: assistProfileFor(t), // 방 판은 클래스 기본 보조 (다이아 보조 고르기는 혼자만)
       // 내 디자인 색 · 무늬: 다른 참가자 화면에도 같은 외형 (서버가 검사, 성능과 무관)
       ...(same && this.activeLivery() ? { livery: { color: this.activeLivery()!.color, accent: this.activeLivery()!.accent, pattern: this.activeLivery()!.pattern ?? null } } : {}),
@@ -1986,7 +2014,7 @@ export class RacingCenter {
         stats: (me.stats as Stats | null) ?? null,
         livery: (me.livery as Livery | null | undefined) ?? (me.carKey === carKeyOf(s.drawn) ? this.activeLivery() : null),
         // 서버가 확정한 내 차와 선택 모델이 같을 때만 몸통 적용 (기본 차 · 다른 선택에는 섞이지 않게).
-        drawnBody: drawnBodyOf(me.carKey === carKeyOf(s.drawn) ? s.drawn?.model ?? null : null, await mountBodyFn()),
+        drawnBody: await bodyOf(me.carKey === carKeyOf(s.drawn) ? s.drawn : null),
         driverLook: this.opts.look?.(),
         items: r.kind === 'ARCADE',
         laps: r.laps,
@@ -2067,7 +2095,7 @@ function errorMessage(e: unknown): string {
 
 /** 스탯을 저장하는 차 키 (서버 racing_car_builds.car_key 와 같게). */
 function carKeyOf(drawn: DrawnPick | null): string {
-  return drawn ? `drawn:${drawn.id}` : 'default';
+  return racingLookKey(drawn);
 }
 function swatches(colors: string[] | undefined): string {
   return (colors ?? []).slice(0, 3).map((c) => `<i class="rc-swatch" style="background:${/^#[0-9a-f]{6}$/i.test(c) ? c : '#888'}"></i>`).join('');
@@ -2097,6 +2125,20 @@ async function mountBodyFn(): Promise<(model: DrawnModel) => THREE.Object3D> {
 }
 function drawnBodyOf(model: DrawnModel | null, mount: (model: DrawnModel) => THREE.Object3D): (() => THREE.Object3D) | null {
   return model ? () => mount(model) : null;
+}
+async function bodyOf(look: DrawnPick | null): Promise<(() => THREE.Object3D) | null> {
+  if (look?.assetBody) {
+    return assetBodyFactory(look);
+  }
+  return look?.model ? drawnBodyOf(look.model, await mountBodyFn()) : null;
+}
+function assetBodyFactory(look: DrawnPick): () => THREE.Object3D {
+  return () => {
+    // The owned asset is cached; each visual gets its own paint materials.
+    const body = instantiateVehicleModel(look.assetBody!);
+    applyVehicleAppearance(body, look.appearance);
+    return body;
+  };
 }
 async function disposeDrawn(model: DrawnModel): Promise<void> {
   const { disposeModel } = await import('../../vehicle/drawing3d/generate.js');
