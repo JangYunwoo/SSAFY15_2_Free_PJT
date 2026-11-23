@@ -31,7 +31,7 @@ public class AdminFarmTransferService {
         return db.sql("""
                 SELECT oa.id, oa.owner_player_id, p.nickname, pp.name, fl.lot_no,
                        COALESCE(fi.plot_count, 4) AS plot_count,
-                       (SELECT count(*) FROM farm_plots fp WHERE fp.property_asset_id=oa.id AND fp.status='GROWING') AS growing_count,
+                       (SELECT count(*) FROM farm_plots fp WHERE fp.property_asset_id=oa.id AND fp.crop_code IS NOT NULL) AS growing_count,
                        EXISTS (SELECT 1 FROM loans l WHERE l.collateral_asset_id=oa.id AND l.status='ACTIVE') AS loan_active
                   FROM owned_assets oa
                   JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
