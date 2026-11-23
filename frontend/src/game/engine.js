@@ -29,7 +29,7 @@ import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { createFishingSpaceInput, createFishingTurnInput } from './fishingKeyboard.js';
 import { sfx } from './sfx.js';
 import { sampleWorldResolution } from './worldResolution.js';
-import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
+import { getBgm, bgmTrackFor, bgmPlaceFor, setIslandMusicVolume } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
@@ -6132,7 +6132,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 🎵 배경음악 켜기 · 음량 (설정 앱)
     musicToggle() { toggleMusic(); },
     toggleMusic,
-    setMusicVolume(v) { bgm.setIslandMusicVolume(v); },
+    setMusicVolume(v) { setIslandMusicVolume(v); },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) { stopNearbyNpcVoice(); npcSpeaker.stop(); } pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,
