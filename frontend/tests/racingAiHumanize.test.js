@@ -31,6 +31,7 @@ test('조향: 핸들은 한 스텝에 STEER_RATE (가운데로는 1.5배) 넘게
 
 test('조향 지연: 카트(느린 차)는 길게, 나머지는 짧게', () => {
   assert.equal(steerLag(25), STEER_LAG.slowCar);
+  assert.equal(steerLag(140 / 3.6), STEER_LAG.slowCar, '140 km/h Z카트도 기존 조향 지연 유지');
   assert.equal(steerLag(90), STEER_LAG.fast);
   assert.ok(STEER_LAG.slowCar > STEER_LAG.fast && STEER_LAG.fast > 0 && STEER_LAG.slowCar <= 0.15);
 });

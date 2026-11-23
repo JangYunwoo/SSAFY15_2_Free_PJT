@@ -13,7 +13,7 @@ import { layoutForId } from './trackFiles';
 
 const RUNS = [
   { tier: 'silver', mapId: 'seoul-cityhall-short', car: 'kart-red' },
-  // 2026-11-22 시연용 0.5 km 카트 블록 서킷 (110 km/h): 실제 AI 주행이 서버 판정에서 완주되는지
+  // 시연용 0.5 km 카트 블록 서킷 (140 km/h): 실제 AI 주행이 서버 판정에서 완주되는지
   ...['gwangjin', 'gangnam', 'seocho', 'yongsan', 'nowon'].map((gu) => ({ tier: 'silver', mapId: `seoul-isl-kart-${gu}-v3`, car: 'kart-red' })),
   { tier: 'diamond', mapId: 'suzuka', car: 'f1-ferrari' },
 ];

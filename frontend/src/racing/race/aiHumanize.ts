@@ -37,12 +37,12 @@ export function slew(cur: number, target: number, up: number, down: number, dt: 
 }
 
 /**
- * Steering: first-order lag (s; longer for karts, top speed <= 35 m/s, whose wheel shimmered
+ * Steering: first-order lag (s; longer for karts, top speed <= 40 m/s, whose wheel shimmered
  * most — more lag on faster cars ran them wide out of 100-200 km/h corners) on the feedback part (heading + distance off the path; the
  * curvature feedforward passes straight, so turn-in is not late), then a rate limit
  * (full lock per second, back toward centre 1.5x as fast).
  */
-export const STEER_LAG = { slowCar: 0.12, fast: 0.06, slowCarTopSpeed: 35 };
+export const STEER_LAG = { slowCar: 0.12, fast: 0.06, slowCarTopSpeed: 40 };
 export const STEER_RATE = 5;
 /** Pedals: how fast each goes on / off (per second), as a foot does. */
 export const PEDAL = { brakeOn: 12, brakeOff: 4, throttleOn: 3.5, throttleOff: 9 };

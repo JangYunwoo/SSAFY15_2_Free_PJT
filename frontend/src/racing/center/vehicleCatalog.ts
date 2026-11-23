@@ -46,7 +46,7 @@ export const BAR_LABELS: Record<BarId, string> = { topSpeed: '최고속도', acc
 const CLASS_TEXT: Record<VehicleClass, { pros: [string, string]; cons: [string, string]; recommended: string; difficulty: number; stability: number; assist: string }> = {
   kart: {
     pros: ['강한 자동 보정 — 처음 타도 코스를 잘 따라가요', '사이드 브레이크 드리프트 부스트로 코너 탈출이 빨라요'],
-    cons: ['최고속도가 낮아요 (약 90 km/h)', '다운포스가 없어 긴 고속 코너는 미끄러워요'],
+    cons: ['상위 클래스보다 최고속도가 낮아요', '다운포스가 없어 긴 고속 코너는 미끄러워요'],
     recommended: '레이싱이 처음인 사람 · 아케이드를 좋아하는 사람', difficulty: 1, stability: 10, assist: '강한 자동 보정',
   },
   gt4: {

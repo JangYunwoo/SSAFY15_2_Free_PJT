@@ -38,13 +38,14 @@ async function rig(car: CarDefinition) {
 async function measure(car: CarDefinition) {
   const { v, tick, physics } = await rig(car);
   v.straightZone = true;
-  let t = 0, t60 = 0, t100 = 0, last = 0, stall = 0, top = 0;
+  let t = 0, t60 = 0, t100 = 0, t120 = 0, last = 0, stall = 0, top = 0;
   while (t < 120 && stall < 4 && v.position.z > -9800) {
     tick({ throttle: 1 });
     top = Math.max(top, v.speedKmh);
     t += dt;
     if (!t60 && v.speedKmh >= 60) t60 = t;
     if (!t100 && v.speedKmh >= 100) t100 = t;
+    if (!t120 && v.speedKmh >= 120) t120 = t;
     if (Math.round(t * 60) % 60 === 0) {
       stall = v.speedKmh - last < 0.3 ? stall + 1 : 0;
       last = v.speedKmh;
@@ -81,7 +82,7 @@ async function measure(car: CarDefinition) {
     if (!lost && n) lat = Math.max(lat, g / n);
   }
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  return { top: Math.round(top), t60: r1(t60), t100: t100 ? r1(t100) : null, brake: `${Math.round(from)}-0 ${Math.round(brakeM)} m`, lat: `${Math.round(lat * 100) / 100} g @${kmh}` };
+  return { top: Math.round(top), t60: r1(t60), t100: t100 ? r1(t100) : null, t120: t120 ? r1(t120) : null, brake: `${Math.round(from)}-0 ${Math.round(brakeM)} m`, lat: `${Math.round(lat * 100) / 100} g @${kmh}` };
 }
 
 /** Kart at 60 km/h with the silver assists (spin assist eased while drifting, as in RacingSession): steer + handbrake 1.5 s, then release. */
@@ -125,7 +126,7 @@ for (const tier of TIERS) {
   const m = await measure(car);
   const lo = Math.round(tier.topSpeedKmh * (1 - TOLERANCE));
   const hi = Math.round(tier.topSpeedKmh * (1 + TOLERANCE));
-  const pass = m.top >= lo && m.top <= hi;
+  const pass = m.top >= lo && m.top <= hi && (tier.id !== 'silver' || (m.t100 !== null && m.t100 < 5 && m.t120 !== null && m.t120 < 8));
   ok &&= pass;
   rows.push({ tier: tier.name, car: car.id, target: `${tier.topSpeedKmh} (${lo}~${hi})`, ...m, pass });
 }

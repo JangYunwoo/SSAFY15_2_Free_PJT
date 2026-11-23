@@ -12,7 +12,7 @@
       "assist": { "corner": 0.9, "stability": 1, "traction": 1, "abs": true },
       "assistOptional": false,
       "assistProfile": "KART_ASSISTED",
-      "topSpeedKmh": 110,
+      "topSpeedKmh": 140,
       "laps": 3,
       "drift": true,
       "record": { "minLapFactor": 0.8, "minSectorFactor": 0.65 }
