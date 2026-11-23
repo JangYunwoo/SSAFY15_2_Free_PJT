@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { generateVehicle } from '../src/vehicle/drawing3d/generate.js';
 import { mountBody } from '../src/vehicle/drawing3d/chassis.js';
+import * as THREE from 'three';
 
 // 레이싱의 그린 몸통: 클래스 차 크기 안에 (길이 · 폭 · 높이 + 0.15), 운전자는 머리만 (racing TS 는 esbuild 로 묶음 · racing-handling 과 같은 방식)
 const root = resolve(import.meta.dirname, '..');
@@ -47,6 +48,17 @@ for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari'
     assert.equal(r.extraMeshes, 0, 'no wheels (or anything else) drawn outside the drawn body');
   });
 }
+
+test('GLB wheel metadata chooses one wheel set without changing the class body', () => {
+  const body = (wheels) => {
+    const root = new THREE.Group();
+    root.userData.seoulislandVehicle = { wheels };
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 2)));
+    return root;
+  };
+  assert.equal(R.measure('gt4-strada-red', () => body('embedded')).extraMeshes, 0);
+  assert.ok(R.measure('gt4-strada-red', () => body('template')).extraMeshes > 0);
+});
 
 for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {
   test(`${carId}: headOnly 면 머리 외 메시 숨김`, async () => {
