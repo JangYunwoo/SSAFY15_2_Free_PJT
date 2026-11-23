@@ -87,14 +87,6 @@ public class AdminFarmTransferService {
                 .param(assetId).query(Boolean.class).single())) {
             throw new ApiProblem(409, "FARM_LOAN_ACTIVE", "대출 담보로 잡힌 텃밭은 먼저 대출을 정리해야 옮길 수 있어요.");
         }
-        if (Boolean.TRUE.equals(db.sql("""
-                SELECT EXISTS(
-                  SELECT 1 FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
-                    JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class='FARM'
-                   WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE')
-                """).param(target).query(Boolean.class).single())) {
-            throw new ApiProblem(409, "FARM_TARGET_HAS_FARM", "받을 주민은 이미 텃밭을 가지고 있어요.");
-        }
         db.sql("UPDATE owned_assets SET owner_player_id=?, row_version=row_version+1, updated_at=now() WHERE id=?")
                 .params(target, assetId).update();
         db.sql("INSERT INTO asset_transfers(asset_id, from_player_id, to_player_id, transfer_type) VALUES (?,?,?,'ADMIN_RECOVERY')")

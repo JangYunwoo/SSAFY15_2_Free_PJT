@@ -134,7 +134,7 @@ export function FarmLots({ api }) {
         <input placeholder="현재 주인 · 텃밭 이름" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="submit">찾기</button>
       </form>
-      <p className="muted">작물·확장 상태는 텃밭과 함께 이전돼요. 받는 주민이 이미 텃밭을 가졌거나, 대출 담보 텃밭이면 이전할 수 없어요.</p>
+      <p className="muted">이미 텃밭을 가진 주민도 받을 수 있어요. 작물·확장 상태는 함께 이전되고, 대출 담보로 잡힌 텃밭은 대출을 정리한 뒤 이전할 수 있어요.</p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="muted">{msg}</p>}
       {list && list.length === 0 && <p className="muted">조건에 맞는 텃밭이 없어요.</p>}
