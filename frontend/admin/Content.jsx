@@ -100,8 +100,54 @@ export function ContentReports({ api, focusPlayer }) {
         </table>
       )}
       <DrawnVehicles api={api} playerId={focusPlayer} />
+      <FarmLots api={api} />
       <PlacedHomes api={api} playerId={focusPlayer} />
     </section>
+  );
+}
+
+/** 텃밭은 작물·확장 상태와 묶인 자산이라 관리자만 소유자를 옮긴다. */
+export function FarmLots({ api }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    api.farmLots({ q }).then((r) => setList(r.farms)).catch((e) => setError(why(e)));
+  }, [api, q]);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const transfer = async (farm) => {
+    if (farm.loanActive) { setMsg('대출 담보 텃밭은 먼저 대출을 정리해야 해요.'); return; }
+    const target = await askText(`'${farm.name}'을(를) 받을 주민 닉네임`, '');
+    if (target === null) return;
+    if (!(await askConfirm(`'${farm.name}'의 작물·확장 상태까지 ${target}님에게 넘길까요?`, { title: '텃밭 소유자 변경', danger: true, twice: true }))) return;
+    const reason = autoReason(`'${farm.name}' 텃밭 소유자 변경`);
+    api.transferFarmLot(farm.assetId, target.trim(), reason)
+      .then((r) => { setMsg(`${r.from}님의 텃밭을 ${r.to}님에게 넘겼어요.`); load(); })
+      .catch((e) => setMsg(why(e)));
+  };
+  return (
+    <div className="card inner">
+      <h3>🌱 텃밭 소유자 변경</h3>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); load(); }}>
+        <input placeholder="현재 주인 · 텃밭 이름" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="submit">찾기</button>
+      </form>
+      <p className="muted">작물·확장 상태는 텃밭과 함께 이전돼요. 받는 주민이 이미 텃밭을 가졌거나, 대출 담보 텃밭이면 이전할 수 없어요.</p>
+      {error && <p className="error">{error}</p>}
+      {msg && <p className="muted">{msg}</p>}
+      {list && list.length === 0 && <p className="muted">조건에 맞는 텃밭이 없어요.</p>}
+      {list && list.length > 0 && <table>
+        <thead><tr><th>텃밭</th><th>현재 주인</th><th>상태</th><th /></tr></thead>
+        <tbody>{list.map((farm) => <tr key={farm.assetId} className={farm.loanActive ? 'warn' : ''}>
+          <td>{farm.name}<br /><small>{farm.lotNo}번 · {farm.plotCount}칸</small></td>
+          <td>{farm.owner}</td>
+          <td>{farm.growingCount ? `자라는 작물 ${farm.growingCount}개` : '비어 있음'}{farm.loanActive && <><br /><small>대출 담보</small></>}</td>
+          <td><button type="button" disabled={farm.loanActive} onClick={() => transfer(farm)}>소유자 변경</button></td>
+        </tr>)}</tbody>
+      </table>}
+    </div>
   );
 }
 
