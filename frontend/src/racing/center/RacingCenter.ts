@@ -33,6 +33,7 @@ import { copyText, roomCodeFrom, roomInvite } from './roomCode';
 import { fitUnlockedTier, isTierUnlocked, lockLabel, nextUnlock, unlockLevel, unlockNotice, type UnlockContext } from '../unlocks';
 import { withAgentDrivers } from './agentSeats';
 import { isCustomRacingLookKey, racingAssetLooks, racingLookKey } from './ownedLooks.js';
+import { parseRacingAction } from './racingAction.js';
 import { applyVehicleAppearance, instantiateVehicleModel } from '../../game/vehicleAppearance.js';
 import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, flowBack, type PlayType, type RaceSetup } from './raceSetup';
 
@@ -842,7 +843,7 @@ export class RacingCenter {
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 디자인', '클래스 차 기본 색', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량 · 외형만' : '내가 그린 차 · 외형만', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${d.thumbnailUrl ? `<img class="rc-look-thumb" src="${esc(d.thumbnailUrl)}" alt="">` : swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 외형만', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
     const listNote = list === null ? '내 디자인을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     return `<div class="rc-grid">${looks}</div>${s.drawn ? this.hideDriverChip() : ''}${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
@@ -1094,7 +1095,7 @@ export class RacingCenter {
   private readonly onClick = (e: MouseEvent): void => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || el.hasAttribute('disabled')) return;
-    const [act, value] = el.dataset.act!.split(':');
+    const [act, value] = parseRacingAction(el.dataset.act!);
     const s = this.selection;
     if (act === 'back') this.back();
     else if (act === 'island') this.endCompanion();
@@ -1338,7 +1339,7 @@ export class RacingCenter {
     const list = this.drawnList;
     const looks = [
       card('look:default', '기본 차량', '티어 기본 차량 · 색상 변경 가능', s.drawn ? '' : 'selected'),
-      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량 · 외형만' : '내가 그린 차 · 색 · 무늬', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
+      ...(Array.isArray(list) ? list.map((d) => card(`look:${d.source === 'asset' ? 'asset' : 'drawn'}:${d.id}`, `${swatches(d.colors)}${esc(d.name || '내 차량')}`, d.source === 'asset' ? '내 커스텀 차량' : '내가 그린 차 · 색 · 무늬', carKeyOf(s.drawn) === racingLookKey(d) ? 'selected' : '')) : []),
     ].join('');
     const listNote = list === null ? '내 차량을 불러오는 중…' : list === 'guest' ? '로그인하면 내 차량 디자인을 입힐 수 있어요.' : list.length ? '' : '아직 커스텀 차량이 없어요.';
     const { min, max, total } = STAT_RULES;
