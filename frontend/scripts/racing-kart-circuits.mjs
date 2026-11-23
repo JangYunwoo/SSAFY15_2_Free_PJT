@@ -19,19 +19,25 @@ const DATA = join(root, 'src/racing/world/tracks/data');
 const WRITE = process.argv.includes('--write');
 
 /** 구 → 실제 서킷 · 길이(km) · 난이도. bridge: 8자 교차를 다리로. */
+/** 한 바퀴 길이 (km): 2026-11-22 시연용으로 1.0~1.4 → 0.5 (카트 한 바퀴 약 30초, refs refLap 25~29 s). */
+const KM = Number(process.env.KART_KM || 0.5);
+/** 구마다 길이 (기본 KM). 실험: KART_KM_YONGSAN=0.55 처럼. */
+const kmOf = (gu, km = KM) => Number(process.env[`KART_KM_${gu.toUpperCase()}`] || km);
 const PLAN = [
-  { gu: 'gwangjin', name: '광진', file: 'Shanghai', km: 1.4, difficulty: 3, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
-  { gu: 'gangnam', name: '강남', file: 'Sakhir', km: 1.2, difficulty: 3, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
-  { gu: 'seocho', name: '서초', file: 'Melbourne', km: 1.0, difficulty: 2, credit: '© OpenStreetMap contributors (ODbL)' },
-  { gu: 'yongsan', name: '용산', file: 'Suzuka', km: 1.4, difficulty: 5, bridge: true, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
-  { gu: 'nowon', name: '노원', file: 'Jeddah', km: 1.4, difficulty: 5, credit: '© OpenStreetMap contributors (ODbL)' },
+  { gu: 'gwangjin', name: '광진', file: 'Shanghai', km: kmOf('gwangjin'), difficulty: 3, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
+  { gu: 'gangnam', name: '강남', file: 'Sakhir', km: kmOf('gangnam', 0.45) /* 0.5~0.7 은 바레인 모양 구간끼리 21 m 안으로 붙음 */, difficulty: 3, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
+  { gu: 'seocho', name: '서초', file: 'Melbourne', km: kmOf('seocho'), difficulty: 2, credit: '© OpenStreetMap contributors (ODbL)' },
+  { gu: 'yongsan', name: '용산', file: 'Suzuka', km: kmOf('yongsan'), difficulty: 5, bridge: true, credit: 'TUMFTM racetrack-database (LGPL-3.0)' },
+  { gu: 'nowon', name: '노원', file: 'Jeddah', km: kmOf('nowon'), difficulty: 5, credit: '© OpenStreetMap contributors (ODbL)' },
 ];
-/** 새 코스 id (예전 기록과 섞이지 않게 새 id): 예전 `seoul-isl-kart-<gu>` · `…-rev` 는 지움. */
-export const kartId = (gu) => `seoul-isl-kart-${gu}-v2`;
+/** 새 코스 id (예전 기록과 섞이지 않게 새 id): 예전 `seoul-isl-kart-<gu>` · `…-rev` · `…-v2`(1.0~1.4 km) 는 지움. */
+export const kartId = (gu) => `seoul-isl-kart-${gu}-v3`;
+/** 지울 예전 id (이 구의 예전 코스들). */
+const oldIds = (gu) => [`seoul-isl-kart-${gu}`, `seoul-isl-kart-${gu}-rev`, `seoul-isl-kart-${gu}-v2`];
 const WIDTH = 10, RUNOFF = 3;
 const RMIN = 12; // 카트 최소 반경 (검사 9 m, racing-island-courses 카트 11 m)
 const SEP = (WIDTH / 2 + RUNOFF) * 2 + 5; // 서로 다른 구간 사이 (checkTrack 간격 20 m + 1)
-const BRIDGE_H = 7, BRIDGE_RAMP = 100; // 다리 높이 (m) · 꼭대기에서 바닥까지 (m)
+const BRIDGE_H = 7, BRIDGE_RAMP = Number(process.env.KART_RAMP || 60); // 다리 높이 (m) · 꼭대기에서 바닥까지 (m) — 0.5 km 코스라 100 → 60 (100 이면 오르막이 다른 구간에 붙음)
 
 const STEP = 2.5;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -150,7 +156,9 @@ function relax(real, km) {
 
 /** 실제 코너 셈(tests/racing/trackInfo: 반경 < 120 m 이 이어진 구간, 25 m 안 끊김은 하나, 방향 변화 ≥ 20°)을 축척 sc 만큼. */
 function corners(points, sc) {
-  const step = 5 * Math.min(1, sc * 2), p = resample(points, step), n = p.length, W = 4;
+  // 축척만큼 줄인 기준이 카트 최소 반경(RMIN)보다 작아지면 코너를 하나도 못 셈 (0.5 km 코스) → 카트 크기 바닥값
+  const step = Math.max(STEP, 5 * Math.min(1, sc * 2)), p = resample(points, step), n = p.length, W = 4;
+  const tightR = Math.max(120 * sc, RMIN * 4), joinGap = Math.max(25 * sc, 10);
   const radius = p.map((_, i) => {
     const a = p[(i - W + n) % n], b = p[i], c = p[(i + W) % n];
     const h1 = Math.atan2(b[1] - a[1], b[0] - a[0]), h2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
@@ -162,12 +170,12 @@ function corners(points, sc) {
   let count = 0, inCorner = false, gap = 0, turn = 0;
   for (let k = 0; k <= n; k++) {
     const i = (start + k) % n;
-    if (radius[i] < 120 * sc) {
+    if (radius[i] < tightR) {
       if (!inCorner) { inCorner = true; turn = 0; }
       gap = 0;
       const dh = heading(i) - heading((i - 1 + n) % n);
       turn += Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh)));
-    } else if (inCorner && (gap += step) > 25 * sc) {
+    } else if (inCorner && (gap += step) > joinGap) {
       inCorner = false;
       if (turn >= (20 * Math.PI) / 180) count++;
     }
@@ -272,8 +280,9 @@ const maps = JSON.parse(readFileSync(join(TRACKS, 'maps.json'), 'utf8'));
 const rows = [];
 const made = [];
 PLAN.forEach((m, n) => {
-  const oldId = `seoul-isl-kart-${m.gu}`;
-  const old = JSON.parse(readFileSync(join(TRACKS, `${existsSync(join(TRACKS, `${oldId}.json`)) ? oldId : kartId(m.gu)}.json`), 'utf8'));
+  // 경치 칸 축척 · 자리는 남아 있는 예전 코스 파일에서 (처음 섬 코스 → v2 → 지금 id 순)
+  const oldId = [...oldIds(m.gu), kartId(m.gu)].find((id) => existsSync(join(TRACKS, `${id}.json`)));
+  const old = JSON.parse(readFileSync(join(TRACKS, `${oldId}.json`), 'utf8'));
   const sc0 = old.scenery.forests.length || old.scenery.buildings.length ? oldScale(old) : 20;
   const oxs = old.points.map((p) => p[0]), ozs = old.points.map((p) => p[1]);
   const oldBox = [Math.max(...oxs) - Math.min(...oxs), Math.max(...ozs) - Math.min(...ozs)];
@@ -307,13 +316,17 @@ console.table(rows);
 if (WRITE) {
   for (const { m, doc, oldId } of made) {
     writeFileSync(join(TRACKS, `${doc.id}.json`), `${JSON.stringify(doc)}\n`);
-    for (const id of [oldId, `${oldId}-rev`]) if (existsSync(join(TRACKS, `${id}.json`))) unlinkSync(join(TRACKS, `${id}.json`));
+    const gone = oldIds(m.gu).filter((id) => id !== doc.id);
+    for (const id of gone) if (existsSync(join(TRACKS, `${id}.json`))) unlinkSync(join(TRACKS, `${id}.json`));
+    const drop = (id) => id === doc.id || gone.includes(id);
     const meta = { id: doc.id, name: doc.name, location: doc.location, km: doc.km, roads: [] };
-    maps.seoul = maps.seoul.filter((s) => s.id !== oldId && s.id !== `${oldId}-rev` && s.id !== doc.id);
+    maps.seoul = maps.seoul.filter((s) => !drop(s.id));
     maps.seoul.push(meta);
-    maps.tiers.silver = maps.tiers.silver.filter((id) => id !== oldId && id !== `${oldId}-rev` && id !== doc.id);
-    maps.offer.silver = (maps.offer.silver ?? []).filter((id) => id !== oldId && id !== `${oldId}-rev` && id !== doc.id);
-    void m;
+    maps.tiers.silver = maps.tiers.silver.filter((id) => !drop(id));
+    maps.offer.silver = (maps.offer.silver ?? []).filter((id) => !drop(id));
+    // 다른 클래스로 혼자 달리는 카트 코스 (casual) 도 새 id 로
+    for (const t of Object.keys(maps.casual ?? {})) maps.casual[t] = maps.casual[t].map((id) => (gone.includes(id) ? doc.id : id));
+    void oldId;
   }
   // 맵 고르기 순서 = PLAN 순서, 기록 맵 목록 맨 앞
   const ids = made.map((x) => x.doc.id);

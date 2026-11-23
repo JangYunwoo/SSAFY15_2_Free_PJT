@@ -2,29 +2,37 @@ import * as THREE from 'three';
 import type { CarSpec } from '../catalog/specs';
 import type { VehicleConfig } from '../VehicleConfig';
 import { PrimitiveCarVisual } from '../VehicleVisual';
+import { disposeVehicleAppearance } from '../../../game/vehicleAppearance.js';
 
 /** 그린 몸통 높이 상한 = 이 클래스 차 높이 + 이만큼 (앞모습 캐릭터처럼 앞뒤가 짧은 몸이 길이에 맞춰 커지지 않게) */
 export const DRAWN_HEIGHT_MARGIN = 0.15;
 /** 운전자가 몸통 위로 내미는 비율 (앉은 캐릭터 높이 대비): 머리만 보이게 */
 export const HEAD_OUT = 0.4;
+/** 보이는 몸통 최소 높이 (m): 앉은 운전자 키(1.1)쯤 — 카트 틀(0.65 m)에 맞추면 캐릭터 그림이 인형처럼 작아 보여서 */
+export const DRAWN_MIN_HEIGHT = 1.2;
+/** 최소 높이로 키울 때 길이 · 폭 상한 = 클래스 차의 이 배 (보이는 것만 · 충돌 틀은 그대로) */
+export const DRAWN_GROW_CAP = 1.4;
 /** 바퀴 없는 그린 몸통 바닥과 땅 사이 (m) */
 export const DRAWN_GROUND_GAP = 0.04;
 
 /**
  * 내가 그린 차를 그대로 타기: 섬에서 쓰는 그린 탈것 몸통(drawing3d mountBody)을 클래스 차 크기 안에 맞춰 얹고,
  * 바퀴는 그리지 않는다 (그린 몸통만 · 물리 바퀴 자리는 PrimitiveCarVisual 그대로 계산). 충돌 · 무게는 클래스 틀 그대로.
- * 크기: 길이는 클래스 차보다 살짝 길게까지, 폭은 클래스 차 폭, 높이는 클래스 차 높이 + 0.15 m 까지 — 셋 중 가장 작은 배율
+ * 크기: 길이는 클래스 차보다 살짝 길게까지, 폭은 클래스 차 폭, 높이는 클래스 차 높이 + 0.15 m 까지 — 셋 중 가장 작은 배율.
+ *  카트처럼 낮은 틀이면 높이 1.2 m 까지 키움 (길이 · 폭은 1.4배까지) — drawnScale
  *  (예전엔 길이만 맞춰서 앞뒤가 짧은 캐릭터가 세단 틀에서 4 m 넘게 커졌다)
  * 운전자는 몸통 안에 묻혀 머리만 나온다 (headOnly · 몸통 가운데 윗면).
  * 그린 몸통은 앞이 +Z, 레이싱 차는 앞이 -Z 라 반 바퀴 돌린다. 몸통 Mesh 는 센터가 가진 모델과 공유하므로 여기서 버리지 않는다.
  */
 export class DrawnBodyVisual extends PrimitiveCarVisual {
+  private readonly mountedBody: THREE.Object3D;
   /** 내 캐릭터 자리: 그린 몸통 가운데 윗면. headOnly 라 이 높이 아래로 묻혀 머리만 나온다. */
   readonly seatPoint: THREE.Vector3;
   readonly headOnly = true;
 
   constructor(config: VehicleConfig, spec: CarSpec, body: THREE.Object3D) {
     super(config, { width: 0.22, segments: 20, tyreColor: 0x121212, rimColor: 0xc9ced4, rimRatio: 0.6, spokes: 5 });
+    this.mountedBody = body;
     const [L, W, H] = spec.dims;
     const r = config.wheelRadius;
     const wc = config.wheels[0];
@@ -46,15 +54,26 @@ export class DrawnBodyVisual extends PrimitiveCarVisual {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
     this.root.add(holder);
-    this.hideWheels();
+    // GLB 차체만 저장된 모델은 클래스 바퀴를 쓴다. 그림 차와 바퀴 포함 GLB는 기존처럼 숨긴다.
+    let templateWheels = false;
+    body.traverse((o) => { if (o.userData?.seoulislandVehicle?.wheels === 'template') templateWheels = true; });
+    if (!templateWheels) this.hideWheels();
     this.root.updateMatrixWorld(true);
     this.seatPoint = new THREE.Vector3(0, topAtCentre(holder) ?? new THREE.Box3().setFromObject(holder).max.y, 0);
   }
+
+  override dispose(): void {
+    disposeVehicleAppearance(this.mountedBody);
+    super.dispose();
+  }
 }
 
-/** 몸통 크기(m) → 배율: 길이 L·1.08, 폭 W, 높이 H + 0.15 안에서 가장 크게 */
+/** 몸통 크기(m) → 배율: 길이 L·1.08, 폭 W, 높이 H + 0.15 안에서 가장 크게.
+ *  그래도 DRAWN_MIN_HEIGHT 보다 낮으면 그 높이까지 키움 (길이 · 폭은 클래스 차의 DRAWN_GROW_CAP 배까지). 보이는 크기만 · 물리 · 충돌 · 동기화는 클래스 틀 그대로 */
 export function drawnScale(size: THREE.Vector3, L: number, W: number, H: number): number {
-  return Math.min((L * 1.08) / size.z, W / size.x, (H + DRAWN_HEIGHT_MARGIN) / size.y);
+  const fit = Math.min((L * 1.08) / size.z, W / size.x, (H + DRAWN_HEIGHT_MARGIN) / size.y);
+  const grow = Math.min(DRAWN_MIN_HEIGHT / size.y, (L * DRAWN_GROW_CAP) / size.z, (W * DRAWN_GROW_CAP) / size.x);
+  return Math.max(fit, grow);
 }
 
 /** 몸통 가운데(x 0 · z 0)를 위에서 내려다본 윗면 높이 (귀 끝 같은 곳이 아니라 머리가 나올 자리). 차 root 좌표 */

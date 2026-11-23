@@ -5,7 +5,7 @@ import {WalkGrid,Wanderer} from '../walk.mjs';
 import {Life} from '../life.mjs';
 import {ActionTracker} from '../telemetry.mjs';
 import {PRIORITY} from '../scheduler.mjs';
-import {ConversationInteractions,stopInteractionTravel,REJOIN_FAR,fishingCycle,FISH_CYCLE} from '../interaction.mjs';
+import {ConversationInteractions,stopInteractionTravel,REJOIN_FAR,fishingCycle,FISH_CYCLE,FOLLOW_STOP_MAX} from '../interaction.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
 const id='00000000-0000-4000-8000-000000000007';
 function fixture({cancelAt=7,timeoutMs=2500}={}) {
@@ -78,7 +78,7 @@ test('unreachable route rejoins beside the user once (bounded), then fails only 
   f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
   assert.equal(f.state.status,'CANCELLED','the follow goes on until the user ends it');assert.equal(f.client.rejoins.length,1);
   assert.ok(f.logs.some(x=>x.includes('동행 재합류 (path)')));
-  assert.ok(Math.hypot(f.wander.x-f.state.target.x,f.wander.z-f.state.target.z)<=2.5,'standing beside the user');
+  assert.ok(Math.hypot(f.wander.x-f.state.target.x,f.wander.z-f.state.target.z)<=FOLLOW_STOP_MAX+.3,'standing beside the user');
   const spent=fixture();spent.wander.walkTo=()=>false;spent.wander.walkNear=()=>false;spent.client.rejoins=[0,0,0,0];
   spent.life.forceInteraction(id);await spent.life.execute(spent.life.agenda.take());assert.equal(spent.state.reason,'PATH_FAILED');assert.equal(spent.wander.pendingWarp??null,null);
   const stale=fixture();stale.state.status='ACTIVE';stale.life.forceInteraction(id);await stale.life.execute(stale.life.agenda.take());
@@ -227,7 +227,7 @@ test('a user extremely far away (taxi / water taxi) is rejoined at once with a r
   f.state.target={x:far.x,z:far.z,place:'world'};let warp=null;
   const teleport=f.wander.teleport.bind(f.wander);f.wander.teleport=(p,why)=>{warp=why;teleport(p,why);};
   f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(warp??f.wander.pendingWarp,'rejoin');assert.ok(f.logs.some(x=>x.includes('동행 재합류 (far)')),f.logs.join(' / '));assert.ok(Math.hypot(f.wander.x-far.x,f.wander.z-far.z)<=2.5);assert.equal(f.state.status,'CANCELLED');
+  assert.equal(warp??f.wander.pendingWarp,'rejoin');assert.ok(f.logs.some(x=>x.includes('동행 재합류 (far)')),f.logs.join(' / '));assert.ok(Math.hypot(f.wander.x-far.x,f.wander.z-far.z)<=FOLLOW_STOP_MAX+.3);assert.equal(f.state.status,'CANCELLED');
 });
 test('a rejoin is spaced out and capped per window',()=>{
   const f=fixture();let now=0;const life={now:()=>now};const user={x:f.wander.x+30,z:f.wander.z};
@@ -242,10 +242,10 @@ test('on the farm island (beyond the walk map) the companion walks straight besi
   assert.equal(grid.canWalk(255,50),false,'the farm island is off the walk map');
   f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
   assert.equal(f.state.status,'CANCELLED');assert.notEqual(f.state.reason,'PATH_FAILED');assert.equal(f.client.rejoins.length,0,'walked, no rejoin');
-  assert.ok(Math.hypot(f.wander.x-255,f.wander.z-50)<=2.5,`beside the user: ${f.wander.x},${f.wander.z}`);
+  assert.ok(Math.hypot(f.wander.x-255,f.wander.z-50)<=FOLLOW_STOP_MAX+.3,`beside the user: ${f.wander.x},${f.wander.z}`);
 });
 test('when the user fishes, the companion beside them fishes too and puts the rod away when the user stops or moves',async()=>{
-  const f=fixture({cancelAt:9});f.state.target={x:f.wander.x+1.8,z:f.wander.z,place:'world',fishing:true};
+  const f=fixture({cancelAt:9});f.state.target={x:f.wander.x+3,z:f.wander.z,place:'world',fishing:true};
   const phases=[];let reads=0;
   f.custom(async(method)=>{if(method==='GET' && f.state.status==='ACTIVE'){reads++;phases.push(f.life.phase);if(reads===5)f.state.target={...f.state.target,fishing:false};}});
   f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());

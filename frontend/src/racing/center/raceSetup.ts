@@ -15,7 +15,7 @@ import { ASSIST_PROFILES, findTier, TIERS, type AssistProfileId, type TierId } f
 export type PlayType = 'solo' | 'multiplayer';
 export type VehicleClass = 'kart' | 'gt4' | 'gt3' | 'f1';
 export type SetupMode = 'ranked' | 'race' | 'practice' | 'arcade' | 'friendly';
-export type AppearanceSource = { kind: 'class-default' } | { kind: 'drawn'; drawnId: string } | { kind: 'reward'; rewardId: 'gold-livery' };
+export type AppearanceSource = { kind: 'class-default' } | { kind: 'drawn'; drawnId: string } | { kind: 'asset'; assetId: string } | { kind: 'reward'; rewardId: 'gold-livery' };
 
 export interface RaceSetup {
   playType: PlayType;
@@ -95,9 +95,11 @@ export function buildSetup(sel: {
   diamondAssist: string;
   trackId: string | null;
   drawnId: string | null;
+  appearanceKey?: string;
   goldLivery?: boolean;
 }, ctx: { playType: PlayType; roomId?: string | null; friendly?: boolean }): RaceSetup {
   const appearanceSource: AppearanceSource = sel.goldLivery && sel.tier === 'diamond' ? { kind: 'reward', rewardId: 'gold-livery' }
+    : sel.appearanceKey?.startsWith('asset:') ? { kind: 'asset', assetId: sel.appearanceKey.slice(6) }
     : sel.drawnId ? { kind: 'drawn', drawnId: sel.drawnId } : { kind: 'class-default' };
   return {
     playType: ctx.playType,
@@ -107,7 +109,7 @@ export function buildSetup(sel: {
     performanceModelId: performanceModelOf(sel.tier),
     carId: sel.carId,
     appearanceSource,
-    ownedVehicleId: sel.drawnId,
+    ownedVehicleId: appearanceSource.kind === 'asset' ? appearanceSource.assetId : sel.drawnId,
     trackId: sel.trackId,
     assistProfile: assistProfileFor(sel.tier, sel.diamondAssist),
     difficulty: 'standard',
@@ -123,7 +125,9 @@ export function validateSetup(s: RaceSetup, trackIds?: readonly string[]): strin
   if (s.performanceModelId !== performanceModelOf(s.tier)) errors.push('performanceModelId');
   if (!carFitsTier(s.tier, s.carId)) errors.push('carId');
   if (!assistFitsTier(s.tier, s.assistProfile)) errors.push('assistProfile');
-  if (s.appearanceSource.kind === 'drawn' ? s.ownedVehicleId !== s.appearanceSource.drawnId : s.ownedVehicleId !== null) errors.push('ownedVehicleId');
+  if (s.appearanceSource.kind === 'drawn' ? s.ownedVehicleId !== s.appearanceSource.drawnId
+    : s.appearanceSource.kind === 'asset' ? s.ownedVehicleId !== s.appearanceSource.assetId
+    : s.ownedVehicleId !== null) errors.push('ownedVehicleId');
   if (s.appearanceSource.kind === 'reward' && s.tier !== 'diamond') errors.push('appearanceSource');
   if (s.playType === 'solo' && s.roomId) errors.push('roomId');
   if (s.trackId && trackIds && !trackIds.includes(s.trackId) && !/^(random|daily)-/.test(s.trackId)) errors.push('trackId');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {WalkGrid,Wanderer,TARGET_SNAP_M} from '../walk.mjs';
 import {Life} from '../life.mjs';
-import {ConversationInteractions,FollowTrail,standPoint,FOLLOW_GAP,FOLLOW_STOP_MIN,FOLLOW_STOP_MAX,HOME_REJOIN_WAIT_MS} from '../interaction.mjs';
+import {ConversationInteractions,FollowTrail,standPoint,FOLLOW_GAP,FOLLOW_STOP_MIN,FOLLOW_STOP_MAX,ROOM_STOP_MIN,ROOM_STOP_MAX,HOME_REJOIN_WAIT_MS} from '../interaction.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
 const id='00000000-0000-4000-8000-000000000027';
 const card={loginId:'followshape',nickname:'따라검증',spot:{x:6,z:4},stats:{life:50,story:50,explore:50}};
@@ -43,13 +43,14 @@ function walkTogether(start,user,{until=30_000}={}){
   return {wander,state,samples,run:async()=>{life.forceInteraction(id,{conversation:true});await life.execute(life.agenda.take());}};
 }
 
-test('stand spot is 1~2 cells beside or behind the user, turning away from walls and never on the user',()=>{
+test('stand spot is about 3 m beside or behind the user, turning away from walls and never on the user',()=>{
   const user={x:10,z:10};
   const behind=standPoint({x:4,z:10},user);assert.equal(Math.hypot(behind.x-user.x,behind.z-user.z).toFixed(2),FOLLOW_GAP.toFixed(2));assert.ok(behind.x<user.x,'on the side it came from');
   const onTop=standPoint({x:10,z:10},user);assert.ok(Math.hypot(onTop.x-user.x,onTop.z-user.z)>=FOLLOW_STOP_MIN);
   const turned=standPoint({x:4,z:10},user,FOLLOW_GAP,p=>p.x>=user.x);assert.ok(turned.x>=user.x,'a blocked side turns to an open one');
   assert.ok(Math.hypot(turned.x-user.x,turned.z-user.z)>=FOLLOW_STOP_MIN);
-  assert.ok(FOLLOW_STOP_MIN>=1 && FOLLOW_STOP_MAX<=2.5,'stops 1~2 cells away');
+  assert.ok(FOLLOW_STOP_MIN<=FOLLOW_GAP && FOLLOW_GAP<=FOLLOW_STOP_MAX && FOLLOW_STOP_MIN>=2 && FOLLOW_STOP_MAX<=4,'keeps about 3 m back outdoors (both characters in view)');
+  assert.ok(ROOM_STOP_MIN>=1 && ROOM_STOP_MAX<=2.5,'stops 1~2 cells away in a home');
 });
 
 test('trail route walks the user\'s own footsteps round the corner, not a shortcut of its own',()=>{
@@ -198,7 +199,7 @@ test('inside a home the companion stops 1~2 cells from the user, not on the user
   const f=homeVisit();await f.run();
   const settled=f.indoor.filter(s=>s.t>3000);
   assert.ok(settled.length>5);
-  for(const s of settled){assert.ok(s.d>=FOLLOW_STOP_MIN-.05,`not overlapping (${s.d.toFixed(2)} m)`);assert.ok(s.d<=FOLLOW_STOP_MAX+.3,`close by (${s.d.toFixed(2)} m)`);}
+  for(const s of settled){assert.ok(s.d>=ROOM_STOP_MIN-.05,`not overlapping (${s.d.toFixed(2)} m)`);assert.ok(s.d<=ROOM_STOP_MAX+.3,`close by (${s.d.toFixed(2)} m)`);}
 });
 
 test('inside a home a user who moves gets a new spot at once; the old path is dropped',async()=>{

@@ -55,6 +55,22 @@ test('관리자 쓰기 버튼은 CSRF 토큰을 붙여 보낸다 (캠페인 실�
   assert.deepEqual(JSON.parse(requests.at(-1).body), {});
 });
 
+test('그린 차 복사는 관리자 목록을 읽고 대상 관리자와 멱등성 키를 보낸다', async () => {
+  const { calls, api } = recorder();
+  await api.drawnVehicleRecipients();
+  await api.copyDrawnVehicle('car-1', 'admin-2', 'copy-key-123');
+  assert.deepEqual(calls.map(({ method, path }) => `${method} ${path}`), [
+    'GET /admin/drawn-vehicles/recipients',
+    'POST /admin/drawn-vehicles/car-1/copy',
+  ]);
+  assert.deepEqual(calls[1].body, { targetPlayerId: 'admin-2' });
+  assert.equal(calls[1].key, 'copy-key-123');
+  const card = readFileSync(new URL('../admin/Content.jsx', import.meta.url), 'utf8');
+  assert.match(card, /관리자 선택/);
+  assert.match(card, /복사하기/);
+  assert.match(card, /drawn-hide-row/);
+});
+
 test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌 · 칭호', async () => {
   const { calls, api } = recorder();
   await api.previewCampaign('c1');

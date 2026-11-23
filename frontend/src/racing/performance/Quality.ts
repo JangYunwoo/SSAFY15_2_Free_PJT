@@ -41,8 +41,9 @@ export function setQuality(tier: QualityTier): void {
 }
 
 /** Renderer defaults per tier (each one overridable by its URL param). */
+/** 후처리(AO · 블룸 · 톤 매핑 · 비네트)는 화면이 뿌옇게 보여 모든 단계에서 끔 (2026-11-22, 시연). 그림자 · 해상도만 단계마다 다름. */
 export const TIER_DEFAULTS: Record<QualityTier, { shadows: boolean; shadowMapSize: number; postfx: boolean; pixelRatio: number; antialias: boolean; forest: boolean }> = {
-  high: { shadows: true, shadowMapSize: 2048, postfx: true, pixelRatio: 1.5, antialias: true, forest: true },
+  high: { shadows: true, shadowMapSize: 2048, postfx: false, pixelRatio: 1.5, antialias: true, forest: true },
   mid: { shadows: true, shadowMapSize: 1024, postfx: false, pixelRatio: 1, antialias: true, forest: true },
   low: { shadows: false, shadowMapSize: 1024, postfx: false, pixelRatio: 0.75, antialias: false, forest: false },
 };
@@ -55,7 +56,7 @@ const TIER_KEY = 'f1:quality';
 export const QUALITY_OPTIONS: [QualityTier, string, string][] = [
   ['low', '낮음', '그림자 끔 · 가장 가벼움 (기본)'],
   ['mid', '보통', '그림자 · 1배 해상도'],
-  ['high', '높음', '후처리 · 선명하게 (빠른 PC)'],
+  ['high', '높음', '그림자 · 선명하게 (빠른 PC)'],
 ];
 
 /** The level the player picked, or the default. */

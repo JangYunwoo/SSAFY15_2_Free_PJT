@@ -14,17 +14,24 @@ export function mountVolumeControl(): () => void {
   root.className = 'volume-ctl';
   const btn = document.createElement('button');
   btn.type = 'button';
+  btn.className = 'volume-ctl-button';
   btn.setAttribute('aria-label', '소리 설정');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.title = '소리 설정 열기';
   const panel = document.createElement('div');
   panel.className = 'volume-panel';
   const rows = soundRows();
   panel.append(...rows.elements);
   root.append(btn, panel);
   const icon = (v: number) => {
-    btn.textContent = v === 0 ? '🔇' : v < 0.4 ? '🔈' : '🔊';
+    btn.replaceChildren(document.createTextNode(v === 0 ? '🔇 ' : v < 0.4 ? '🔈 ' : '🔊 '), document.createTextNode('소리'));
   };
   icon(getGameVolume());
-  btn.addEventListener('click', () => root.classList.toggle('open'));
+  btn.addEventListener('click', () => {
+    const open = root.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
+    btn.title = open ? '소리 설정 닫기' : '소리 설정 열기';
+  });
   const off = onGameVolume(icon);
   document.body.appendChild(root);
   return () => {

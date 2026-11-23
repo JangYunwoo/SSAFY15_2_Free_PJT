@@ -10,6 +10,7 @@ import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.j
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
 import { withRewardF1Livery } from './racingF1.js';
+import { markBodyClass } from './riderRoof.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -227,7 +228,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     applyVehicleAppearance(body, detail.appearance);
     releaseWheelChoice(car.body); // 이전 몸통의 기본 바퀴 · 잘라 낸 재질 복제
     disposeVehicleAppearance(car.body); // 이전 인스턴스가 가진 재질만 (캐시 원본 · 기본 차 재질은 그대로)
-    car.setBody(body);
+    car.setBody(markBodyClass(body, chassis.bodyClass)); // 차종 표시: 뚜껑 있는 차면 탄 사람을 숨김 (riderRoof.js)
     body.userData.driverSeat = readSeat(detail.appearance?.seat);
     // 바퀴 방식(4단계): GLB 바퀴 · 기본 바퀴로 바꿔 끼움 · 차체만이면 템플릿 바퀴 — 어느 쪽이든 한 벌만 (두 벌 · 없음 방지)
     const wheels = applyWheelChoice(body, wheelsOf(detail.appearance));

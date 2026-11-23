@@ -93,7 +93,7 @@ test('common UI screens render English without Korean leakage and Korean copy st
       '/src/components/drawGuide.js', '/src/components/vehicleCustomization/imageFiles.js',
     ].map((path) => vite.ssrLoadModule(path)));
     const before = i18n.get();
-    const engine = { rideTo() {}, closeSubway() {}, pickFloor() {}, closeElevator() {}, musicToggle() {}, quitMini() {}, closePhoto() {}, snapPhoto() {}, retakePhoto() {}, closeShop() {} };
+    const engine = { rideTo() {}, closeSubway() {}, pickFloor() {}, closeElevator() {}, setMusicVolume() {}, quitMini() {}, closePhoto() {}, snapPhoto() {}, retakePhoto() {}, closeShop() {} };
     const render = (Comp, props = {}) => renderToStaticMarkup(React.createElement(Comp.default, { engine, ...props }));
     const state = {
       subway: { here: '잠실', stops: [{ id: 'jamsil', name: '잠실', near: '롯데월드타워·석촌호수', here: true, left: 10, top: 10 }, { id: 'gangnam', name: '강남', near: '강남대로·테헤란로', key: '2', minutes: 3, left: 30, top: 10 }] },
@@ -113,7 +113,7 @@ test('common UI screens render English without Korean leakage and Korean copy st
       ].join('\n');
       noHangul(html, 'common UI leaked Korean in English');
       assert.match(html, /Line 2/); assert.match(html, /Jamsil Station/); assert.match(html, /Farm Building/); assert.match(html, /🌱 My plot/);
-      assert.match(html, /Music On/); assert.match(html, /Score/); assert.match(html, /Take photo/); assert.match(html, /Solo/);
+      assert.match(html, /Music volume/); assert.match(html, /Score/); assert.match(html, /Take photo/); assert.match(html, /Solo/);
       assert.match(html, /Seoul Settlement Grant/); assert.match(html, /777 jackpot/); assert.match(html, /Currently driving/); assert.match(html, /Town · Seoul Island outdoors/);
 
       const tutorial = new tutorialMod.Tutorial({ touch: () => true, member: () => false });

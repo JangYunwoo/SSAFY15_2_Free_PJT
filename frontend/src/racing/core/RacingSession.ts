@@ -1,3 +1,4 @@
+import { renderOffWorld, U, WORLD_ONLY } from '../../game/toon.js';
 import * as THREE from 'three';
 import '../racing.css';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -20,8 +21,9 @@ import { PostFx } from '../render/PostFx';
 import { driveSettings } from '../ui/DriveSettings';
 import { HUD } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
+import { mountAudioControls } from '../ui/AudioControls';
 import type { TouchControls } from '../ui/TouchControls';
-import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle/cars';
+import { customCar, findCar, gridCarVisual, opponentsFor, type CarDefinition } from '../vehicle/cars';
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
@@ -88,6 +90,10 @@ export interface RacingSessionOptions {
   driverAvatar?: THREE.Object3D | null;
   /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
   drawnBody?: (() => THREE.Object3D) | null;
+  /** 그린 차에서 내 얼굴(운전자) 숨기기 — 뚜껑 있는 차를 그렸을 때 (레이싱 센터 차고 버튼). */
+  hideDriver?: boolean;
+  /** create() 가 grid 의 다른 참가자 외형(look)으로 만든 앉은 캐릭터, 자리(slot) 순 (밖에서 넘기지 않음). */
+  gridAvatars?: (THREE.Object3D | null)[];
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   /** AI 선수 = 동글서울 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
@@ -126,6 +132,12 @@ export interface GridSlot {
   driver: 'me' | 'ai' | 'remote';
   /** 차 색 (섬 주민 차는 그 주민 색). */
   livery?: Livery | null;
+  /** 그 사람 섬 캐릭터 외형 (운전석에 앉는 얼굴 · 옷). 없으면 빈 운전석. */
+  look?: unknown;
+  /** 그 사람이 그린 차 몸통 (없으면 클래스 기본 차). */
+  drawnBody?: (() => THREE.Object3D) | null;
+  /** 그린 차에서 얼굴 숨기기 (그 사람 설정). */
+  hideDriver?: boolean;
 }
 
 /** 한 판 결과 (레이싱 센터 결과 화면 · 나중에 기록 서버). */
@@ -210,6 +222,7 @@ export class RacingSession {
   private readonly qualityGovernor: QualityGovernor | null = null;
   private postFx: PostFx | null = null;
   private readonly audio: AudioSystem;
+  private readonly disposeAudioControls: () => void;
   private carAudio: CarAudio | null = null;
   private readonly voices = new Map<Vehicle, EngineVoice>();
   private touch: TouchControls | null = null;
@@ -312,13 +325,14 @@ export class RacingSession {
         const g = grid?.[slot];
         const rival = g ? null : rivals[k++];
         // AI 리버리: 클래스 차 색에 무늬 · 색 묶음을 돌려 같은 모델도 서로 다르게 (내 차 색과 가까운 색은 건너뜀). F1 은 팀 리버리 그대로
-        const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null)
+        const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null, g.drawnBody ?? null)
           : rival!.spec.body === 'f1' ? rival! : customCar(rival!, null, aiLivery(k, colorOf(car)));
         // AI 칸이면 다음 주민 (멀티 칸은 이름 · 차가 방에서 옴)
         const npcSlot = !g || (g.driver === 'ai' && !opts.net) ? npcN++ : -1;
         const npc = npcSlot >= 0 ? opts.aiDrivers?.[npcSlot] ?? null : null;
-        const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : null;
-        const visual = def.createVisual(undefined, def.id === car.id ? 1 : 0, !!seat);
+        // 운전석: 혼자 · 같이 달리기 AI = 섬 주민, 멀티 방 = 그 참가자(사람 · 서버 선수) 외형
+        const seat = npcSlot >= 0 ? opts.aiAvatars?.[npcSlot] ?? null : g ? opts.gridAvatars?.[slot] ?? null : null;
+        const visual = gridCarVisual(def, car.id, !!seat, g?.drawnBody);
         if (seat) { seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, seat); fitUnderRoof(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3; roofY?: number }, seat); }
         const v = new Vehicle(physics, def.physics, visual, track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
@@ -413,6 +427,7 @@ export class RacingSession {
     }
 
     this.audio = new AudioSystem();
+    this.disposeAudioControls = mountAudioControls(root);
     this.audio.onReady((ctx, master, assets) => {
       if (this.disposed) return;
       this.carAudio = new CarAudio(ctx, master, car.engine, assets);
@@ -445,7 +460,7 @@ export class RacingSession {
     const openSeat = car.spec.body === 'kart';
     const seatH = 1.15;
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
-    if (opts.driverLook && (openSeat || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, openSeat ? seatH : 1.1) };
+    if (opts.driverLook && (openSeat || opts.drawnBody) && !(opts.drawnBody && opts.hideDriver)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, openSeat ? seatH : 1.1) };
     // AI 카트: 그 주민이 운전석에 (닫힌 GT · F1 조종석은 헬멧 운전자 그대로, 이름만 주민)
     // AI 운전석에 섬 주민: 카트(열린 자리) · GT(유리 너머 운전석, 지붕 안에 들게 작게). F1 은 좁은 조종석이라 헬멧 운전자 그대로
     const seated = openSeat || !!car.spec.glb;
@@ -454,6 +469,16 @@ export class RacingSession {
       const n = opts.grid ? opts.grid.filter((g) => g.driver === 'ai').length : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
       const height = openSeat ? seatH : 0.95;
       opts = { ...opts, aiAvatars: await Promise.all(opts.aiDrivers.slice(0, n).map((d) => (d.look ? seatedAvatar(d.look, height) : Promise.resolve(null)))) };
+    }
+    // 멀티 방: 다른 참가자(사람 · 서버 선수)도 그 사람 외형이 운전석에 (카트 · 그린 차 · GT, F1 조종석은 헬멧 그대로). 그린 차 + 얼굴 숨기기면 빈 자리
+    if (opts.grid && opts.net) {
+      const grid = opts.grid;
+      opts = { ...opts, gridAvatars: await Promise.all(grid.map((g) => {
+        if (g.driver === 'me' || !g.look || (g.drawnBody && g.hideDriver)) return Promise.resolve(null);
+        const body = findCar(g.carId).spec;
+        if (!g.drawnBody && body.body !== 'kart' && !body.glb) return Promise.resolve(null);
+        return seatedAvatar(g.look, g.drawnBody ? 1.1 : body.body === 'kart' ? seatH : 0.95).catch(() => null);
+      })) };
     }
     const [layout, physics] = await Promise.all([
       entry.load(),
@@ -613,6 +638,7 @@ export class RacingSession {
     this.carAudio?.dispose();
     for (const voice of this.voices.values()) voice.dispose();
     this.audio.dispose();
+    this.disposeAudioControls();
     this.input.dispose();
     this.arcade?.dispose();
     this.aiDecor.dispose();
@@ -870,8 +896,10 @@ export class RacingSession {
 
   private render(): void {
     this.perf.beginSection();
-    if (this.postFx) this.postFx.render(0);
-    else this.renderer.render(this.scene, this.followCamera.camera);
+    // 섬 그림체 재질(운전석 캐릭터 · 섬 카트 · 관중)은 섬과 셰이더 값을 같이 쓴다: 섬의 휘는 지평선(uCurve) · 그리기 반경 · 밤빛이
+    // 켜진 채면 멀리 있는 차 몸 · 캐릭터가 땅으로 가라앉아 바퀴만 보임 → 레이스를 그리는 동안만 끔 (2026-11-22)
+    if (this.postFx) { const saved = WORLD_ONLY.map((k) => U[k].value); for (const k of WORLD_ONLY) U[k].value = 0; try { this.postFx.render(0); } finally { WORLD_ONLY.forEach((k, i) => { U[k].value = saved[i]; }); } }
+    else renderOffWorld(this.renderer, this.scene, this.followCamera.camera);
     this.perf.endRender(this.renderer.info);
   }
 

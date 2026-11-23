@@ -17,7 +17,7 @@ test('차에 탄 내 캐릭터: 기본은 보이고, 토글하면 숨김 · 다�
   assert.equal(riderShown(), true);
 });
 
-test('운전 · 동승 중 player.visible 은 사람 보이기 설정을 따른다', () => {
+test('운전 · 동승 중 player.visible 은 사람 보이기 설정을 따른다 (뚜껑 있는 차는 늘 숨김 · riderRoof)', () => {
   const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  assert.equal((src.match(/player\.visible = riderShown\(\);/g) || []).length, 2);
+  assert.equal((src.match(/player\.visible = riderShown\(\) && !roofedBody\(/g) || []).length, 2);
 });

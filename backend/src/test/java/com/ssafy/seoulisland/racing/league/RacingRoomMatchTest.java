@@ -37,12 +37,41 @@ class RacingRoomMatchTest {
     }
 
     @Test
+    void aWaitingRoomWithOnlyScriptedDriversLeftIsEmpty() {
+        // 사람이 다 나가면 서버 선수도 내려 방이 빈다 (방장을 봇에게 넘기지 않음)
+        RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), guest=UUID.randomUUID(), nahyun=UUID.randomUUID();
+        m.join(host,"발표자","kart-red","default",BALANCED,0);
+        m.joinScriptedAgent(nahyun,"나현",0);
+        m.join(guest,"주현","kart-red","default",BALANCED,0);
+        m.leave(host,1);
+        assertThat(m.host).isEqualTo(guest);
+        assertThat(m.players).containsKey(nahyun);
+        m.leave(guest,2);
+        assertThat(m.players).isEmpty();
+        assertThat(m.host).isNull();
+    }
+
+    @Test
+    void scriptedDriversDoNotHoldTheStartLights() {
+        // 시연 · 동행 주민은 불러올 브라우저가 없다: 사람이 다 불러오면 바로 출발 신호 (예전엔 25초 LOAD_MS 를 다 기다림)
+        RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), nahyun=UUID.randomUUID(), hyunmin=UUID.randomUUID();
+        m.join(host,"발표자","kart-red","default",BALANCED,0);
+        m.joinScriptedAgent(nahyun,"나현",0);
+        m.joinScriptedAgent(hyunmin,"현민",0);
+        m.start(host,0);
+        assertThat(m.phase).isEqualTo("loading");
+        m.loaded(host,1_000);
+        assertThat(m.phase).isEqualTo("countdown");
+        assertThat(m.players.get(nahyun).dnf).isFalse();
+    }
+
+    @Test
     void theRaceEndsWhenHumansAreDoneWithoutWaitingForScriptedDrivers() {
         RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), npc=UUID.randomUUID();
         m.join(host,"발표자","kart-red","default",BALANCED,0);
-        m.joinScriptedAgent(npc,"종빈",0);
+        m.joinScriptedAgent(npc,"다영",0);
         m.start(host,0);
-        m.loaded(host,10);m.loaded(npc,10);
+        m.loaded(host,10);
         m.tick(m.startAt);
         assertThat(m.phase).isEqualTo("racing");
         // 방장(사람)이 나가면 서버가 대신 달리던 시연 선수를 기다리지 않고 끝난다
@@ -283,7 +312,7 @@ class RacingRoomMatchTest {
     @Test
     void 속도_상한은_티어와_최고속도_스탯을_따른다() {
         double silver = RacingRoomMatch.speedCap("silver", BALANCED), diamond = RacingRoomMatch.speedCap("diamond", BALANCED);
-        assertThat(silver).isBetween(30.0, 40.0);
+        assertThat(silver).isBetween(36.0, 48.0); // Z 카트 110 km/h (2026-11-22, 예전 90)
         assertThat(diamond).isGreaterThan(120);
         Map<String, Integer> fast = Map.of("topSpeed", 60, "acceleration", 40, "cornering", 35, "braking", 35, "control", 30);
         assertThat(RacingRoomMatch.speedCap("diamond", fast)).isGreaterThan(diamond);

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.ssafy.seoulisland.island.Island;
 
-/** 시연 NPC 종빈 · 현민: 평소 자리 · 동작 · 외형 · 스위치. */
+/** 시연 NPC 다영(예전 종빈) · 현민: 평소 자리 · 동작 · 외형 · 스위치. */
 class DemoTrioTest {
     final Island island = mock(Island.class);
     final JdbcClient db = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
@@ -17,13 +17,13 @@ class DemoTrioTest {
     @Test void bothStandAtTheirHomeDoingTheirOwnThing() {
         var list = trio(true).wire(1000, false);
         assertThat(list).extracting(e -> e.get("id")).containsExactly("npc-hyunmin", "npc-jongbin");
-        assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "종빈");
-        assertThat(list).extracting(e -> e.get("a")).containsExactly("work", "bench");
-        assertThat(list.getFirst()).containsEntry("x", -12.5).containsEntry("z", 90.5).containsEntry("pl", "world").doesNotContainKey("look");
+        assertThat(list).extracting(e -> e.get("name")).containsExactly("현민", "다영");
+        assertThat(list).extracting(e -> e.get("a")).containsExactly("bench", "bench"); // 2026-11-22: 둘 다 길가 벤치에 앉아 있음
+        assertThat(list.getFirst()).containsEntry("x", -22.2).containsEntry("z", 90.0).containsEntry("yaw", 2.54).containsEntry("pl", "world").doesNotContainKey("look");
     }
     @Test void hyunminLooksLikeSatoruAndJongbinLikeTheOther() {
         assertThat(DemoTrio.DEFS).extracting(DemoTrio.Def::name, DemoTrio.Def::lookNickname)
-                .containsExactly(tuple("현민", "종빈 사토루"), tuple("종빈", "따서갚는다니까"));
+                .containsExactly(tuple("현민", "종빈 사토루"), tuple("다영", "MC 종빈"));
     }
     @Test void eachHasABigFishToShowSilently() {
         var t = trio(true);
@@ -44,9 +44,13 @@ class DemoTrioTest {
         t.customization(customization);
         t.loadLooks();
         var list = t.wire(1000, true);
-        assertThat(list.get(0).get("look")).isEqualTo(worn);
-        assertThat(list.get(1).get("look")).isEqualTo(Map.of());
-        verify(db, atLeastOnce()).sql("SELECT id FROM players WHERE nickname=? LIMIT 1");
+        var hyunmin = (tools.jackson.databind.JsonNode) list.get(0).get("look");
+        assertThat(hyunmin.path("top").asText()).isEqualTo("hoodie"); // 그 플레이어가 입은 옷 그대로
+        assertThat(hyunmin.path("hat").asText()).isEqualTo("beanie");
+        assertThat(hyunmin.path("shirt").isString()).as("11-22: shirt 가 없어도 화면이 버리지 않게 채움").isTrue();
+        // 2026-11-21: 다영은 플레이어 외형을 못 찾아도 정해 둔 옷을 입은 기본 생김새 (빈 외형이면 화면이 기본 남자 모습으로 그렸다)
+        assertThat(((tools.jackson.databind.JsonNode) list.get(1).get("look")).path("outer").asText()).isEqualTo("zipup_hotpink_half");
+        verify(db, atLeastOnce()).sql(DemoCast.BY_NICKNAME);
     }
     @Test void aBrokenLookNeverStopsThem() {
         when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenThrow(new IllegalStateException("db down"));
@@ -149,8 +153,8 @@ class DemoTrioTest {
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
         var n = t.npcs.get("hyunmin");
         assertThat(n.mode).isEqualTo(DemoTrio.Mode.HOME);
-        assertThat(n.anim).isEqualTo("work");
-        assertThat(new double[]{n.x, n.z}).containsExactly(-12.5, 90.5);
+        assertThat(n.anim).isEqualTo("bench");
+        assertThat(new double[]{n.x, n.z}).containsExactly(-22.2, 90.0);
     }
     @Test void aLostPresenterEndsTheFollow() {
         var t = live(-12.5, 93);
@@ -237,7 +241,7 @@ class DemoTrioTest {
         t.toggle(me, "hyunmin", clock[0]);
         assertThat(t.npcs.get("hyunmin").place).isEqualTo("world");
         for (int k = 0; k < 200 && t.npcs.get("hyunmin").mode != DemoTrio.Mode.HOME; k++) { clock[0] += DemoTrio.TICK_MS; t.tick(clock[0]); }
-        assertThat(pos(t, "hyunmin")).containsExactly(-12.5, 90.5);
+        assertThat(pos(t, "hyunmin")).containsExactly(-22.2, 90.0);
     }
     // ── 게임이 끝나면 각자 자리로 (3차) ──
     @Test void afterAMinigameTheyComeOutAndKeepFollowingWithoutAWave() {
