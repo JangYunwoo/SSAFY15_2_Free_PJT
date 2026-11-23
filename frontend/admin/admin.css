@@ -284,6 +284,10 @@ ul.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-directio
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 img.thumb { width: 100%; max-height: 160px; object-fit: contain; background: var(--bg); border-radius: 6px; }
 img.thumb.small { width: 80px; max-height: 60px; }
+.drawn-copy-row { display: flex; gap: 8px; margin-top: 12px; }
+.drawn-copy-row select { min-width: 0; flex: 1; }
+.drawn-copy-row button { flex: none; }
+.drawn-hide-row { margin-top: 12px; }
 
 /* NPC 운영 화면 (6단계): 경고 줄 · 주민 이름 거르기 버튼 */
 li.warn, tr.warn { background: var(--warn); }

@@ -2,12 +2,16 @@ package com.ssafy.seoulisland.admin.content;
 
 import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminIdempotency;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.kart.KartTracks;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
+import tools.jackson.databind.JsonNode;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,10 +34,12 @@ public class AdminContentController {
 
     private final AdminGuard admins;
     private final AdminContentService content;
+    private final AdminIdempotency idempotency;
 
-    public AdminContentController(AdminGuard admins, AdminContentService content) {
+    public AdminContentController(AdminGuard admins, AdminContentService content, AdminIdempotency idempotency) {
         this.admins = admins;
         this.content = content;
+        this.idempotency = idempotency;
     }
 
     @GetMapping("/api/v1/admin/drawn-vehicles")
@@ -41,6 +47,30 @@ public class AdminContentController {
                                      @RequestParam(required = false) String q, @RequestParam(defaultValue = "false") boolean hidden) {
         admins.require(me.accountId());
         return Map.of("vehicles", content.drawnVehicles(playerId, q, hidden));
+    }
+
+    @GetMapping("/api/v1/admin/drawn-vehicles/recipients")
+    public Map<String, Object> recipients(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return Map.of("administrators", content.adminRecipients(admins.adminPlayerIds()));
+    }
+
+    public record Copy(UUID targetPlayerId) {}
+
+    @AdminWrite("DRAWN_VEHICLE_COPY")
+    @PostMapping("/api/v1/admin/drawn-vehicles/{id}/copy")
+    public ResponseEntity<JsonNode> copy(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                         @RequestBody Copy body,
+                                         @RequestHeader(value = AdminIdempotency.HEADER, required = false) String key,
+                                         HttpServletRequest request) {
+        admins.require(me.accountId());
+        UUID target = body == null ? null : body.targetPlayerId();
+        if (target == null || !admins.adminPlayerIds().contains(target)) {
+            throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_ADMIN_RECIPIENT", "복사할 관리자를 선택해 주세요.");
+        }
+        return idempotency.once(me.playerId(), "ADMIN_DRAWN_VEHICLE_COPY", key,
+                AdminIdempotency.request(id, target), 200,
+                operation -> content.copyToAdmin(me.playerId(), id, target, operation, request.getRemoteAddr()));
     }
 
     @AdminWrite("DRAWN_VEHICLE_HIDE")
