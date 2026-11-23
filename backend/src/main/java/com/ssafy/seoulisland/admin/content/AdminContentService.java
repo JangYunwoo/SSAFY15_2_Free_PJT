@@ -12,7 +12,6 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
@@ -54,10 +53,12 @@ public class AdminContentService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> adminRecipients(Set<UUID> allowed) {
-        if (allowed.isEmpty()) return List.of();
-        return db.sql("SELECT id, nickname FROM players WHERE id IN (:ids) ORDER BY nickname, id")
-                .param("ids", allowed).query((rs, i) ->
+    public List<Map<String, Object>> adminRecipients() {
+        return db.sql("""
+                SELECT p.id, p.nickname FROM players p JOIN accounts a ON a.id = p.account_id
+                 WHERE a.role = 'ADMIN' AND a.status = 'ACTIVE'
+                 ORDER BY p.nickname, p.id
+                """).query((rs, i) ->
                 Map.<String, Object>of("id", rs.getObject("id", UUID.class), "nickname", rs.getString("nickname")))
                 .list();
     }

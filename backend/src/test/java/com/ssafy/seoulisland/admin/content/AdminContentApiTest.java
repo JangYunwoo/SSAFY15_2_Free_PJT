@@ -116,9 +116,15 @@ class AdminContentApiTest {
     @DisplayName("일반 유저 차고와 사라진 원본 사진에는 복사할 수 없음")
     void 복사_거절() {
         Who admin = fx().admin();
+        Who suspendedAdmin = fx().admin();
         Who member = fx().member();
         UUID id = photographedVehicle(member);
         String path = "/api/v1/admin/drawn-vehicles/" + id + "/copy";
+        jdbc.update("UPDATE accounts SET status = 'SUSPENDED' WHERE id = ?", suspendedAdmin.accountId());
+        Res recipients = fx().call(admin, "GET", "/api/v1/admin/drawn-vehicles/recipients", null);
+        assertThat(recipients.list("administrators").stream().map(a -> String.valueOf(((Map<?, ?>) a).get("id"))).toList())
+                .doesNotContain(suspendedAdmin.playerId().toString());
+        assertThat(fx().call(admin, "POST", path, Map.of("targetPlayerId", suspendedAdmin.playerId())).status()).isEqualTo(400);
         assertThat(fx().call(admin, "POST", path, Map.of("targetPlayerId", member.playerId())).status()).isEqualTo(400);
         assertThat(fx().call(member, "POST", path, Map.of("targetPlayerId", admin.playerId())).status()).isEqualTo(403);
         UUID sourceFile = jdbc.queryForObject("SELECT source_file_id FROM drawn_vehicles WHERE id = ?", UUID.class, id);

@@ -52,7 +52,7 @@ public class AdminContentController {
     @GetMapping("/api/v1/admin/drawn-vehicles/recipients")
     public Map<String, Object> recipients(@CurrentPlayer PlayerPrincipal me) {
         admins.require(me.accountId());
-        return Map.of("administrators", content.adminRecipients(admins.adminPlayerIds()));
+        return Map.of("administrators", content.adminRecipients());
     }
 
     public record Copy(UUID targetPlayerId) {}
@@ -65,7 +65,7 @@ public class AdminContentController {
                                          HttpServletRequest request) {
         admins.require(me.accountId());
         UUID target = body == null ? null : body.targetPlayerId();
-        if (target == null || !admins.adminPlayerIds().contains(target)) {
+        if (!admins.isActiveAdminPlayer(target)) {
             throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_ADMIN_RECIPIENT", "복사할 관리자를 선택해 주세요.");
         }
         return idempotency.once(me.playerId(), "ADMIN_DRAWN_VEHICLE_COPY", key,
