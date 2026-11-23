@@ -44,16 +44,42 @@ class AdminContentApiTest {
         return new AdminFixtures(new ApiClient(port), jdbc);
     }
 
+    private String claimFarm(AdminFixtures fixtures, Who owner) {
+        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?", owner.playerId());
+        Res claim = fixtures.call(owner, "POST", "/api/v1/me/farm-lots", null, UUID.randomUUID().toString());
+        assertThat(claim.status()).isEqualTo(201);
+        return (String) ((Map<?, ?>) claim.body().get("farm")).get("farmId");
+    }
+
+    @Test
+    void farmTransferAddsLotToExistingOwner() {
+        var fixtures = fx();
+        Who admin = fixtures.admin();
+        Who source = fixtures.member();
+        Who target = fixtures.member();
+        String transferred = claimFarm(fixtures, source);
+        String existing = claimFarm(fixtures, target);
+        String nickname = jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, target.playerId());
+
+        Res transfer = fixtures.call(admin, "POST", "/api/v1/admin/farm-lots/" + transferred + "/transfer",
+                Map.of("targetNickname", nickname, "reason", "텃밭 소유자 변경"));
+        assertThat(transfer.status()).isEqualTo(200);
+        Res targetFarms = fixtures.call(target, "GET", "/api/v1/me/farms", null);
+        assertThat(targetFarms.status()).isEqualTo(200);
+        assertThat(targetFarms.list("farms")).extracting(farm -> ((Map<?, ?>) farm).get("farmId"))
+                .containsExactlyInAnyOrder(transferred, existing);
+        Res sourceFarms = fixtures.call(source, "GET", "/api/v1/me/farms", null);
+        assertThat(sourceFarms.status()).isEqualTo(200);
+        assertThat(sourceFarms.list("farms")).isEmpty();
+    }
+
     @Test
     void farmTransferListCountsOnlyPlantedPlots() {
         var fixtures = fx();
         Who admin = fixtures.admin();
         Who owner = fixtures.member();
         String nickname = jdbc.queryForObject("SELECT nickname FROM players WHERE id = ?", String.class, owner.playerId());
-        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?", owner.playerId());
-        Res claim = fixtures.call(owner, "POST", "/api/v1/me/farm-lots", null, UUID.randomUUID().toString());
-        assertThat(claim.status()).isEqualTo(201);
-        String assetId = (String) ((Map<?, ?>) claim.body().get("farm")).get("farmId");
+        String assetId = claimFarm(fixtures, owner);
         String path = "/api/v1/admin/farm-lots?q=" + nickname;
         Res empty = fixtures.call(admin, "GET", path, null);
         assertThat(empty.status()).isEqualTo(200);
