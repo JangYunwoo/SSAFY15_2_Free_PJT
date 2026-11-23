@@ -17,7 +17,7 @@ const { AudioSystem, setGameVolume, getBgm } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`
 );
 
-test('racing output follows the saved island volume and live slider updates', (t) => {
+test('racing engine volume stays independent from island background music', (t) => {
   const store = new Map([['seoulisland.bgm', JSON.stringify({ on: true, volume: 0.5 })]]);
   const storage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
   for (const [key, value] of Object.entries({ localStorage: storage, window: new EventTarget(), document: new EventTarget() })) {
@@ -42,5 +42,5 @@ test('racing output follows the saved island volume and live slider updates', (t
   audio.toggleMute();
   audio.dispose();
   bgm.setVolume(0.5);
-  assert.deepEqual(gain, [0.4, 0.2, 0, 0, 0, 0.8]);
+  assert.deepEqual(gain, [0.8, 0, 0.8]);
 });

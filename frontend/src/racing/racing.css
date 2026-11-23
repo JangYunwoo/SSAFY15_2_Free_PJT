@@ -23,6 +23,15 @@
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; background: linear-gradient(145deg, rgba(8, 12, 18, 0.9), rgba(17, 24, 34, 0.72));
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); pointer-events: none;
 }
+.racing-root .racing-audio-control { position: fixed; right: 16px; bottom: 196px; z-index: 8; font: 700 12px/1.2 system-ui, sans-serif; }
+.racing-root .racing-audio-trigger { min-width: 44px; min-height: 36px; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, .42); border-radius: 18px; background: rgba(16, 22, 31, .84); color: #fff; box-shadow: 0 5px 16px rgba(0, 0, 0, .28); cursor: pointer; }
+.racing-root .racing-audio-trigger:hover, .racing-root .racing-audio-trigger:focus-visible { background: rgba(33, 44, 59, .96); outline: 2px solid rgba(255, 255, 255, .8); outline-offset: 2px; }
+.racing-root .racing-audio-panel { display: none; position: absolute; right: 0; bottom: calc(100% + 8px); width: 204px; padding: 11px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px; background: rgba(12, 18, 27, .92); box-shadow: 0 10px 28px rgba(0, 0, 0, .36); }
+.racing-root .racing-audio-control.open .racing-audio-panel { display: grid; gap: 9px; }
+.racing-root .racing-audio-row { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: center; }
+.racing-root .racing-audio-row label { color: #fff; }
+.racing-root .racing-audio-row output { color: #d7e4ef; font-variant-numeric: tabular-nums; }
+.racing-root .racing-audio-row input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #f0c753; }
 .racing-root .speedo .value { font-size: 56px; font-weight: 700; line-height: 1; }
 .racing-root .speedo .unit { font-size: 14px; opacity: 0.8; }
 .racing-root .help {
