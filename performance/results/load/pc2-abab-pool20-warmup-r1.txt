@@ -1,0 +1,48 @@
+
+== api-load (cap25) · 89s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.0      0.0      0.0      0.6      8.3
+http_req_connecting                                         0.0      0.0      0.0      0.4      2.9
+http_req_duration                                10055    171.6    129.2    319.8    855.8   6764.8
+http_req_duration{expected_response:true}                 171.6    129.2    319.8    855.8   6764.8
+http_req_duration{name:cafe.order}                 798    257.5    194.5    417.4    883.4   6764.8
+http_req_duration{name:customization.items}        412    134.9    102.2    248.9    759.9   2075.6
+http_req_duration{name:loans}                      193    151.7    145.2    232.4    316.5    654.4
+http_req_duration{name:lottery}                    210    145.5    129.4    241.9    370.3    661.8
+http_req_duration{name:market.listings}            310    158.0    112.4    258.3   1624.0   2073.4
+http_req_duration{name:me.attendance}              335    154.0    103.4    274.7   1658.2   2270.1
+http_req_duration{name:me.coinTransactions}        445    142.8    111.8    257.4    557.6   2226.5
+http_req_duration{name:me.inventory}               825    145.1    105.4    252.0    738.4   2816.3
+http_req_duration{name:me.mail}                    295    140.7    109.7    251.8    789.3   2072.9
+http_req_duration{name:me.mainStory}               486    264.3    197.7    458.2   1851.4   2970.3
+http_req_duration{name:me.netWorth}                305    172.4    140.0    297.1    653.5   2229.0
+http_req_duration{name:me.profile}                 342    134.6    107.1    261.8    484.2    822.6
+http_req_duration{name:me.properties}              517    155.6    112.1    282.5    495.5   4883.2
+http_req_duration{name:me.upkeep}                  322    181.0    142.4    277.1   1700.9   2818.7
+http_req_duration{name:me.wallet}                  979    164.6    131.5    267.2    775.2   2273.7
+http_req_duration{name:me}                        1009    146.0    108.9    261.7    572.8   2224.6
+http_req_duration{name:npcs.plan}                  206    149.6    103.8    234.2    492.4   4110.9
+http_req_duration{name:properties}                 495    177.5    119.8    297.9   2079.6   2267.8
+http_req_duration{name:propertyMarket.summary}     204    138.9     93.4    220.6   1630.8   2827.9
+http_req_duration{name:quests}                     563    154.2    117.5    272.1    688.4   2076.4
+http_req_duration{name:shop.purchase}              187    255.8    190.4    425.0    878.3   5808.6
+http_req_duration{name:vehicleModels}              306    240.0    184.2    432.6   2112.9   4109.9
+http_req_duration{name:worlds}                     286    146.8    114.0    269.1    512.7   2128.6
+http_req_receiving                                          2.4      0.0      5.6     45.5    778.2
+http_req_sending                                            0.0      0.0      0.0      0.6      2.1
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                          169.2    127.0    315.0    848.2   6763.2
+iteration_duration                                        171.5    129.3    318.6    856.5   6764.8
+
+biz_ok                                         rate=100.00%  (10030/10030)
+biz_tx                                         count=985  11.10/s
+checks                                         rate=100.00%  (10030/10030)
+data_received                                  count=166866133  1880040.56/s
+data_sent                                      count=1793871  20211.11/s
+http_req_failed                                rate=0.00%  (0/10055)
+http_reqs                                      count=10055  113.29/s
+iterations                                     count=10030  113.01/s
+vus                                            value=1 max=25
+vus_max                                        value=25 max=25
+
+기준 통과
