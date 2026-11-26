@@ -1,0 +1,49 @@
+
+== api-load (cap25) · 84s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.0      0.0      0.0      0.6      8.7
+http_req_connecting                                         0.0      0.0      0.0      0.5      2.9
+http_req_duration                                 6136    276.4    223.8    429.2   1633.9   8528.3
+http_req_duration{expected_response:true}                 276.4    223.8    429.2   1633.9   8528.3
+http_req_duration{name:cafe.order}                 484    387.1    331.4    550.2   1772.2   8192.2
+http_req_duration{name:customization.items}        257    199.1    167.4    333.0    405.9   2224.6
+http_req_duration{name:loans}                      135    324.7    242.3    387.3   2394.3   8127.7
+http_req_duration{name:lottery}                    125    230.2    223.6    368.6    483.5    507.9
+http_req_duration{name:market.listings}            172    230.7    184.6    427.3   1660.3   2221.7
+http_req_duration{name:me.attendance}              201    221.9    181.6    383.3    636.5   2224.2
+http_req_duration{name:me.coinTransactions}        224    234.5    182.5    355.9    477.6   6562.4
+http_req_duration{name:me.inventory}               488    234.5    177.3    347.5   2222.7   6818.0
+http_req_duration{name:me.mail}                    193    202.8    184.5    354.2    507.7    594.7
+http_req_duration{name:me.mainStory}               308    395.0    318.3    519.4    814.5   8193.1
+http_req_duration{name:me.netWorth}                191    269.1    243.5    422.8   1640.9   1744.4
+http_req_duration{name:me.profile}                 248    252.6    194.3    373.3   1713.8   6563.4
+http_req_duration{name:me.properties}              300    275.6    212.3    371.8   2324.1   6910.4
+http_req_duration{name:me.upkeep}                  202    242.0    241.9    375.3    467.9    482.2
+http_req_duration{name:me.wallet}                  650    269.8    226.6    406.6    593.4   6910.4
+http_req_duration{name:me}                         558    277.2    193.2    386.2   2297.0   8181.2
+http_req_duration{name:npcs.plan}                  109    198.9    185.9    350.7    425.7    450.2
+http_req_duration{name:properties}                 275    260.3    206.0    362.3    764.3   8182.5
+http_req_duration{name:propertyMarket.summary}     127    197.2    169.2    304.6    503.0   1626.5
+http_req_duration{name:quests}                     387    274.5    222.5    412.3    758.7   6565.7
+http_req_duration{name:shop.purchase}              120    532.1    327.2    635.5   6733.6   8528.3
+http_req_duration{name:vehicleModels}              166    308.9    289.3    469.1    987.5   2402.1
+http_req_duration{name:worlds}                     191    255.0    198.3    389.0    482.2   6910.4
+http_req_receiving                                          3.3      0.0      5.7     84.2   1620.8
+http_req_sending                                            0.0      0.0      0.0      0.6      7.2
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                          273.1    221.1    423.3   1629.7   8528.3
+iteration_duration                                        276.4    223.9    428.2   1635.0   8529.4
+
+biz_ok                                         rate=100.00%  (6111/6111)
+biz_tx                                         count=604  7.20/s
+checks                                         rate=100.00%  (6111/6111)
+data_received                                  count=94961567  1131626.48/s
+data_sent                                      count=1094966  13048.36/s
+http_req_failed                                rate=0.00%  (0/6136)
+http_reqs                                      count=6136  73.12/s
+iterations                                     count=6111  72.82/s
+vus                                            value=5 max=25
+vus_max                                        value=25 max=25
+
+기준 미달: http_req_duration{name:shop.purchase}, http_req_duration{name:me.mainStory}, http_req_duration{name:cafe.order}
+time="2026-11-26T20:23:02+09:00" level=error msg="thresholds on metrics 'http_req_duration{name:cafe.order}, http_req_duration{name:me.mainStory}, http_req_duration{name:shop.purchase}' have been crossed"

@@ -1,0 +1,39 @@
+
+== websocket-load (c50) · 145s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.2      0.0      0.0      4.3      8.4
+http_req_connecting                                         0.0      0.0      0.0      0.3      0.5
+http_req_duration                                   50    304.1    272.0    577.0    676.5    696.1
+http_req_duration{expected_response:true}                 304.1    272.0    577.0    676.5    696.1
+http_req_receiving                                          0.1      0.0      0.5      1.3      2.1
+http_req_sending                                            0.0      0.0      0.0      0.5      0.5
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                          304.0    272.0    576.7    676.5    696.1
+iteration_duration                                     125051.1 125005.4 129564.5 129862.4 130003.7
+ws_connect_ms                                             149.4    126.5    321.0    341.6    349.0
+ws_connecting                                             139.9    117.2    311.1    330.9    338.9
+ws_move_latency_ms                                         48.8     48.0     93.0     98.0    105.0
+ws_rtt_ms                                                   0.0      0.0      0.0      1.5      4.0
+ws_session_duration                                    120150.8 120127.7 120323.1 120343.2 120349.8
+ws_state_frame_bytes                                      233.7    241.0    251.0    251.0    301.0
+ws_state_gap_ms                                           100.0     96.0    111.0    113.0    205.0
+
+data_received                                  count=25728849  177152.16/s
+data_sent                                      count=671253  4621.81/s
+http_req_failed                                rate=0.00%  (0/50)
+http_reqs                                      count=50  0.34/s
+iterations                                     count=50  0.34/s
+vus                                            value=1 max=50
+vus_max                                        value=50 max=50
+ws_abnormal_close                              count=0  0.00/s
+ws_connect_ok                                  rate=100.00%  (50/50)
+ws_moves_sent                                  count=31387  216.11/s
+ws_msgs_received                               count=123322  849.12/s
+ws_msgs_sent                                   count=32687  225.06/s
+ws_pose_updates                                count=1379920  9501.23/s
+ws_rx_bytes                                    count=25006641  172179.51/s
+ws_sessions                                    count=50  0.34/s
+ws_state_frames                                count=59305  408.34/s
+ws_tx_bytes                                    count=446831  3076.59/s
+
+기준 통과

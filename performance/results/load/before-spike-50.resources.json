@@ -1,0 +1,119 @@
+{
+  "samples": 8,
+  "everyMs": 2000,
+  "process_cpu": {
+    "avg": 0.056,
+    "max": 0.1,
+    "first": 0.003,
+    "last": 0.007
+  },
+  "system_cpu": {
+    "avg": 0.214,
+    "max": 0.433,
+    "first": 0.13,
+    "last": 0.114
+  },
+  "heap_used_mb": {
+    "avg": 117.659,
+    "max": 154.118,
+    "first": 105.646,
+    "last": 111.313
+  },
+  "threads_live": {
+    "avg": 73.125,
+    "max": 74,
+    "first": 73,
+    "last": 74
+  },
+  "gc_pause_count": {
+    "avg": 213.125,
+    "max": 218,
+    "first": 207,
+    "last": 218
+  },
+  "gc_pause_total_ms": {
+    "avg": 621.25,
+    "max": 632,
+    "first": 608,
+    "last": 632
+  },
+  "gc_pause_max_ms": {
+    "avg": 5,
+    "max": 5,
+    "first": 5,
+    "last": 5
+  },
+  "db_active": {
+    "avg": 1.5,
+    "max": 3,
+    "first": 0,
+    "last": 0
+  },
+  "db_pending": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "db_acquire_max_ms": {
+    "avg": 3.323,
+    "max": 3.323,
+    "first": 3.323,
+    "last": 3.323
+  },
+  "tomcat_busy": null,
+  "ws_island": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "island_tick_time_max_ms": {
+    "avg": 0.208,
+    "max": 0.209,
+    "first": 0.208,
+    "last": 0.209
+  },
+  "island_tick_lag_max_ms": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "ws_sent_bytes": {
+    "avg": 159,
+    "max": 159,
+    "first": 159,
+    "last": 159
+  },
+  "ws_send_failed": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "http_server_count": {
+    "avg": 61019,
+    "max": 61726,
+    "first": 60107,
+    "last": 61726
+  },
+  "pg_active": {
+    "avg": 0.25,
+    "max": 1,
+    "first": 0,
+    "last": 0
+  },
+  "pg_connections": {
+    "avg": 20,
+    "max": 20,
+    "first": 20,
+    "last": 20
+  },
+  "pg_lock_waiting": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  }
+}
