@@ -1,0 +1,43 @@
+
+== npc-load (llm) · 279s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.1      0.0      0.5      1.1      8.4
+http_req_connecting                                         0.1      0.0      0.3      1.0      5.4
+http_req_duration                                  109   2999.4   2895.4   5159.1   7752.1   7925.8
+http_req_duration{expected_response:true}                2999.4   2895.4   5159.1   7752.1   7925.8
+http_req_receiving                                          1.9      2.1      2.7      3.2      3.8
+http_req_sending                                            0.0      0.0      0.0      0.0      0.5
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                         2997.5   2893.9   5157.3   7750.5   7923.2
+iteration_duration                                       6635.9   6472.0   8762.7  11339.6  11426.6
+npc_chat_ms                                              3135.3   2971.6   5261.7   7838.7   7925.8
+npc_chat_ms{level:c1,mode:rest}                             0.0      0.0      0.0      0.0      0.0
+npc_chat_ms{level:c1,mode:talk}                          3203.8   3116.9   4719.3   5202.4   5323.2
+npc_chat_ms{level:c1}                                    3203.8   3116.9   4719.3   5202.4   5323.2
+npc_chat_ms{level:c2,mode:rest}                             0.0      0.0      0.0      0.0      0.0
+npc_chat_ms{level:c2,mode:talk}                          3386.9   3643.8   4016.7   4114.7   4139.2
+npc_chat_ms{level:c2}                                    3386.9   3643.8   4016.7   4114.7   4139.2
+npc_chat_ms{level:c3,mode:rest}                             0.0      0.0      0.0      0.0      0.0
+npc_chat_ms{level:c3,mode:talk}                          2605.1   2661.3   3446.1   3517.2   3532.4
+npc_chat_ms{level:c3}                                    2605.1   2661.3   3446.1   3517.2   3532.4
+npc_chat_ms{level:c5,mode:rest}                             0.0      0.0      0.0      0.0      0.0
+npc_chat_ms{level:c5,mode:talk}                          3364.2   2934.5   6034.6   7909.6   7925.8
+npc_chat_ms{level:c5}                                    3364.2   2934.5   6034.6   7909.6   7925.8
+npc_speech_chars                                           46.5     46.5     75.0     83.9     88.0
+
+checks                                         rate=100.00%  (208/208)
+data_received                                  count=76592  274.78/s
+data_sent                                      count=33471  120.08/s
+http_req_failed                                rate=0.00%  (0/109)
+http_reqs                                      count=109  0.39/s
+iterations                                     count=104  0.37/s
+npc_ok                                         rate=100.00%  (104/104)
+npc_talk_rate                                  rate=100.00%  (104/104)
+npc_talk_rate{level:c1}                        rate=100.00%  (9/9)
+npc_talk_rate{level:c2}                        rate=100.00%  (18/18)
+npc_talk_rate{level:c3}                        rate=100.00%  (30/30)
+npc_talk_rate{level:c5}                        rate=100.00%  (47/47)
+vus                                            value=1 max=5
+vus_max                                        value=8 max=8
+
+기준 통과

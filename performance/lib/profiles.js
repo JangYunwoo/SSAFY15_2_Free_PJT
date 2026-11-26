@@ -17,6 +17,8 @@ export const PROFILES = {
       { duration: '20s', target: 0 },
     ],
   },
+  // 오래 버티기: 20 VU 로 15분. 메모리 · 연결이 시간이 지나며 새는지 본다
+  soak: { maxVus: 20, stages: [{ duration: '30s', target: 20 }, { duration: '15m', target: 20 }, { duration: '10s', target: 0 }] },
   // 100명 고정 (stress 에서 본 구간을 같은 조건으로 다시 재는 용도)
   peak: { maxVus: 100, stages: [{ duration: '30s', target: 100 }, { duration: '3m', target: 100 }, { duration: '15s', target: 0 }] },
   // 처리 한계 찾기: 생각 시간 없이(THINK_MAX=0) 계속 요청한다. 사람 수가 아니라 '동시에 처리 중인 요청 수'에 가깝다.
