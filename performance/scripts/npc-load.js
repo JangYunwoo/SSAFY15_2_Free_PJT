@@ -63,7 +63,7 @@ export function setup() {
 }
 
 export default function (data) {
-  const cookie = data.cookies[(exec.vu.idInScenario - 1) % data.cookies.length];
+  const cookie = data.cookies[(exec.vu.idInTest - 1) % data.cookies.length];
   const npc = NPCS[(exec.vu.idInTest * 7 + exec.vu.iterationInScenario) % NPCS.length];
   const [kind, message] = PROMPTS[(exec.vu.idInTest + exec.vu.iterationInScenario) % PROMPTS.length];
   const res = http.post(`${BASE_URL}/api/v1/npcs/${npc}/chat`, JSON.stringify({ message, history: [], clock: '14:00' }),
@@ -77,6 +77,8 @@ export default function (data) {
   okRate.add(ok);
   if (!ok) {
     errors.add(1, { status: String(res.status) });
+    // 첫 실패 몇 건만 상태와 오류 코드를 남긴다 (본문 · 쿠키는 남기지 않는다)
+    if (exec.vu.iterationInScenario < 2) console.error(`NPC 실패 ${npc} status=${res.status} code=${res.status >= 400 && res.status < 600 ? res.json('code') : res.error_code}`);
     sleep(PAUSE);
     return;
   }
