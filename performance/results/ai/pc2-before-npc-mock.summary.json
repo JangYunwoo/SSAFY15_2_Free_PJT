@@ -1,0 +1,507 @@
+{
+  "conditions": {
+    "scenario": "npc-load",
+    "profile": "mock",
+    "levels": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "levelSeconds": 60,
+    "pauseSeconds": 3.5,
+    "promptKinds": [
+      "greet",
+      "activity",
+      "memory",
+      "directions",
+      "situation",
+      "smalltalk"
+    ],
+    "npcs": 16,
+    "timeout": "60s",
+    "baseUrl": "http://localhost:18080",
+    "model": "",
+    "label": "pc2-before-npc-mock",
+    "startedAt": "2026-11-26T09:48:01Z"
+  },
+  "durationSeconds": 275.04311829999995,
+  "metrics": {
+    "npc_chat_ms{level:c3,mode:rest}": {
+      "type": "trend",
+      "values": {
+        "min": 145.4275,
+        "med": 248.26375000000002,
+        "p(90)": 438.20637000000016,
+        "p(95)": 463.6681,
+        "p(99)": 572.246528,
+        "max": 598.4949,
+        "avg": 287.1945270833333
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c3,mode:talk}": {
+      "type": "trend",
+      "values": {
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_speech_chars": {
+      "type": "trend",
+      "values": {
+        "p(90)": 39.099999999999994,
+        "p(95)": 43,
+        "p(99)": 49.81999999999999,
+        "max": 51,
+        "avg": 29.68125,
+        "min": 12,
+        "med": 29
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "values": {
+        "avg": 0.07447443181818182,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0.3574,
+        "p(99)": 0.6175999999999999,
+        "max": 8.9117
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "values": {
+        "min": 8,
+        "max": 8,
+        "value": 8
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "values": {
+        "rate": 1,
+        "passes": 320,
+        "fails": 0
+      }
+    },
+    "http_reqs": {
+      "type": "counter",
+      "values": {
+        "count": 176,
+        "rate": 0.6398996676878499
+      }
+    },
+    "npc_talk_rate{level:c5}": {
+      "type": "rate",
+      "values": {
+        "fails": 65,
+        "rate": 0,
+        "passes": 0
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c1,mode:talk}": {
+      "type": "trend",
+      "values": {
+        "max": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0.125875,
+        "max": 0.5035,
+        "avg": 0.005721590909090909
+      }
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "values": {
+        "p(99)": 2888.527175999999,
+        "max": 4469.2016,
+        "avg": 428.51384060606085,
+        "min": 145.4275,
+        "med": 283.4434,
+        "p(90)": 604.5045,
+        "p(95)": 1103.8684599999992
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "values": {
+        "count": 111879,
+        "rate": 406.7689484161873
+      }
+    },
+    "npc_chat_ms": {
+      "type": "trend",
+      "values": {
+        "avg": 431.1915368750002,
+        "min": 145.4275,
+        "med": 283.14459999999997,
+        "p(90)": 612.6355299999998,
+        "p(95)": 1115.5412299999991,
+        "p(99)": 2891.4706309999997,
+        "max": 4469.2016
+      }
+    },
+    "npc_talk_rate{level:c2}": {
+      "type": "rate",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 32
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "values": {
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0
+      }
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "values": {
+        "min": 65.3253,
+        "med": 275.4025,
+        "p(90)": 569.0044499999999,
+        "p(95)": 1076.8507,
+        "p(99)": 2880.485575,
+        "max": 4467.1295,
+        "avg": 408.7084619318184
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "values": {
+        "value": 1,
+        "min": 0,
+        "max": 5
+      }
+    },
+    "npc_rate_limited": {
+      "type": "counter",
+      "values": {
+        "count": 11,
+        "rate": 0.03999372923049062
+      }
+    },
+    "npc_chat_ms{level:c2,mode:talk}": {
+      "type": "trend",
+      "values": {
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_talk_rate{level:c1}": {
+      "type": "rate",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 15
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c1}": {
+      "type": "trend",
+      "values": {
+        "med": 296.8309,
+        "p(90)": 601.40636,
+        "p(95)": 1795.590519999996,
+        "p(99)": 3934.479383999998,
+        "max": 4469.2016,
+        "avg": 620.1955533333335,
+        "min": 181.8011
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_talk_rate": {
+      "type": "rate",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 160
+      }
+    },
+    "npc_chat_ms{level:c1,mode:rest}": {
+      "type": "trend",
+      "values": {
+        "p(99)": 3934.479383999998,
+        "max": 4469.2016,
+        "avg": 620.1955533333335,
+        "min": 181.8011,
+        "med": 296.8309,
+        "p(90)": 601.40636,
+        "p(95)": 1795.590519999996
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "values": {
+        "count": 171,
+        "rate": 0.6217206998558088
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "values": {
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0.4267,
+        "max": 0.8609,
+        "avg": 0.017863068181818185,
+        "min": 0,
+        "med": 0
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "values": {
+        "count": 54466,
+        "rate": 198.02713238799112
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "values": {
+        "p(99)": 4.50725,
+        "max": 8.0837,
+        "avg": 1.7771982954545462,
+        "min": 0,
+        "med": 1.57895,
+        "p(90)": 2.1646,
+        "p(95)": 2.6465
+      }
+    },
+    "npc_chat_ms{level:c2}": {
+      "type": "trend",
+      "values": {
+        "max": 409.5485,
+        "avg": 278.026009375,
+        "min": 174.1102,
+        "med": 268.4221,
+        "p(90)": 358.84999,
+        "p(95)": 392.08804499999997,
+        "p(99)": 406.151086
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "values": {
+        "max": 4469.2016,
+        "avg": 410.49138181818194,
+        "min": 66.9151,
+        "med": 276.4597,
+        "p(90)": 570.5711,
+        "p(95)": 1078.8109,
+        "p(99)": 2882.051575
+      }
+    },
+    "npc_talk_rate{level:c3}": {
+      "type": "rate",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 48
+      },
+      "thresholds": {
+        "rate>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c2,mode:rest}": {
+      "type": "trend",
+      "values": {
+        "avg": 278.026009375,
+        "min": 174.1102,
+        "med": 268.4221,
+        "p(90)": 358.84999,
+        "p(95)": 392.08804499999997,
+        "p(99)": 406.151086,
+        "max": 409.5485
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c5}": {
+      "type": "trend",
+      "values": {
+        "avg": 569.3160461538461,
+        "min": 174.0494,
+        "med": 288.0719,
+        "p(90)": 1143.7114600000002,
+        "p(95)": 2859.27174,
+        "p(99)": 2888.527176,
+        "max": 2926.2034
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c5,mode:talk}": {
+      "type": "trend",
+      "values": {
+        "p(99)": 0,
+        "max": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "values": {
+        "passes": 11,
+        "fails": 165,
+        "rate": 0.0625
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "values": {
+        "med": 3774.1056,
+        "p(90)": 4099.3232,
+        "p(95)": 4590.29685,
+        "p(99)": 6385.192330000001,
+        "max": 7970.1487,
+        "avg": 3912.975074853799,
+        "min": 3567.8406
+      }
+    },
+    "npc_chat_ms{level:c5,mode:rest}": {
+      "type": "trend",
+      "values": {
+        "max": 2926.2034,
+        "avg": 569.3160461538461,
+        "min": 174.0494,
+        "med": 288.0719,
+        "p(90)": 1143.7114600000002,
+        "p(95)": 2859.27174,
+        "p(99)": 2888.527176
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_chat_ms{level:c3}": {
+      "type": "trend",
+      "values": {
+        "med": 248.26375000000002,
+        "p(90)": 438.20637000000016,
+        "p(95)": 463.6681,
+        "p(99)": 572.246528,
+        "max": 598.4949,
+        "avg": 287.1945270833333,
+        "min": 145.4275
+      },
+      "thresholds": {
+        "p(95)>=0": {
+          "ok": true
+        }
+      }
+    },
+    "npc_ok": {
+      "type": "rate",
+      "values": {
+        "rate": 1,
+        "passes": 160,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate>0.99": {
+          "ok": true
+        }
+      }
+    }
+  }
+}
