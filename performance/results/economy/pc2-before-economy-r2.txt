@@ -1,0 +1,29 @@
+time="2026-11-26T18:47:23+09:00" level=info msg="A 매물 SONGPA-APT1-201(7400) · 30명 동시 → {\"201\":1,\"409\":29} 거절 사유 {\"409 PARCEL_SOLD\":29}" source=console
+time="2026-11-26T18:47:26+09:00" level=info msg="B 같은 키 20번 동시 → {\"201\":20} · operationId 1종 · 차감 45" source=console
+time="2026-11-26T18:47:32+09:00" level=info msg="C 다른 키 20번 동시 → {\"201\":20} · 차감 900 (기대 900)" source=console
+time="2026-11-26T18:47:35+09:00" level=info msg="D 잔액 100 으로 20번 동시 → {\"201\":2,\"422\":18} · 남은 잔액 10" source=console
+
+== economy-concurrency (once) · 29s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.1      0.0      0.0      1.0      8.2
+http_req_connecting                                         0.0      0.0      0.0      0.6      1.0
+http_req_duration                                  190    428.1    208.5   1273.4   3527.7   5475.5
+http_req_duration{expected_response:true}                 460.8    214.2   1321.0   3655.1   5475.5
+http_req_receiving                                          0.8      0.3      2.1      2.6      2.6
+http_req_sending                                            0.0      0.0      0.0      0.5      0.6
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                          427.3    205.9   1272.1   3526.2   5473.9
+iteration_duration                                      20046.1  20046.1  20046.1  20046.1  20046.1
+
+checks                                         rate=100.00%  (11/11)
+data_received                                  count=385146  13104.68/s
+data_sent                                      count=43495  1479.93/s
+eco_result                                     count=90  3.06/s
+eco_violations                                 count=0  0.00/s
+http_req_failed                                rate=24.74%  (47/190)
+http_reqs                                      count=190  6.46/s
+iterations                                     count=1  0.03/s
+vus                                            value=1 max=1
+vus_max                                        value=1 max=1
+
+기준 통과
