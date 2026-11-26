@@ -87,9 +87,21 @@ class AccountWithdrawalApiTest {
         assertThat(count("SELECT count(*) FROM accounts WHERE id=? AND status='ACTIVE'",u.account)).isEqualTo(1);
     }
 
+    @Autowired AccountStatusCache accountStatus;
+    /** 다른 서버에서 탈퇴한 경우: 이 서버는 "탈퇴 아님" 기억(기본 5초)이 끝나면 세션 정리 전이라도 막는다. */
     @Test void status_guard_rejects_old_sessions_even_if_session_cleanup_has_not_run() {
         User u=user(); jdbc.update("UPDATE accounts SET status='DELETED' WHERE id=?",u.account);
+        accountStatus.evict(u.account); // 기억이 끝난 시점
         assertThat(api().send("GET","/api/v1/me",null,u.cookie).status()).isEqualTo(401);
+        assertThat(api().send("GET","/api/v1/me",null,u.cookie).status()).as("탈퇴로 확인된 계정은 기억하지 않는다").isEqualTo(401);
+    }
+
+    /** 이 서버에서 탈퇴가 커밋되면 기억을 바로 지운다 — 세션 정리가 실패해도 다음 요청부터 막힌다. */
+    @Test void withdrawal_on_this_server_forgets_the_remembered_status_at_once() {
+        User u=user();
+        assertThat(accountStatus.deleted(u.account)).isFalse();
+        assertThat(withdraw(u,"DELETE","testpassword1",true).status()).isEqualTo(204);
+        assertThat(accountStatus.deleted(u.account)).isTrue();
     }
 
     @Autowired AccountWithdrawalEnforcer enforcer;

@@ -67,7 +67,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, org.springframework.jdbc.core.simple.JdbcClient db,
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AccountStatusCache accountStatus,
             SessionAudit sessionAudit) throws Exception {
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
@@ -81,7 +81,7 @@ public class SecurityConfig {
             paths.matcher("/api/v1/me/spaces/{spaceId}/door"), paths.matcher("/api/v1/me/spaces/{spaceId}/stairs"), paths.matcher("/api/v1/me/spaces/{spaceId}/window"),
             paths.matcher("/api/v1/home-sites/{propertyId}/guestbook"));
         http
-                .addFilterAfter(new AccountStatusFilter(db,objectMapper,sessionAudit), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+                .addFilterAfter(new AccountStatusFilter(accountStatus,objectMapper,sessionAudit), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(new org.springframework.security.web.util.matcher.AndRequestMatcher(
                     org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER,marketPaths)))

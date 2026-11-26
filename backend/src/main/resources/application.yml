@@ -157,6 +157,9 @@ app:
     # 순위 경기 숙련 경험치 = 순위 점수(1위 10, 한 순위마다 -1, 최소 1) × 배율. 판당 시간 상한(분당 9)은 그대로 적용
     placement-xp-multiplier: ${MASTERY_PLACEMENT_XP_MULTIPLIER:4}
   auth:
+    # 요청마다 하던 "탈퇴한 계정인가" DB 확인을 이 시간 동안 기억한다 (AccountStatusCache, 부하 측정 performance/reports).
+    # 0s 로 두면 기억하지 않고 예전처럼 요청마다 DB 를 본다.
+    account-status-cache-ttl: ${ACCOUNT_STATUS_CACHE_TTL:5s}
     gitlab:
       base-url: ${GITLAB_OAUTH_BASE_URL:https://lab.ssafy.com}
       client-id: ${GITLAB_OAUTH_CLIENT_ID:}
