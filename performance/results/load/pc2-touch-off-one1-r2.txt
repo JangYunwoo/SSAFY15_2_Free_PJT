@@ -1,0 +1,48 @@
+
+== api-load (one1) · 46s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.0      0.0      0.0      0.5      8.5
+http_req_connecting                                         0.0      0.0      0.0      0.0      1.0
+http_req_duration                                  723     62.3     47.8    118.5    221.7    490.3
+http_req_duration{expected_response:true}                  62.3     47.8    118.5    221.7    490.3
+http_req_duration{name:cafe.order}                  49    107.1     97.0    147.5    217.7    225.2
+http_req_duration{name:customization.items}         28     50.7     45.4     79.6    118.9    130.6
+http_req_duration{name:loans}                       16     48.5     43.0     66.2     89.4     95.2
+http_req_duration{name:lottery}                     17     54.8     47.4     83.3     84.1     84.4
+http_req_duration{name:market.listings}             30     53.9     45.1     85.1     92.1     94.9
+http_req_duration{name:me.attendance}               22     59.9     45.7     83.2    245.1    288.1
+http_req_duration{name:me.coinTransactions}         26     48.0     43.1     69.0     89.1     94.2
+http_req_duration{name:me.inventory}                54     57.6     46.8     83.5    263.4    282.9
+http_req_duration{name:me.mail}                     22     47.9     45.5     61.5     79.8     84.7
+http_req_duration{name:me.mainStory}                31    103.6     96.2    140.9    166.9    177.4
+http_req_duration{name:me.netWorth}                 20     58.1     43.1     88.1    163.8    182.7
+http_req_duration{name:me.profile}                  24     54.1     46.3     83.7    103.5    109.2
+http_req_duration{name:me.properties}               35     54.3     47.1     86.3    125.7    142.1
+http_req_duration{name:me.upkeep}                   25     51.9     47.4     81.6     91.5     94.0
+http_req_duration{name:me.wallet}                   78     63.0     51.4     85.2    264.8    490.3
+http_req_duration{name:me}                          76     56.3     43.0     99.1    241.5    247.8
+http_req_duration{name:npcs.plan}                   19     53.7     49.7     88.2     88.3     88.4
+http_req_duration{name:properties}                  32     50.6     48.2     64.5     78.5     84.3
+http_req_duration{name:propertyMarket.summary}      14     51.2     44.9     82.1     82.3     82.3
+http_req_duration{name:quests}                      45     62.1     48.7     92.2    247.4    280.9
+http_req_duration{name:shop.purchase}               12    113.1     98.9    164.7    175.6    178.3
+http_req_duration{name:vehicleModels}               23     54.8     55.9     63.5     82.2     87.4
+http_req_duration{name:worlds}                      24     56.1     44.4    135.6    153.4    154.9
+http_req_receiving                                          0.6      0.0      2.6      3.7      5.4
+http_req_sending                                            0.0      0.0      0.0      0.5      1.5
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                           61.7     47.2    117.0    219.5    490.3
+iteration_duration                                         62.3     47.9    118.5    222.4    490.3
+
+biz_ok                                         rate=100.00%  (722/722)
+biz_tx                                         count=61  1.32/s
+checks                                         rate=100.00%  (722/722)
+data_received                                  count=13335862  288826.43/s
+data_sent                                      count=127578  2763.07/s
+http_req_failed                                rate=0.00%  (0/723)
+http_reqs                                      count=723  15.66/s
+iterations                                     count=722  15.64/s
+vus                                            value=1 max=1
+vus_max                                        value=1 max=1
+
+기준 통과
