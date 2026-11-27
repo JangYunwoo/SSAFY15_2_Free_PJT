@@ -104,16 +104,26 @@ public class PlaceDiscoveryService {
     }
 
     private void insert(UUID playerId, String code, String source, String ref) {
+        // 이미 이번 스토리에서 발견한 곳이면 아무 행도 고르지 않는다. ON CONFLICT DO UPDATE 는 조건이 거짓이어도 기존 행을
+        // 잠그므로 (WAL 기록 → 커밋이 디스크 확정을 기다림) 조회 요청(GET /me/main-story)이 매번 쓰기 커밋을 했다.
+        // 아래 NOT EXISTS 는 DO UPDATE 의 WHERE 를 뒤집은 것이라 결과는 같다 (performance/reports/commit-bottleneck.md).
         db.sql("""
                 INSERT INTO player_place_discoveries(player_id,place_code,discovery_source,source_ref)
-                SELECT ?,place_code,?,? FROM story_discoverable_places WHERE place_code=?
+                SELECT ?,place_code,?,? FROM story_discoverable_places place WHERE place_code=?
+                   AND NOT EXISTS (
+                    SELECT 1 FROM player_place_discoveries known
+                     WHERE known.player_id=? AND known.place_code=place.place_code
+                       AND NOT (known.discovered_at < COALESCE((
+                           SELECT started_at FROM main_story_progress
+                            WHERE player_id=known.player_id AND status='ACTIVE'
+                       ), known.discovered_at)))
                 ON CONFLICT(player_id,place_code) DO UPDATE
                   SET discovery_source=EXCLUDED.discovery_source,source_ref=EXCLUDED.source_ref,discovered_at=now()
                 WHERE player_place_discoveries.discovered_at < COALESCE((
                     SELECT started_at FROM main_story_progress
                      WHERE player_id=EXCLUDED.player_id AND status='ACTIVE'
                 ), player_place_discoveries.discovered_at)
-                """).params(playerId, source, ref, code).update();
+                """).params(playerId, source, ref, code, playerId).update();
     }
 
     private void requireEnabled() {
