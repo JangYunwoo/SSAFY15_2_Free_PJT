@@ -1,0 +1,48 @@
+
+== api-load (cap50q) · 45s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.0      0.0      0.0      0.5      8.8
+http_req_connecting                                         0.0      0.0      0.0      0.5      1.8
+http_req_duration                                11285    149.0    138.3    262.1    317.6    568.6
+http_req_duration{expected_response:true}                 149.0    138.3    262.1    317.6    568.6
+http_req_duration{name:cafe.order}                 902    184.5    176.9    309.6    354.2    389.1
+http_req_duration{name:customization.items}        448    134.3    132.0    232.0    255.6    311.6
+http_req_duration{name:loans}                      246    136.8    132.0    227.3    281.5    309.5
+http_req_duration{name:lottery}                    231    141.1    132.6    244.9    289.6    327.0
+http_req_duration{name:market.listings}            318    135.1    131.2    232.3    301.0    312.8
+http_req_duration{name:me.attendance}              349    136.5    131.8    232.4    288.9    314.8
+http_req_duration{name:me.coinTransactions}        439    140.4    132.2    239.4    297.0    309.1
+http_req_duration{name:me.inventory}               910    141.7    132.6    238.8    297.9    353.1
+http_req_duration{name:me.mail}                    323    137.0    132.2    232.7    284.5    309.7
+http_req_duration{name:me.mainStory}               551    176.2    167.8    285.5    350.4    374.3
+http_req_duration{name:me.netWorth}                322    150.8    139.1    263.1    297.9    308.7
+http_req_duration{name:me.profile}                 433    143.3    132.9    232.1    286.1    373.0
+http_req_duration{name:me.properties}              556    140.4    132.6    230.3    304.6    383.9
+http_req_duration{name:me.upkeep}                  323    141.5    132.4    241.5    298.0    353.6
+http_req_duration{name:me.wallet}                 1117    143.2    132.5    245.7    309.4    406.6
+http_req_duration{name:me}                        1110    136.1    131.6    230.8    294.7    345.2
+http_req_duration{name:npcs.plan}                  223    137.8    133.5    253.3    304.8    356.4
+http_req_duration{name:properties}                 559    155.1    144.8    278.8    336.7    440.1
+http_req_duration{name:propertyMarket.summary}     255    115.6    109.9    195.7    256.2    315.2
+http_req_duration{name:quests}                     700    158.3    148.0    274.0    329.3    480.9
+http_req_duration{name:shop.purchase}              242    186.8    176.9    320.5    351.0    368.4
+http_req_duration{name:vehicleModels}              369    175.9    167.3    302.1    346.6    380.5
+http_req_duration{name:worlds}                     309    146.6    138.2    250.8    305.8    345.3
+http_req_receiving                                          5.2      0.0     28.9     48.6    156.8
+http_req_sending                                            0.0      0.0      0.0      0.6      2.7
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                          143.8    132.6    253.0    309.6    568.6
+iteration_duration                                        149.3    138.2    262.3    317.5    481.4
+
+biz_ok                                         rate=100.00%  (11235/11235)
+biz_tx                                         count=1144  25.31/s
+checks                                         rate=100.00%  (11235/11235)
+data_received                                  count=191315115  4231953.46/s
+data_sent                                      count=2018756  44655.55/s
+http_req_failed                                rate=0.00%  (0/11285)
+http_reqs                                      count=11285  249.63/s
+iterations                                     count=11235  248.52/s
+vus                                            value=7 max=50
+vus_max                                        value=50 max=50
+
+기준 통과

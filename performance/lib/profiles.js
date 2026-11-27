@@ -28,6 +28,10 @@ export const PROFILES = {
   cap50: { maxVus: 50, stages: [{ duration: '10s', target: 50 }, { duration: '60s', target: 50 }, { duration: '5s', target: 0 }] },
   cap100: { maxVus: 100, stages: [{ duration: '10s', target: 100 }, { duration: '60s', target: 100 }, { duration: '5s', target: 0 }] },
   cap200: { maxVus: 200, stages: [{ duration: '10s', target: 200 }, { duration: '60s', target: 200 }, { duration: '5s', target: 0 }] },
+  // 전 · 후 짧게 번갈아 재기용: 준비 운동 20초 · 1명 45초(대기 없는 순수 응답 시간) · 동시 50 을 30초
+  warm25: { maxVus: 25, stages: [{ duration: '5s', target: 25 }, { duration: '20s', target: 25 }, { duration: '2s', target: 0 }] },
+  one1: { maxVus: 1, stages: [{ duration: '1s', target: 1 }, { duration: '45s', target: 1 }] },
+  cap50q: { maxVus: 50, stages: [{ duration: '5s', target: 50 }, { duration: '30s', target: 50 }, { duration: '2s', target: 0 }] },
 };
 
 export function profile() {
