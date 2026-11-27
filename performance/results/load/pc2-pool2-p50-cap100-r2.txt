@@ -1,0 +1,48 @@
+
+== api-load (cap100) · 92s ==
+metric                                           count      avg      med      p95      p99      max
+http_req_blocked                                            0.0      0.0      0.0      0.5      8.0
+http_req_connecting                                         0.0      0.0      0.0      0.5      3.9
+http_req_duration                               108266     62.3     53.0    140.8    195.0    998.7
+http_req_duration{expected_response:true}                  62.3     53.0    140.8    195.0    998.7
+http_req_duration{name:cafe.order}                8810    148.4    135.6    222.7    522.2    759.6
+http_req_duration{name:customization.items}       4463     46.6     45.6     77.4    100.1    453.2
+http_req_duration{name:loans}                     2175     56.5     54.5     89.4    118.8    441.8
+http_req_duration{name:lottery}                   2168     55.5     54.2     89.7    114.4    326.6
+http_req_duration{name:market.listings}           3211     43.5     41.9     73.7    103.3    438.6
+http_req_duration{name:me.attendance}             3232     44.3     42.5     75.6    100.1    444.7
+http_req_duration{name:me.coinTransactions}       4421     46.2     44.8     76.7    102.2    470.2
+http_req_duration{name:me.inventory}              8573     46.0     44.4     76.8    101.4    454.2
+http_req_duration{name:me.mail}                   3280     45.8     44.2     77.9    105.1    434.8
+http_req_duration{name:me.mainStory}              5320     64.4     62.8    100.0    127.5    465.4
+http_req_duration{name:me.netWorth}               3239     52.0     50.5     85.8    109.7    377.1
+http_req_duration{name:me.profile}                4317     47.4     46.6     78.9     99.3    333.5
+http_req_duration{name:me.properties}             5264     47.8     46.5     79.2    104.8    451.4
+http_req_duration{name:me.upkeep}                 3193     55.3     54.0     88.9    112.6    336.7
+http_req_duration{name:me.wallet}                10801     56.1     54.7     89.8    114.9    438.6
+http_req_duration{name:me}                       10730     45.7     44.2     76.3    101.4    454.2
+http_req_duration{name:npcs.plan}                 2121     49.8     47.9     83.6    112.6    401.5
+http_req_duration{name:properties}                5438     62.2     61.0     99.2    126.7    479.2
+http_req_duration{name:propertyMarket.summary}    2249     30.3     28.8     53.2     71.9    392.6
+http_req_duration{name:quests}                    6483     64.5     63.5    102.5    133.5    487.4
+http_req_duration{name:shop.purchase}             2161    154.3    141.6    223.8    563.1    728.1
+http_req_duration{name:vehicleModels}             3250     75.9     74.9    116.2    145.7    474.8
+http_req_duration{name:worlds}                    3267     56.5     55.2     92.7    131.5    450.8
+http_req_receiving                                          4.6      0.0     21.1     33.1    416.3
+http_req_sending                                            0.0      0.0      0.0      0.5      5.5
+http_req_tls_handshaking                                    0.0      0.0      0.0      0.0      0.0
+http_req_waiting                                           57.7     49.4    129.5    182.5    998.7
+iteration_duration                                         62.4     53.2    140.6    194.9    759.6
+
+biz_ok                                         rate=100.00%  (108166/108166)
+biz_tx                                         count=10971  119.82/s
+checks                                         rate=100.00%  (108166/108166)
+data_received                                  count=1793808374  19590826.37/s
+data_sent                                      count=19353844  211370.29/s
+http_req_failed                                rate=0.00%  (0/108266)
+http_reqs                                      count=108266  1182.41/s
+iterations                                     count=108166  1181.32/s
+vus                                            value=13 max=100
+vus_max                                        value=100 max=100
+
+기준 통과

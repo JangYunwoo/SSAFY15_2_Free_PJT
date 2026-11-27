@@ -1,0 +1,155 @@
+{
+  "samples": 23,
+  "everyMs": 2000,
+  "process_cpu": {
+    "avg": 0.203,
+    "max": 0.311,
+    "first": 0.029,
+    "last": 0.157
+  },
+  "system_cpu": {
+    "avg": 0.787,
+    "max": 0.99,
+    "first": 0.256,
+    "last": 0.811
+  },
+  "heap_used_mb": {
+    "avg": 149.443,
+    "max": 204.901,
+    "first": 145.476,
+    "last": 143.984
+  },
+  "threads_live": {
+    "avg": 110,
+    "max": 117,
+    "first": 92,
+    "last": 117
+  },
+  "gc_pause_count": {
+    "avg": 145.043,
+    "max": 225,
+    "first": 81,
+    "last": 225
+  },
+  "gc_pause_total_ms": {
+    "avg": 373,
+    "max": 580,
+    "first": 212,
+    "last": 580
+  },
+  "gc_pause_max_ms": {
+    "avg": 5,
+    "max": 5,
+    "first": 5,
+    "last": 5
+  },
+  "db_active": {
+    "avg": 36.217,
+    "max": 50,
+    "first": 3,
+    "last": 0
+  },
+  "db_pending": {
+    "avg": 0.304,
+    "max": 2,
+    "first": 0,
+    "last": 0
+  },
+  "db_acquire_max_ms": {
+    "avg": 60.696,
+    "max": 153.906,
+    "first": 9.524,
+    "last": 153.906
+  },
+  "db_acquire_count": {
+    "avg": 146684.739,
+    "max": 246591,
+    "first": 76987,
+    "last": 246591
+  },
+  "db_acquire_total_ms": {
+    "avg": 3146.137,
+    "max": 7940.562,
+    "first": 210.115,
+    "last": 7940.562
+  },
+  "db_usage_count": {
+    "avg": 146649.043,
+    "max": 246591,
+    "first": 76984,
+    "last": 246591
+  },
+  "db_usage_total_ms": {
+    "avg": 1170359.217,
+    "max": 2085174,
+    "first": 538264,
+    "last": 2085174
+  },
+  "tomcat_busy": null,
+  "ws_island": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "island_tick_time_max_ms": {
+    "avg": 2.763,
+    "max": 2.763,
+    "first": 2.763,
+    "last": 2.763
+  },
+  "island_tick_lag_max_ms": {
+    "avg": 8.861,
+    "max": 8.861,
+    "first": 8.861,
+    "last": 8.861
+  },
+  "ws_sent_bytes": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "ws_send_failed": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "http_server_count": {
+    "avg": 43573.609,
+    "max": 73214,
+    "first": 22938,
+    "last": 73214
+  },
+  "pg_active": {
+    "avg": 8.609,
+    "max": 32,
+    "first": 1,
+    "last": 1
+  },
+  "pg_connections": {
+    "avg": 50,
+    "max": 50,
+    "first": 50,
+    "last": 50
+  },
+  "pg_lock_waiting": {
+    "avg": 0,
+    "max": 0,
+    "first": 0,
+    "last": 0
+  },
+  "pg_idle_in_tx": {
+    "avg": 15.652,
+    "max": 28,
+    "first": 0,
+    "last": 0
+  },
+  "pg_xact_total": {
+    "avg": 3633747.304,
+    "max": 3742754,
+    "first": 3558920,
+    "last": 3742754
+  }
+}
