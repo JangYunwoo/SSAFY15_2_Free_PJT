@@ -13,7 +13,9 @@ import com.ssafy.seoulisland.property.PropertyService;
 /** Soft deletion: retained ledgers/licenses cannot lose their foreign-key references. */
 @Service
 public class AccountWithdrawalService {
-    public record Withdrawn(UUID playerId) {}
+    public record Withdrawn(UUID playerId, UUID accountId) {
+        public Withdrawn(UUID playerId) { this(playerId, null); }
+    }
     private final JdbcClient db;
     private final PasswordEncoder passwords;
     private final PropertyService properties;
@@ -99,6 +101,6 @@ public class AccountWithdrawalService {
                 .param(me.playerId()).update();
         db.sql("UPDATE accounts SET status='DELETED',updated_at=now() WHERE id=?").param(me.accountId()).update();
         db.sql("INSERT INTO account_withdrawals(account_id,player_id) VALUES(?,?)").params(me.accountId(),me.playerId()).update();
-        events.publishEvent(new Withdrawn(me.playerId()));
+        events.publishEvent(new Withdrawn(me.playerId(),me.accountId()));
     }
 }
