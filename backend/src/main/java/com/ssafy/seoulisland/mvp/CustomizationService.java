@@ -107,13 +107,7 @@ public class CustomizationService {
     }
     /** 기본 생김새 + 입은 아이템 + 거래소 작품 → 실제로 보이는 생김새 */
     private JsonNode look(JsonNode base,JsonNode equipped,UUID p) {
-        var look=json.createObjectNode();
-        base.properties().forEach(e->look.set(e.getKey(),e.getValue()));
-        equipped.properties().forEach(e->{
-            var item=catalog.item(e.getValue().asText());
-            if (item.has("patch")) item.path("patch").properties().forEach(v->look.set(v.getKey(),v.getValue()));
-            look.put(e.getKey(),e.getValue().asText());
-        });
+        var look=dressed(base,equipped);
         db.sql("""
             SELECT v.id FROM design_applications application
             JOIN design_targets target ON target.id=application.target_id
@@ -122,10 +116,7 @@ public class CustomizationService {
             WHERE target.player_id=? AND target.slot='TOP' AND target.character_type='human'
               AND v.scan_status='PASSED' AND v.moderation_status='APPROVED'
               AND v.preview IS NOT NULL AND template.enabled=true
-            """).param(p).query(UUID.class).optional().ifPresent(version->{
-                look.put("top","tee");
-                look.put("print",version.toString());
-            });
+            """).param(p).query(UUID.class).optional().ifPresent(version->topPrint(look,version));
         // 거래소 헤어 작품: 머리 겉면 그림 (머리 모양은 착용할 때 base_look.hairStyle 로 맞춰 둠)
         db.sql("""
             SELECT v.id,v.hair_style FROM design_applications application
@@ -135,11 +126,91 @@ public class CustomizationService {
             WHERE target.player_id=? AND target.slot='HAIR' AND target.character_type='human'
               AND v.scan_status='PASSED' AND v.moderation_status='APPROVED'
               AND v.preview IS NOT NULL AND v.hair_style IS NOT NULL AND template.enabled=true
-            """).param(p).query((rs,n)->new String[]{rs.getString(1),rs.getString(2)}).optional().ifPresent(hair->{
-                if(!look.path("type").asText().equals("human")) return;
-                look.put("hairPrint",hair[0]); look.put("hairPrintStyle",hair[1]); // 그림은 이 머리 모양의 겉면에만 맞음
-            });
+            """).param(p).query((rs,n)->new String[]{rs.getString(1),rs.getString(2)}).optional().ifPresent(hair->hairPrint(look,hair));
         return look;
+    }
+    // look 의 조립 조각 (DB 를 읽지 않음) · 한 명씩 읽는 look 과 한꺼번에 읽는 looksOf 가 같이 쓴다
+    private tools.jackson.databind.node.ObjectNode dressed(JsonNode base,JsonNode equipped) {
+        var look=json.createObjectNode();
+        base.properties().forEach(e->look.set(e.getKey(),e.getValue()));
+        equipped.properties().forEach(e->{
+            var item=catalog.item(e.getValue().asText());
+            if (item.has("patch")) item.path("patch").properties().forEach(v->look.set(v.getKey(),v.getValue()));
+            look.put(e.getKey(),e.getValue().asText());
+        });
+        return look;
+    }
+    private static void topPrint(tools.jackson.databind.node.ObjectNode look,UUID version) {
+        look.put("top","tee");
+        look.put("print",version.toString());
+    }
+    private static void hairPrint(tools.jackson.databind.node.ObjectNode look,String[] hair) {
+        if(!look.path("type").asText().equals("human")) return;
+        look.put("hairPrint",hair[0]); look.put("hairPrintStyle",hair[1]); // 그림은 이 머리 모양의 겉면에만 맞음
+    }
+    /**
+     * 여러 주민의 남에게 보여 줄 생김새를 한꺼번에 (폰 친구 목록). 값은 {@link #lookOf} 를 한 명씩 부른 것과 같고,
+     * 아직 캐릭터를 안 만든 주민은 null 이다. 주민 수와 상관없이 쿼리 3번(시연 대상이 섞여 있으면 4번)만 쓴다 —
+     * 한 명씩 부르면 주민마다 5번이라 친구 100명이면 500번이 된다.
+     */
+    @Transactional(readOnly=true)
+    public Map<UUID,JsonNode> looksOf(Collection<UUID> playerIds) {
+        Map<UUID,JsonNode> result=new HashMap<>();
+        Set<UUID> ids=new LinkedHashSet<>(playerIds);
+        if(ids.isEmpty()) return result;
+        // 시연 대상 (lookSource 와 같은 규칙): 닉네임이 DEMO_LOOK_FROM 에 있고 빌려 올 유저가 있으면 그 유저의 생김새
+        Map<UUID,String> borrowFrom=new HashMap<>();
+        if(!DEMO_LOOK_FROM.isEmpty()) db.sql("SELECT id,nickname FROM players WHERE id IN (:ids) AND nickname IN (:names)")
+            .param("ids",ids).param("names",DEMO_LOOK_FROM.keySet())
+            .query((rs,n)->borrowFrom.put(rs.getObject(1,UUID.class),DEMO_LOOK_FROM.get(rs.getString(2)))).list();
+        Map<UUID,UUID> source=new HashMap<>();
+        if(!borrowFrom.isEmpty()) {
+            Map<String,UUID> byName=new HashMap<>();
+            db.sql("SELECT nickname,id FROM players WHERE nickname IN (:names)").param("names",new HashSet<>(borrowFrom.values()))
+                .query((rs,n)->byName.put(rs.getString(1),rs.getObject(2,UUID.class))).list();
+            borrowFrom.forEach((id,name)->{ if(byName.containsKey(name)) source.put(id,byName.get(name)); });
+        }
+        Set<UUID> wanted=new LinkedHashSet<>(ids);
+        wanted.addAll(source.values());
+        Map<UUID,JsonNode[]> rows=new HashMap<>(); // 캐릭터를 만든 주민만 · [base_look, equipped]
+        db.sql("SELECT player_id,base_look::text,equipped::text FROM player_customization WHERE player_id IN (:ids)").param("ids",wanted)
+            .query((rs,n)->{
+                JsonNode base=json.readTree(rs.getString(2));
+                if(!base.isEmpty()) rows.put(rs.getObject(1,UUID.class),new JsonNode[]{base,json.readTree(rs.getString(3))});
+                return 0;
+            }).list();
+        Map<UUID,UUID> tops=new HashMap<>();
+        Map<UUID,String[]> hairs=new HashMap<>();
+        // look 의 두 쿼리(TOP · HAIR)와 조건이 같다. 주민 한 명의 부위 하나에는 적용된 작품이 많아야 하나다 (uq_design_target_resident_slot)
+        if(!rows.isEmpty()) db.sql("""
+            SELECT target.player_id,target.slot,v.id,v.hair_style FROM design_applications application
+            JOIN design_targets target ON target.id=application.target_id
+            JOIN design_versions v ON v.id=application.design_version_id
+            JOIN design_templates template ON template.id=v.template_id
+            WHERE target.player_id IN (:ids) AND target.slot IN ('TOP','HAIR') AND target.character_type='human'
+              AND v.scan_status='PASSED' AND v.moderation_status='APPROVED'
+              AND v.preview IS NOT NULL AND template.enabled=true
+              AND (target.slot='TOP' OR v.hair_style IS NOT NULL)
+            """).param("ids",rows.keySet()).query((rs,n)->{
+                UUID player=rs.getObject(1,UUID.class);
+                if("TOP".equals(rs.getString(2))) tops.put(player,rs.getObject(3,UUID.class));
+                else hairs.put(player,new String[]{rs.getString(3),rs.getString(4)});
+                return 0;
+            }).list();
+        Function<UUID,JsonNode> own=p->{
+            JsonNode[] row=rows.get(p);
+            if(row==null) return null;
+            var look=dressed(row[0],row[1]);
+            if(tops.containsKey(p)) topPrint(look,tops.get(p));
+            if(hairs.containsKey(p)) hairPrint(look,hairs.get(p));
+            return look;
+        };
+        for(UUID id:ids) {
+            UUID from=source.getOrDefault(id,id);
+            JsonNode look=from.equals(id) ? null : own.apply(from);
+            result.put(id,look!=null ? look : own.apply(id));
+        }
+        return result;
     }
     public Map<String,Object> viewForPlayer(UUID playerId) {
         db.sql("INSERT INTO player_customization(player_id) VALUES (?) ON CONFLICT DO NOTHING").param(playerId).update();
