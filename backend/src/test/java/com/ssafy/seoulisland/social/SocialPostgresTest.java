@@ -211,6 +211,138 @@ class SocialPostgresTest {
         stranger.say(a, "누구게", 403);
     }
 
+    // --- 친구 목록 계약 (GET /me/friends) -----------------------------------------
+
+    void befriend(User a, User b) throws Exception { a.ask(b, 201); b.call("POST", "/me/friends/" + a.player + "/accept", null, 200); }
+    /** 시각과 읽음 여부를 정해서 메시지 한 통을 넣는다 (id 는 넣은 순서) */
+    void dm(User from, User to, String text, String at, boolean read) {
+        db.sql("INSERT INTO direct_messages (sender_id, recipient_id, body, created_at, read_at) VALUES (?, ?, ?, CAST(? AS timestamptz), CASE WHEN ? THEN now() END)")
+                .params(from.player, to.player, text, at, read).update();
+    }
+    void look(User u) {
+        db.sql("INSERT INTO player_customization(player_id, base_look) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (player_id) DO UPDATE SET base_look = EXCLUDED.base_look")
+                .params(u.player, "{\"type\":\"human\",\"hairStyle\":\"bob\",\"skin\":\"#f2c9a0\"}").update();
+    }
+    static java.util.List<String> ids(JsonNode list) {
+        var out = new java.util.ArrayList<String>();
+        for (JsonNode n : list) out.add(n.path("playerId").asText());
+        return out;
+    }
+
+    /** 마지막 메시지는 id 가 가장 큰 것 · 목록을 봐도 읽음이 되지 않음 · 친구가 아닌 상대와 남의 대화는 섞이지 않음 · 실제 정렬 순서 */
+    @Test void friend_list_keeps_last_message_unread_order_and_isolation() throws Exception {
+        User a = new User(), b = new User(), c = new User(), d = new User(), e = new User(), f = new User(), ex = new User();
+        for (User u : java.util.List.of(b, c, d, e, f, ex)) befriend(a, u);
+        befriend(c, d);
+        look(b);
+        // b: 나중에 넣은 것(id 가 큼)의 시각이 더 이르다 → 그래도 마지막은 id 가 큰 쪽
+        dm(a, b, "b-first", "2026-11-10T10:00:00Z", true);
+        dm(b, a, "b-second", "2026-11-10T09:00:00Z", false);
+        // c: 두 통의 시각이 같다 → 마지막은 id 가 큰 쪽 (내가 보낸 것)
+        dm(c, a, "c-first", "2026-11-10T12:00:00Z", false);
+        dm(a, c, "c-second", "2026-11-10T12:00:00Z", true);
+        // 친구를 끊은 상대와의 옛 대화 (안 읽은 것) · 남들끼리의 대화
+        dm(ex, a, "ex-old", "2026-11-11T00:00:00Z", false);
+        dm(c, d, "not-mine", "2026-11-12T00:00:00Z", false);
+        ex.call("DELETE", "/me/friends/" + a.player, null, 204);
+        db.sql("""
+            UPDATE friendships SET bond_points = 7, bond_day = CURRENT_DATE, best_friend_at = now()
+            WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
+            """).param("a", a.player).param("b", e.player).update();
+
+        JsonNode list = a.friends();
+        // 정렬: 베스트프렌드 → 마지막 메시지가 최근인 순 → (메시지 없는 친구끼리는) 이름순 그대로
+        var byName = db.sql("SELECT id::text FROM players WHERE id IN (:ids) ORDER BY nickname").param("ids", java.util.List.of(d.player, f.player)).query(String.class).list();
+        assertThat(ids(list.path("friends"))).containsExactly(e.player.toString(), c.player.toString(), b.player.toString(), byName.get(0), byName.get(1));
+        assertThat(list.path("limit").asInt()).isEqualTo(100);
+        assertThat(list.path("bestFriendPoints").asInt()).isEqualTo(7);
+        assertThat(list.path("incoming").size()).isZero();
+        assertThat(list.path("outgoing").size()).isZero();
+
+        JsonNode fb = friendOf(a, b), fc = friendOf(a, c), fd = friendOf(a, d), fe = friendOf(a, e);
+        assertThat(fb.propertyNames()).containsExactly("playerId", "nickname", "online", "unread", "last", "bond", "bestFriend", "giftedToday", "look");
+        assertThat(fb.path("nickname").asText()).isEqualTo(b.name);
+        assertThat(fb.path("last").path("text").asText()).isEqualTo("b-second");
+        assertThat(fb.path("last").path("mine").asBoolean()).isFalse();
+        assertThat(java.time.Instant.parse(fb.path("last").path("at").asText())).isEqualTo(java.time.Instant.parse("2026-11-10T09:00:00Z"));
+        assertThat(fb.path("unread").asInt()).isEqualTo(1);
+        assertThat(fb.path("look").path("hairStyle").asText()).isEqualTo("bob");
+        assertThat(fc.path("last").path("text").asText()).isEqualTo("c-second");
+        assertThat(fc.path("last").path("mine").asBoolean()).isTrue();
+        assertThat(fc.path("unread").asInt()).isEqualTo(1);
+        assertThat(fd.has("last")).isTrue();
+        assertThat(fd.path("last").isNull()).isTrue();          // 대화가 없으면 null
+        assertThat(fd.path("unread").asInt()).isZero();
+        assertThat(fd.has("look")).isTrue();
+        assertThat(fd.path("look").isNull()).isTrue();          // 캐릭터를 안 만들었으면 null
+        assertThat(fd.path("online").asBoolean()).isFalse();
+        assertThat(fd.path("giftedToday").asBoolean()).isFalse();
+        assertThat(fe.path("bestFriend").asBoolean()).isTrue();
+        assertThat(fe.path("bond").asInt()).isEqualTo(7);
+        // 친구를 끊은 상대는 옛 대화가 남아 있어도 나오지 않는다
+        assertThat(ids(list.path("friends"))).doesNotContain(ex.player.toString());
+
+        // 목록을 여러 번 봐도 읽음 처리가 되지 않는다
+        a.friends();
+        assertThat(db.sql("SELECT count(*) FROM direct_messages WHERE recipient_id = ? AND read_at IS NULL").param(a.player).query(Integer.class).single()).isEqualTo(3);
+        assertThat(friendOf(a, b).path("unread").asInt()).isEqualTo(1);
+
+        // 남의 대화는 섞이지 않는다: d 에게 a 는 대화 없는 친구, c 와는 c 가 보낸 한 통
+        JsonNode da = friendOf(d, a), dc = friendOf(d, c);
+        assertThat(da.path("last").isNull()).isTrue();
+        assertThat(dc.path("last").path("text").asText()).isEqualTo("not-mine");
+        assertThat(dc.path("last").path("mine").asBoolean()).isFalse();
+        assertThat(dc.path("unread").asInt()).isEqualTo(1);
+        assertThat(d.friends().path("friends").size()).isEqualTo(2);
+
+        // 다시 신청하면 받은 · 보낸 신청으로만 보인다 (친구 칸 · 마지막 메시지 · 안 읽은 수 없이)
+        ex.ask(a, 201);
+        JsonNode again = a.friends();
+        assertThat(ids(again.path("friends"))).doesNotContain(ex.player.toString());
+        assertThat(again.path("incoming").size()).isEqualTo(1);
+        assertThat(again.path("incoming").get(0).propertyNames()).containsExactly("playerId", "nickname", "at");
+        assertThat(again.path("incoming").get(0).path("playerId").asText()).isEqualTo(ex.player.toString());
+        assertThat(ids(ex.friends().path("outgoing"))).containsExactly(a.player.toString());
+
+        // 로그인하지 않으면 볼 수 없다
+        var anonymous = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me/friends")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(anonymous.statusCode()).isEqualTo(401);
+    }
+
+    /** 생김새를 읽는 쿼리 수는 친구 수와 상관없이 같다 (친구마다 따로 읽으면 친구 100명인 계정의 목록 한 번에 쿼리가 500번 넘게 나간다) */
+    @Test void friend_list_reads_looks_with_the_same_number_of_queries_however_many_friends() throws Exception {
+        User a = new User(), first = new User();
+        befriend(a, first);
+        look(first);
+        long one = lookQueriesDuring(a);
+        assertThat(a.friends().path("friends").get(0).path("look").path("hairStyle").asText()).isEqualTo("bob");
+        for (int i = 0; i < 7; i++) { User more = new User(); befriend(a, more); if (i % 2 == 0) look(more); }
+        long eight = lookQueriesDuring(a);
+        JsonNode friends = a.friends().path("friends");
+        assertThat(friends.size()).isEqualTo(8);
+        long withLook = 0;
+        for (JsonNode f : friends) if (!f.path("look").isNull()) withLook++;
+        assertThat(withLook).isEqualTo(5);
+        assertThat(one).isPositive();
+        assertThat(eight).as("친구 1명일 때 %d번 → 8명일 때", one).isEqualTo(one);
+    }
+    /** 친구 목록을 한 번 읽는 동안 생김새 테이블(옷장 · 거래소 작품)을 읽은 쿼리 수 */
+    long lookQueriesDuring(User u) throws Exception {
+        // JdbcTemplate 이 실행하는 문장을 이 요청 동안만 받아 센다 (JdbcClient 도 JdbcTemplate 으로 실행한다)
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.springframework.jdbc.core.JdbcTemplate.class);
+        var seen = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+        var appender = new ch.qos.logback.core.AppenderBase<ch.qos.logback.classic.spi.ILoggingEvent>() {
+            @Override protected void append(ch.qos.logback.classic.spi.ILoggingEvent e) { seen.add(e.getFormattedMessage()); }
+        };
+        var level = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        try { u.friends(); } finally { logger.setLevel(level); logger.detachAppender(appender); }
+        return seen.stream().filter(m -> m.startsWith("Executing prepared SQL statement"))
+                .filter(m -> m.contains("player_customization") || m.contains("design_applications")).count();
+    }
+
     // --- 🌸 꽃 주기 · 베스트프렌드 ---------------------------------------------
 
     void bouquets(User u, int n) {

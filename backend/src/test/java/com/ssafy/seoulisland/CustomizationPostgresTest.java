@@ -62,13 +62,48 @@ class CustomizationPostgresTest {
             assertThat(looks.lookOf(nahyun.player)).isEqualTo(ppukkuLook);
             assertThat(looks.islandLook(nahyun.player)).isEqualTo(ppukkuLook);
             assertThat(nahyun.state().path("look").path("type").asText()).as("나현 자신의 옷장 데이터는 그대로").isEqualTo("human");
+            // 한꺼번에 읽어도 같다 (친구 목록)
+            assertThat(looks.looksOf(List.of(nahyun.player,ppukku.player))).containsEntry(nahyun.player,ppukkuLook).containsEntry(ppukku.player,ppukkuLook).hasSize(2);
+            assertThat(looks.looksOf(List.of(nahyun.player))).containsEntry(nahyun.player,ppukkuLook);
+            // 뿌꾸가 캐릭터를 안 만들었으면 원래 생김새
+            String ppukkuBase=db.sql("SELECT base_look::text FROM player_customization WHERE player_id=?").param(ppukku.player).query(String.class).single();
+            db.sql("UPDATE player_customization SET base_look='{}'::jsonb WHERE player_id=?").param(ppukku.player).update();
+            assertThat(looks.lookOf(nahyun.player).path("type").asText()).isEqualTo("human");
+            assertThat(looks.looksOf(List.of(nahyun.player,ppukku.player))).containsEntry(nahyun.player,looks.lookOf(nahyun.player)).containsEntry(ppukku.player,null);
+            db.sql("UPDATE player_customization SET base_look=CAST(? AS jsonb) WHERE player_id=?").params(ppukkuBase,ppukku.player).update();
             // 뿌꾸가 없으면 원래 생김새
             db.sql("UPDATE players SET nickname=? WHERE id=?").params(ppukku.login.substring(0,8),ppukku.player).update();
             assertThat(looks.lookOf(nahyun.player).path("type").asText()).isEqualTo("human");
+            assertThat(looks.looksOf(List.of(nahyun.player))).containsEntry(nahyun.player,looks.lookOf(nahyun.player));
         } finally {
             db.sql("UPDATE players SET nickname=? WHERE id=?").params(nahyun.login.substring(0,8),nahyun.player).update();
             db.sql("UPDATE players SET nickname=? WHERE id=?").params(ppukku.login.substring(0,8),ppukku.player).update();
         }
+    }
+    /** 여러 주민의 생김새를 한꺼번에 읽은 값은 한 명씩 읽은 값과 같다 (입은 아이템 · 캐릭터 없음 · 줄 없음 · 없는 주민 포함) */
+    @Test void looks_of_many_are_the_same_as_asking_one_by_one() throws Exception {
+        Browser dressed=new Browser(), cat=new Browser(), empty=new Browser(), rowless=new Browser();
+        dressed.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f","skin","#ffdcbf"),200);
+        cat.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
+        // 입은 아이템: 모자(그대로 올라감) · 헤어 아이템(patch 로 머리 모양을 바꿈)
+        db.sql("UPDATE player_customization SET equipped=CAST(? AS jsonb) WHERE player_id=?").params("{\"hat\":\"cap_red\",\"hairItem\":\"hair_short\"}",dressed.player).update();
+        empty.state(); // 줄은 있지만 캐릭터를 안 만듦
+        db.sql("DELETE FROM player_customization WHERE player_id=?").param(rowless.player).update();
+        UUID nobody=UUID.randomUUID();
+        List<UUID> ids=List.of(dressed.player,cat.player,empty.player,rowless.player,nobody,cat.player);
+
+        Map<UUID,JsonNode> many=looks.looksOf(ids);
+        assertThat(many).containsOnlyKeys(dressed.player,cat.player,empty.player,rowless.player,nobody);
+        for(UUID id:ids) assertThat(many.get(id)).as("주민 %s",id).isEqualTo(looks.lookOf(id));
+        assertThat(many.get(dressed.player).path("hat").asText()).isEqualTo("cap_red");
+        assertThat(many.get(dressed.player).path("hairStyle").asText()).isEqualTo("short");
+        assertThat(many.get(cat.player).path("type").asText()).isEqualTo("cat");
+        assertThat(many.get(empty.player)).isNull();
+        assertThat(many.get(rowless.player)).isNull();
+        assertThat(many.get(nobody)).isNull();
+        assertThat(looks.looksOf(List.of())).isEmpty();
+        // 읽기만 한다: 줄이 없던 주민에게 줄을 만들지 않는다
+        assertThat(db.sql("SELECT count(*) FROM player_customization WHERE player_id=?").param(rowless.player).query(Long.class).single()).isZero();
     }
     @Test void wardrobe_changes_base_look_for_free_and_saves_and_wears_outfits() throws Exception {
         Browser human=new Browser(), cat=new Browser();

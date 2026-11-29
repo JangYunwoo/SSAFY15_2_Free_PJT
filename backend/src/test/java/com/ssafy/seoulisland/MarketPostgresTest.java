@@ -31,6 +31,7 @@ class MarketPostgresTest {
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
     @Autowired MarketService market;
+    @Autowired com.ssafy.seoulisland.mvp.CustomizationService customizations;
     User admin;
     static final String PASSWORD="MarketPassword123!";
 
@@ -300,6 +301,10 @@ class MarketPostgresTest {
         assertThat(worn.path("look").path("print").asText()).isEqualTo(top.version.toString());
         assertThat(db.sql("SELECT count(*) FROM design_applications application JOIN design_targets target ON target.id=application.target_id WHERE target.player_id=? AND target.slot='TOP'")
                 .param(creator.player).query(Long.class).single()).isEqualTo(1);
+        // 친구 목록이 쓰는 한꺼번에 읽기도 한 명씩 읽은 것과 같은 그림(print)을 준다
+        JsonNode batched=customizations.looksOf(java.util.List.of(creator.player)).get(creator.player);
+        assertThat(batched).isEqualTo(customizations.lookOf(creator.player));
+        assertThat(batched.path("print").asText()).isEqualTo(top.version.toString());
 
         Browser guest=new Browser();
         var publicPreview=guest.http.send(guest.request("/appearance/design-versions/"+top.version+"/preview",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray());
@@ -348,6 +353,11 @@ class MarketPostgresTest {
         assertThat(worn.path("look").path("hairPrint").asText()).isEqualTo(version.toString());
         assertThat(worn.path("look").path("hairPrintStyle").asText()).isEqualTo("bob");
         assertThat(worn.path("look").path("hairStyle").asText()).isEqualTo("bob");
+        // 친구 목록이 쓰는 한꺼번에 읽기도 한 명씩 읽은 것과 같은 머리 그림을 준다 (작품이 없는 판매자와 섞어 물어도)
+        var both=customizations.looksOf(java.util.List.of(seller.player,buyer.player));
+        assertThat(both.get(buyer.player)).isEqualTo(customizations.lookOf(buyer.player));
+        assertThat(both.get(buyer.player).path("hairPrint").asText()).isEqualTo(version.toString());
+        assertThat(both.get(seller.player)).isEqualTo(customizations.lookOf(seller.player));
         assertThat(worn.path("look").path("print").isMissingNode()).isTrue(); // 상의 자리는 그대로
 
         // 옷장에서 머리 모양을 바꾸면 그 모양에 맞춘 헤어 작품은 벗음

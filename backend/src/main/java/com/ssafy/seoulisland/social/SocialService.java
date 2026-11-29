@@ -137,7 +137,9 @@ public class SocialService {
                 return m;
             }).list();
         // 프로필 얼굴로 그릴 생김새 (캐릭터를 아직 안 만들었으면 null)
-        for (Map<String, Object> f : friends) f.put("look", looks.lookOf((UUID) f.get("playerId")));
+        // 한 명씩 물으면 친구마다 쿼리 5번이라(친구 100명 = 500번) 한꺼번에 묻는다
+        var lookOf = looks.looksOf(friends.stream().map(f -> (UUID) f.get("playerId")).toList());
+        for (Map<String, Object> f : friends) f.put("look", lookOf.get((UUID) f.get("playerId")));
         // 베스트프렌드가 맨 위, 그다음 메시지가 최근에 온 친구, 접속한 친구, 나머지는 이름순
         friends.sort((a, b) -> {
             int best = Boolean.compare((boolean) b.get("bestFriend"), (boolean) a.get("bestFriend"));
