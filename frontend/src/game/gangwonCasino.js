@@ -10,6 +10,7 @@ import { buildGangwonPool } from './gangwonPool.js';
 import { buildGangwonSpa } from './gangwonSpa.js';
 import { buildGangwonFishCart } from './gangwonFishCart.js';
 import { buildGangwonSwimCart } from './gangwonSwimCart.js';
+import { buildGangwonCrowd } from './gangwonCrowd.js';
 
 const { x, z } = GANGWON_ISLAND;
 
@@ -63,6 +64,7 @@ export function buildGangwonCasino(world) {
   buildGangwonBeach(world, [buildGangwonPool, buildGangwonSpa, buildGangwonFishCart, buildGangwonSwimCart]); // 카지노 서쪽 수영장도 같은 전구 · 횃불로 (gangwonPool.js)
   // 카지노 동쪽 야외 클럽 (무대 · 댄스 플로어 · 조명 · 들어가면 클럽 곡 — gangwonClub.js)
   buildGangwonClub(world);
+  buildGangwonCrowd(world);
   // 모래섬 둘레 야자수 (광장 · 카지노 · 앞으로 들어설 수영장(서) · 클럽(동) 자리는 비움)
   for (const [px, pz, sc, ry] of gangwonPalms()) {
     world.treeList.push({ x: px, z: pz, kind: 'palm', s: sc, ry });

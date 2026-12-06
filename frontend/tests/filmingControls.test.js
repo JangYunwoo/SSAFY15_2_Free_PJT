@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { filmingCommand } from '../src/game/filmingControls.js';
+import { filmingCommand, nextFilmingPanel } from '../src/game/filmingControls.js';
+import { ui } from '../src/game/ui.js';
+
+test('F2 패널은 숨김에서 시작해 촬영, 성능, 숨김 순으로 순환한다', () => {
+  assert.equal(ui.get().filming.panel, 'none');
+  let panel = ui.get().filming.panel;
+  for (const expected of ['filming', 'performance', 'none', 'filming']) {
+    panel = nextFilmingPanel(panel);
+    assert.equal(panel, expected);
+  }
+});
 
 test('저장 지점 선택 후 UI 토글, 재생, 강제 종료에 쓰는 키만 처리한다', () => {
   const ready = { enabled: true, mode: 'world', editing: false, playing: false, hidden: false };
@@ -38,4 +48,5 @@ test('U로 UI를 숨겨도 성능 패널과 녹화 상태는 남고 촬영 패�
   assert.match(css, /body\.film-ui-hidden #root > :not\(#view\):not\(\.filming-recording-status\):not\(\.performance-panel\)\s*\{\s*display:\s*none\s*!important;/);
   assert.match(panel, /className="filming-panel performance-panel"/);
   assert.match(panel, /className="filming-panel"/);
+  assert.match(panel, /filming\.panel === 'none'\) return null/);
 });

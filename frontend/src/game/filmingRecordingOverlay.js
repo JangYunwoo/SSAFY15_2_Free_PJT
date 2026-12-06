@@ -51,6 +51,6 @@ export function drawFilmingRecordingOverlay(ctx, overlay, outputWidth, outputHei
   ctx.font = `13px ${fontFamily}`;
   ctx.fillText(filmingDistanceLimitLabel(overlay.distanceLimitEnabled), x + 25, y + 195);
   ctx.fillStyle = '#d8cdb4';
-  ctx.fillText('F2 · 촬영 패널로 돌아가기', x + 14, y + 231);
+  ctx.fillText('F2 · 패널 숨기기', x + 14, y + 231);
   ctx.restore();
 }

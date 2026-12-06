@@ -20,7 +20,7 @@ import { buildCaughtFish, animateCaughtFish } from './caughtFishMesh.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
 import { FARM_ISLAND, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 import { CAR_GAP } from './tramLine.js';
-import { PERSON, ACTOR, T as TILE, LANDMARKS } from './seoulMap.js';
+import { PERSON, T as TILE, LANDMARKS } from './seoulMap.js';
 import { plazaLayout } from './gwanghwamunPlaza.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
@@ -121,7 +121,7 @@ export class TutorialDirector {
     // 컷신 열차는 섬 열차 · 건물과 같은 공유 상자 모양(world.js rbox)을 쓰므로 버리지 않고 떼어 두었다가 다시 씀
     for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); if (!this.trainCars?.includes(o)) o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
     if (this.world.railway) this.world.railway.hidden = false; // 도착 장면이 끝나면 섬 열차를 다시 보임
-    this.actor.root.scale.setScalar(PERSON); // 도착 장면에서 열차 안 크기로 줄였던 것
+    this.actor.root.scale.setScalar(PERSON);
     this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
     this.fishLine = null; this.fishArm = null; this.fishPull = 0; this.splashFx = null; this.caught = false; this.fishProp = null; // 낚시 컷 (줄 · 팔 자세 · 물보라)
   }
@@ -162,8 +162,8 @@ export class TutorialDirector {
   // ---------- 장면들 ----------
   shot_arrive() {
     const S = this.st, rail = this.world.railway;
-    this.trainCars ||= [0, 1, 2].map((i) => makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' })));
-    this.cars = this.trainCars; for (const c of this.cars) this.props.add(c);
+    this.trainCars ||= [0, 1, 2].map((i) => makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' }), { cutoutDoor: i === 1 }));
+    this.cars = this.trainCars; for (const c of this.cars) { setTramDoors(c, 0, 0); this.props.add(c); }
     // 섬 열차(서버 · 혼자 돌리는 tramSim)는 컷신과 따로 계속 돌아서, 마침 시청역에 서 있거나 지나가면 컷신 열차와 같은 자리에 겹쳐
     //  두 겹으로 깜빡이다가(같은 면이 겹쳐 차체가 비쳐 보임) 섬 열차만 먼저 떠났음 → 이 장면 동안은 내 화면에서 숨김
     if (rail) rail.hidden = true;
@@ -181,16 +181,20 @@ export class TutorialDirector {
     const stop = S.head;
     const inT = 3.0, head = stop - 26 * Math.pow(1 - clamp01(k / inT), 2);
     if (rail && this.cars) rail.placeCars(this.cars, head);
-    // 열차가 서면 승강장 쪽 미닫이문이 열리고, 칸 가운데에서 문으로 나와(열차 안 크기) 출구로 걸으며 평소 크기로
+    // 열차가 서면 가운데 칸 문이 열리고, 원래 크기의 캐릭터가 차체의 문 구멍을 통해 보이며 밖으로 내려온다.
     const e = this.exitAt, open = clamp01((k - inT) / 0.45);
     if (this.cars) for (const c of this.cars) setTramDoors(c, open, carSide(c, e.x, e.z));
     const k0 = inT + 0.3, IN = 0.5, WALK = 0.9;
     if (k > k0 && rail) {
       const m = rail.midCar(stop), d = rail.doorFront(m, e.x, e.z);
       const v = clamp01((k - k0) / IN), w = clamp01((k - k0 - IN) / WALK);
-      if (w <= 0) this.put(this.actor, m.x + (d.x - m.x) * v, m.z + (d.z - m.z) * v, yawTo(m, d));
-      else this.put(this.actor, d.x + (e.x - d.x) * w, d.z + (e.z - d.z) * w, yawTo(d, e));
-      this.actor.root.scale.setScalar(ACTOR + (PERSON - ACTOR) * w);
+      if (w <= 0) {
+        this.put(this.actor, m.x + (d.x - m.x) * v, m.z + (d.z - m.z) * v, yawTo(m, d));
+        this.actor.root.position.y = m.h + 0.39; // 열차 바닥(차체 바닥 0.35 + 차체 배치 0.04)
+      } else {
+        this.put(this.actor, d.x + (e.x - d.x) * w, d.z + (e.z - d.z) * w, yawTo(d, e));
+        this.actor.root.position.y = m.h + 0.39 + (this.ground(e.x, e.z) - m.h - 0.39) * w;
+      }
       this.actorAnim = { moving: w < 1 };
       if (w >= 1) this.actorAnim = { yaw: yawTo(d, e) + Math.sin((k - k0 - IN - WALK) * 2.6) * 0.9 }; // 두리번
     } else if (!rail && k > inT) { this.put(this.actor, this.exitAt.x, this.exitAt.z); }

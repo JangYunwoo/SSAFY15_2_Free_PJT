@@ -77,15 +77,20 @@ const clockTexture = lazy(() => {
 });
 
 // ---------- 열차 한 칸 (앞이 +z) · win = 창 유리 재질 (밤에 색만 바꿈) ----------
-export function makeTramCar(front, win) {
+export function makeTramCar(front, win, { cutoutDoor = false } = {}) {
   const g = new THREE.Group();
   box(1.26, 0.2, 2.4, TRAM.under, 0, 0.3, 0, g);                        // 대차
   for (const sx of [-0.55, 0.55]) for (const sz of [-0.9, 0.9]) {
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 12), toonMat('#4a4a4a'));
     wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.24, sz); g.add(wh);
   }
-  const shell = box(CAR_W, 1.3, CAR_L, TRAM.body, 0, 1.0, 0, g);        // 차체 (0.35 ~ 1.65)
-  shell.userData.filmingShell = true; // 탑승 시점에서는 카메라 앞의 불투명 차체만 잠시 숨김
+  // 튜토리얼 가운데 칸은 실제 문 구멍을 낸다. 통짜 차체면 문짝을 열어도 캐릭터가 차체 뒤에 가려진다.
+  const shell = cutoutDoor ? [
+    box(CAR_W, 0.23, CAR_L, TRAM.body, 0, 0.465, 0, g),
+    box(CAR_W, 0.09, CAR_L, TRAM.body, 0, 1.605, 0, g),
+    ...[-1, 1].map((side) => box(CAR_W, 0.98, 1.1, TRAM.body, 0, 1.07, side * 0.85, g)),
+  ] : [box(CAR_W, 1.3, CAR_L, TRAM.body, 0, 1.0, 0, g)]; // 차체 (0.35 ~ 1.65), 문 폭 0.6
+  for (const piece of shell) piece.userData.filmingShell = true; // 탑승 시점에서는 카메라 앞의 불투명 차체만 잠시 숨김
   box(CAR_W + 0.02, 0.16, CAR_L + 0.02, TRAM.green, 0, 0.47, 0, g);    // 아래 초록 띠
   box(CAR_W + 0.02, 0.05, CAR_L + 0.02, TRAM.lime, 0, 0.66, 0, g);     // 창 아래 연두 줄
   box(1.42, 0.18, CAR_L + 0.08, TRAM.roof, 0, 1.72, 0, g);             // 연두 지붕
@@ -94,18 +99,22 @@ export function makeTramCar(front, win) {
   // 옆면 무늬 + 동그란 창
   const sideMat = toonMat({ map: sideTexture(), transparent: true, alphaTest: 0.5 });
   const sideGeo = new THREE.PlaneGeometry(2.5, 0.98);
-  const leaves = {}, paneGeo = new THREE.PlaneGeometry(0.16, 0.34);
+  const leaves = {}, backdrops = {}, sidePanels = {}, paneGeo = new THREE.PlaneGeometry(0.16, 0.34);
   const glass = new THREE.CircleGeometry(WIN_R, 20), rim = new THREE.TorusGeometry(WIN_R, 0.035, 6, 20), rimMat = toonMat(TRAM.panelLine);
   for (const sx of [-1, 1]) {
     const p = new THREE.Mesh(sideGeo, sideMat); p.position.set(sx * (CAR_W / 2 + 0.006), 1.11, 0); p.rotation.y = sx * Math.PI / 2; p.userData.filmingSidePanel = true; g.add(p);
+    sidePanels[sx] = p;
     for (const z of WIN_Z) {
       if (z === 0) continue; // 가운데는 문
       const w = new THREE.Mesh(glass, win); w.position.set(sx * (CAR_W / 2 + 0.012), WIN_Y, z); w.rotation.y = sx * Math.PI / 2; g.add(w);
       const r = new THREE.Mesh(rim, rimMat); r.position.copy(w.position); r.rotation.y = sx * Math.PI / 2; g.add(r);
     }
     // 문: 초록 문틀 + 어두운 문 안쪽(열렸을 때 보임) + 크림색 문짝 두 짝 (위쪽에 세로로 긴 창)
-    box(0.03, DOOR_H + 0.08, DOOR_W + 0.1, TRAM.green, sx * (CAR_W / 2 + 0.01), DOOR_Y, 0, g);
-    box(0.03, DOOR_H, DOOR_W, '#4b4640', sx * (CAR_W / 2 + 0.022), DOOR_Y, 0, g);
+    if (cutoutDoor) {
+      for (const z of [-1, 1]) box(0.03, DOOR_H + 0.08, 0.05, TRAM.green, sx * (CAR_W / 2 + 0.01), DOOR_Y, z * (DOOR_W / 2 + 0.025), g);
+      for (const y of [-1, 1]) box(0.03, 0.05, DOOR_W + 0.1, TRAM.green, sx * (CAR_W / 2 + 0.01), DOOR_Y + y * (DOOR_H / 2 + 0.025), 0, g);
+    } else box(0.03, DOOR_H + 0.08, DOOR_W + 0.1, TRAM.green, sx * (CAR_W / 2 + 0.01), DOOR_Y, 0, g);
+    backdrops[sx] = box(0.03, DOOR_H, DOOR_W, '#4b4640', sx * (CAR_W / 2 + 0.022), DOOR_Y, 0, g);
     leaves[sx] = [-1, 1].map((dir) => {
       const leaf = new THREE.Group(), z0 = dir * DOOR_W / 4;
       leaf.position.set(sx * (CAR_W / 2 + 0.045), DOOR_Y, z0);
@@ -117,6 +126,7 @@ export function makeTramCar(front, win) {
     });
   }
   g.userData.doors = leaves;
+  if (cutoutDoor) { g.userData.doorBackdrops = backdrops; g.userData.doorSidePanels = sidePanels; }
   if (front) {
     const fz = CAR_L / 2 + 0.01;
     const shield = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.46), win); shield.position.set(0, 1.18, fz + 0.005); g.add(shield);
@@ -143,6 +153,12 @@ export function setTramDoors(car, open, side) {
   for (const sx of [-1, 1]) for (const leaf of doors[sx]) {
     const { z0, dir } = leaf.userData;
     leaf.position.z = z0 + dir * DOOR_SLIDE * (sx === side ? open : 0);
+  }
+  // 컷신 열차만: 열린 문 뒤의 검은 판을 치워, 차체의 문 구멍을 통해 사람이 보이게 한다.
+  for (const sx of [-1, 1]) {
+    const show = !(sx === side && open > 0);
+    if (car.userData.doorBackdrops?.[sx]) car.userData.doorBackdrops[sx].visible = show;
+    if (car.userData.doorSidePanels?.[sx]) car.userData.doorSidePanels[sx].visible = show;
   }
 }
 

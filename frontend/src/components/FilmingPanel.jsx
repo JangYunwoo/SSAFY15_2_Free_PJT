@@ -6,7 +6,7 @@ import { filmingDistanceLimitLabel, filmingPerformanceRows } from '../game/filmi
 export default function FilmingPanel({ engine }) {
   const mode = useUi((state) => state.mode);
   const filming = useUi((state) => state.filming);
-  if (!FILMING_ENABLED || !engine || mode !== 'world') return null;
+  if (!FILMING_ENABLED || !engine || mode !== 'world' || filming.panel === 'none') return null;
   if (filming.panel === 'performance') {
     const performance = filming.performance;
     return <aside className="filming-panel performance-panel" aria-label="렌더링 성능">
@@ -19,7 +19,7 @@ export default function FilmingPanel({ engine }) {
         onClick={() => engine.toggleFilmingDistanceLimit()}>
         {filmingDistanceLimitLabel(filming.distanceLimitEnabled)}
       </button>
-      <span className="filming-panel-shortcut">F2 · 촬영 패널로 돌아가기</span>
+      <span className="filming-panel-shortcut">F2 · 패널 숨기기</span>
     </aside>;
   }
   return <aside className="filming-panel" aria-label="촬영 장면 설정">

@@ -527,8 +527,9 @@ function blurFishing(fishing, mode = 'world') {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const blur = engine.slice(engine.indexOf('  const onBlur ='), engine.indexOf('  const onFocus ='));
   const actions = [];
-  const context = { worldFocused: true, keys: new Set(['Space', 'KeyW']), stick: {}, mode,
+  const context = { worldFocused: true, keys: new Set(['Space', 'KeyW']), stick: {}, mode, freeCam: null,
     seaFishing: fishing, cancelCanvasDrag: () => actions.push('drag'), coop: { release: () => actions.push('coop') },
+    pointerLook: { release: () => actions.push('pointerLook') },
     mini: { cancelInput: () => actions.push('mini') },
     endSeaFishing: () => { fishing.phase = 'off'; actions.push('end'); } };
   runInNewContext(`${blur}\nonBlur();`, context);
@@ -551,7 +552,7 @@ test('Alt+Tab preserves an active cast, bite, pending catch and showcase while c
     assert.equal(run.hookMs, 300); assert.equal(run.presses, 2);
     assert.equal(context.worldFocused, false);
     assert.equal(context.keys.size, 0); assert.equal(context.stick, null);
-    assert.deepEqual(actions, ['drag', 'coop']);
+    assert.deepEqual(actions, ['pointerLook', 'drag', 'coop']);
   }
 });
 
@@ -569,5 +570,5 @@ test('Alt+Tab cancels only the charging input without casting or exiting fishing
 test('focus loss outside fishing still clears movement and other minigame inputs', () => {
   const { context, actions } = blurFishing({ active: false }, 'mini');
   assert.equal(context.keys.size, 0); assert.equal(context.stick, null);
-  assert.deepEqual(actions, ['drag', 'coop', 'mini']);
+  assert.deepEqual(actions, ['pointerLook', 'drag', 'coop', 'mini']);
 });

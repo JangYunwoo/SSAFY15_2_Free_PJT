@@ -7,3 +7,9 @@ export function filmingCommand({ enabled, mode, editing, playing, hidden }, code
   if (playing) return code === 'Escape' ? 'stop' : 'block';
   return null;
 }
+
+export function nextFilmingPanel(panel) {
+  if (panel === 'filming') return 'performance';
+  if (panel === 'performance') return 'none';
+  return 'filming';
+}

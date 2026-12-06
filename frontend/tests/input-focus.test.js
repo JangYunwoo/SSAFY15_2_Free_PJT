@@ -5,13 +5,13 @@ import vm from 'node:vm';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput, closeHudMenu } from '../src/game/inputFocus.js';
 import { navigationControls, stopAutoOnEscape } from '../src/game/navigationControls.js';
 import { isFreeCameraLookKey, isFreeCameraMoveKey } from '../src/game/freeCamera.js';
-import { filmingCommand } from '../src/game/filmingControls.js';
+import { filmingCommand, nextFilmingPanel } from '../src/game/filmingControls.js';
 
 const source = fs.readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const keyboard = source.slice(source.indexOf('  function onKeyDown(e) {'), source.indexOf('  const onKeyUp ='));
 const close = source.slice(source.indexOf('  function closeDialog() {'), source.indexOf('  function islandClock()'));
 function fixture(mode = 'world') {
-  const state = {}, actions = [], keys = new Set();
+  const state = { filmingPanel: 'none' }, actions = [], keys = new Set();
   const doc = { activeElement: null, querySelectorAll: () => menu.open ? [menu] : [] };
   const canvas = { tagName: 'CANVAS', ownerDocument: doc, closest: () => null, focus() { doc.activeElement = canvas; actions.push('focus'); } };
   const menu = { open: false, ownerDocument: doc, contains: (node) => node === summary || node === button };
@@ -22,7 +22,7 @@ function fixture(mode = 'world') {
     freeCam: null, isFreeCameraLookKey, isFreeCameraMoveKey, FILMING_ENABLED: true, filming: null, filmingUiHidden: false, filmingCommand,
     startFreeCamera() { context.freeCam = { keys: new Set() }; actions.push('freeCameraOn'); },
     stopFreeCamera() { context.freeCam = null; actions.push('freeCameraOff'); },
-    toggleFilmingPanel() { state.filmingPanel = state.filmingPanel === 'performance' ? 'filming' : 'performance'; actions.push(state.filmingPanel); },
+    toggleFilmingPanel() { state.filmingPanel = nextFilmingPanel(state.filmingPanel); actions.push(state.filmingPanel); },
     focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput, navigationControls, stopAutoOnEscape, worldFocused: true,
     movementAccess: () => navigationControls(state, { dialog: context.dialog }),
     MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
@@ -67,18 +67,20 @@ test('F7 toggles free camera; its movement keys do not move or jump the avatar',
   assert.deepEqual(h.actions, ['freeCameraOn', 'freeCameraOff']);
 });
 
-test('F2 switches filming and performance panels once per key press without stopping the camera', () => {
+test('F2 cycles hidden, filming and performance panels once per key press without stopping the camera', () => {
   const h = fixture();
   h.down(h.event('F7'));
   const first = h.event('F2'); h.down(first);
   assert.equal(first.defaultPrevented, true);
-  assert.equal(h.state.filmingPanel, 'performance');
+  assert.equal(h.state.filmingPanel, 'filming');
   h.down(h.event('F2', h.canvas, { repeat: true }));
-  assert.equal(h.state.filmingPanel, 'performance');
+  assert.equal(h.state.filmingPanel, 'filming');
   assert.notEqual(h.context.freeCam, null);
   h.down(h.event('F2'));
-  assert.equal(h.state.filmingPanel, 'filming');
-  assert.deepEqual(h.actions, ['freeCameraOn', 'performance', 'filming']);
+  assert.equal(h.state.filmingPanel, 'performance');
+  h.down(h.event('F2'));
+  assert.equal(h.state.filmingPanel, 'none');
+  assert.deepEqual(h.actions, ['freeCameraOn', 'filming', 'performance', 'none']);
 });
 
 test('F7 camera stays active after focus loss and UI updates, but ends when the session expires', () => {

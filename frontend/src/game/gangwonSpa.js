@@ -13,7 +13,9 @@ import { insidePolygon, SWIM_MARGIN } from './swim.js';
 const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 온탕 자리 (섬 좌표) · 야자수는 이 둘레를 비움 (gangwonBeach.js BEACH_ZONES.spa)
 export const GANGWON_SPAS = [{ x: IX + 16.5, z: IZ - 21 }, { x: IX + 24, z: IZ - 16.5 }];
-const STONE = '#6b6878', STONE_LT = '#86839a', SPA_Y = 0.36;
+const STONE = '#6b6878', STONE_LT = '#86839a';
+export const SPA_WATER_Y = 0.36;
+const SPA_Y = SPA_WATER_Y;
 const K = 1.6; // 탕 크기 배율 (가로 2.6·세로 1.5 → 약 4.2·2.4)
 
 // 강낭콩 모양 (가로 2.6 · 세로 1.5 · 한쪽이 오목) 둘레 점

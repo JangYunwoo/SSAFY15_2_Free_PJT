@@ -29,7 +29,7 @@ test('world taps cannot steer a boat, while dialogue and on-foot resident select
   const start = source.indexOf('  const onUp = (e) =>');
   const calls = [], follows = [], timers = new Map();
   const context = {
-    mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null,
+    mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null, freeCam: null,
     followClickTimer: null, keys: new Set(),
     setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     taxi: { riding: false }, seaFishing: { active: false }, performance: { now: () => 20 },

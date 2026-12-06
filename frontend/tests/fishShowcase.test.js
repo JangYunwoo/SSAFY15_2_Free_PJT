@@ -6,6 +6,7 @@ import { buildCaughtFish, disposeCaughtFish } from '../src/game/caughtFishMesh.j
 import { fishingApi } from '../src/api/fishingApi.js';
 import { invalidateSession } from '../src/api/v1.js';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 const small={speciesCode:'MINNOW',name:'피라미',shape:'stream',color:'#829987',lengthCm:15};
 
 test('showcase keeps individual lengths, species shapes and cleans replaced/expired meshes',()=>{
@@ -73,7 +74,7 @@ test('catch, bag action and remote event use the same showcase path and dispose 
 
 test('fish bag offers a showcase button per owned individual and disables it during a pending request',async()=>{
   const {createServer}=await import('vite');const React=await import('react');const {renderToStaticMarkup}=await import('react-dom/server');
-  const server=await createServer({root:new URL('..',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1'),server:{middlewareMode:true},appType:'custom'});
+  const server=await createServer({root:fileURLToPath(new URL('..',import.meta.url)),server:{middlewareMode:true},appType:'custom'});
   try {
     const {FishItems}=await server.ssrLoadModule('/src/components/BagPanel.jsx');
     const render=(state,showing)=>renderToStaticMarkup(React.createElement(FishItems,{fish:state,t:key=>key,onShow(){},showing}));

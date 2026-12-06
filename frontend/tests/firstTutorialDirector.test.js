@@ -83,6 +83,37 @@ test('도착 컷신 동안 섬 열차는 숨기고(컷신 열차와 겹치지 �
     dir.shot_arrive(); // 다시 보기: 같은 열차를 다시 씀
     assert.equal(dir.cars, cars);
     assert.equal(rail.hidden, true);
+
+    const middle = cars[1];
+    const shell = middle.children.filter((mesh) => mesh.userData.filmingShell);
+    middle.updateMatrixWorld(true);
+    const throughDoor = new THREE.Raycaster(new THREE.Vector3(3, 1.2, 0), new THREE.Vector3(-1, 0, 0));
+    const throughWall = new THREE.Raycaster(new THREE.Vector3(3, 1.2, 0.9), new THREE.Vector3(-1, 0, 0));
+    assert.equal(throughDoor.intersectObjects(shell).length, 0, '가운데 문은 차체에 실제 구멍이 있다');
+    assert.ok(throughWall.intersectObjects(shell).length > 0, '문 양옆 차체는 그대로 가린다');
+    const { setTramDoors } = await vite.ssrLoadModule('/src/game/tramLook.js');
+    setTramDoors(middle, 1, 1);
+    assert.equal(middle.userData.doorBackdrops[1].visible, false, '열린 문 안쪽 검은 판을 숨긴다');
+    assert.equal(middle.userData.doorSidePanels[1].visible, false, '옆면 무늬가 문을 덮지 않는다');
+    setTramDoors(middle, 0, 1);
+    assert.equal(middle.userData.doorBackdrops[1].visible, true, '문을 닫으면 판을 복구한다');
+    setTramDoors(middle, 1, 1);
+    dir.clearProps();
+    dir.shot_arrive();
+    assert.equal(middle.userData.doorBackdrops[1].visible, true, '컷신을 다시 시작할 때 문을 닫는다');
+    assert.equal(middle.userData.doorSidePanels[1].visible, true);
+
+    rail.placeCars = () => {};
+    rail.midCar = () => ({ x: 0, z: 0, h: 0, tx: 0, tz: 1 });
+    rail.doorFront = () => ({ x: 1.05, z: 0 });
+    dir.cur = { secs: 5 };
+    dir.actor.root.scale.setScalar(0.8);
+    dir.tick_arrive(3.55 / 5, 0);
+    assert.equal(dir.actor.root.position.y, 0.39, '문 안에서는 바퀴가 아닌 차내 바닥에 서 있다');
+    assert.equal(dir.actor.root.scale.x, 0.8, '등장할 때부터 원래 크기다');
+    dir.tick_arrive(4.25 / 5, 0);
+    assert.ok(dir.actor.root.position.y < 0.39 && dir.actor.root.position.y > 0, '문 밖으로 나올 때 승강장으로 내려온다');
+    assert.equal(dir.actor.root.scale.x, 0.8, '이동하는 동안 크기가 변하지 않는다');
   } finally {
     await vite.close();
   }

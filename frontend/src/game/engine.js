@@ -52,7 +52,7 @@ import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { createFilmingSubway } from './filmingSubway.js';
 import { filmSavepointTime } from './filmingTimeline.js';
-import { filmingCommand } from './filmingControls.js';
+import { filmingCommand, nextFilmingPanel } from './filmingControls.js';
 import { createFilmingPerformanceSampler, filmingRecordingOverlay } from './filmingPerformance.js';
 import { createFilmingRecorder } from './filmingRecorder.js';
 import { FILMING_ENABLED } from './filmingEnabled.js';
@@ -354,7 +354,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function toggleFilmingPanel() {
     if (!FILMING_ENABLED || mode !== 'world') return;
     const current = ui.get().filming;
-    ui.set({ filming: { ...current, panel: current.panel === 'performance' ? 'filming' : 'performance' } });
+    ui.set({ filming: { ...current, panel: nextFilmingPanel(current.panel) } });
   }
   function startFilming() {
     if (!FILMING_ENABLED || mode !== 'world' || !filmingUiHidden || filming || freeCam || tour || trainRide || firstTut || dialog || seaFishing.active || ui.get().casino || ui.get().mapBig || ui.get().phone || ui.get().shop) return;
@@ -822,11 +822,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         refreshSocial();
         void refreshNotices(); // 📢 섬에 없던 동안 온 게임 공지 → 들어오자마자 플레이 화면에
         void checkLottoWins(); // 🎉 추첨 때 없었어도 안 받은 로또 당첨금이 있으면 들어오자마자 축하 알림
-        // "환영해요" 알림 다음에 보여 줌
-        setTimeout(() => {
-          const n = others.list.size;
-          if (net.online) toast(n ? `동글서울에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
-        }, 2800);
       },
       // quiet: 배포 전환 뒤 다시 붙음 · 자리 비움 정리 → 목록만 바꾸고 알림 없음 (잠깐 끊김은 서버가 아예 안 보냄)
       join: (p, quiet) => { const known = others.list.has(p.id); others.add(p); if (!quiet && !known) peopleToasts.join(p.name); },
